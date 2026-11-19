@@ -33,7 +33,7 @@
       "parameters": {
         "authentication": "basicAuth",
         "formTitle": "iPad-Auftrag",
-        "formDescription": "Aendert Einstellungen auf Gruppen, einzelnen oder allen iPads. Alle Aktionen sind optional, mindestens eine ist noetig. ACHTUNG: Eine Sperrbildschirm-Nachricht sperrt die gewaehlten iPads sofort. Vor einer Sperrbildschirm-Nachricht steht automatisch: Das iPad ist nicht verloren gegangen, es gibt nur eine dringende Mitteilung.",
+        "formDescription": "Aendert Einstellungen auf Gruppen, einzelnen oder allen iPads. Alle Aktionen sind optional, mindestens eine ist noetig. ACHTUNG: Eine Sperrbildschirm-Nachricht sperrt die gewaehlten iPads sofort. Vor einer Sperrbildschirm-Nachricht steht automatisch: Das iPad ist nicht verloren gegangen, es gibt nur eine dringende Mitteilung. Das Sperren muss zusaetzlich unter Sperren bestaetigen mit Ja, jetzt sperren bestaetigt werden.",
         "formFields": {
           "values": [
             {
@@ -139,6 +139,21 @@
               "requiredField": false
             },
             {
+              "fieldLabel": "Sperren bestaetigen",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Nein"
+                  },
+                  {
+                    "option": "Ja, jetzt sperren"
+                  }
+                ]
+              },
+              "requiredField": false
+            },
+            {
               "fieldLabel": "App installieren",
               "fieldType": "dropdown",
               "fieldOptions": {
@@ -238,7 +253,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const items = $input.all();\nconst item = items[0];\nconst cfg = item.json.cfg;\nconst fromForm = $('Formular Auftrag').isExecuted;\nconst subject = String(item.json.subject || '').trim();\nconst source = fromForm ? 'Formular' : 'Mail \"' + subject + '\"';\nconst title = 'iPad-Auftrag nicht ausgefuehrt';\nconst fail = (text) => ({ json: { ok: false, title, message: source + ': ' + text } });\nconst skipped = items.slice(1).map((other) => ({\n  json: { ok: false, title, message: 'Mail \"' + String(other.json.subject || '').trim() + '\" wurde nicht verarbeitet, weil mehrere Mails gleichzeitig kamen. Bitte erneut senden.' }\n}));\nconst result = (first) => [first, ...skipped];\nconst text = (value) => (typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '');\n\nconst binary = item.binary || {};\nconst keys = Object.keys(binary);\nconst isJson = (key) => binary[key].mimeType === 'application/json' || /\\.json$/i.test(binary[key].fileName || '');\nconst isImage = (key) => /^image\\//.test(binary[key].mimeType || '') || /\\.(jpe?g|png)$/i.test(binary[key].fileName || '');\n\nlet post = null;\nlet jsonKey = null;\nconst formErrors = [];\nif (fromForm) {\n  const form = item.json;\n  const chosen = [].concat(form['iPads'] || [], form['Einzelne iPads'] || []).map(text).filter(Boolean);\n  const serials = text(form['Seriennummern (optional, mehrere mit Komma)']).split(/[\\s,;]+/).filter(Boolean);\n  const named = chosen.filter((entry) => !/^alle/i.test(entry)).concat(serials);\n  post = {};\n  if (chosen.some((entry) => /^alle/i.test(entry))) post.ipads = 'alle';\n  else if (named.length > 0) post.ipads = named;\n  const pushText = text(form['Push-Nachricht (optional)']);\n  if (pushText) post.push = { nachricht: pushText, titel: text(form['Push-Titel (optional)']), dringlichkeit: text(form['Push-Dringlichkeit']) };\n  const lockText = text(form['Sperrbildschirm-Nachricht (optional)']);\n  if (lockText) post.sperrbildschirm = { nachricht: lockText, telefon: text(form['Sperrbildschirm-Telefon (optional)']) };\n  const appChoice = text(form['App installieren']);\n  const appOther = text(form['Andere App (App-Store-ID oder Link)']);\n  if (appChoice && appChoice !== 'Keine App' && appOther) formErrors.push('Bitte entweder eine App aus der Liste waehlen oder eine andere App eintragen, nicht beides.');\n  else if (appOther) post.app = appOther;\n  else if (appChoice && appChoice !== 'Keine App') post.app = appChoice;\n} else {\n  const from = typeof item.json.from === 'string' ? item.json.from : ((item.json.from && item.json.from.text) || '');\n  if (!cfg.sender.some((sender) => from.toLowerCase().includes(sender.toLowerCase()))) {\n    return result(fail('Der Absender ' + (from || 'unbekannt') + ' ist nicht erlaubt.'));\n  }\n\n  jsonKey = keys.find(isJson);\n  if (!jsonKey) return result(fail('Kein JSON-Anhang gefunden.'));\n\n  const tryParse = (value) => {\n    try {\n      return JSON.parse(value);\n    } catch (error) {\n      return null;\n    }\n  };\n  const jsonText = (await this.helpers.getBinaryDataBuffer(0, jsonKey)).toString('utf8').replace(/^\\uFEFF/, '').trim();\n  post = tryParse(jsonText);\n  if (post === null && /^[A-Za-z0-9+/=\\s]+$/.test(jsonText)) post = tryParse(Buffer.from(jsonText, 'base64').toString('utf8'));\n  if (!post || typeof post !== 'object' || Array.isArray(post)) return result(fail('Der JSON-Anhang ist nicht lesbar.'));\n\n  if (post.antwortId !== undefined || post.ipadAuswahl !== undefined) {\n    const form = post;\n    const devices = (Array.isArray(form.geraete) ? form.geraete : [form.geraete]).map(text).filter(Boolean);\n    post = {};\n    if (/alle/i.test(text(form.ipadAuswahl))) post.ipads = 'alle';\n    else if (devices.length > 0) post.ipads = devices;\n    if (Array.isArray(form.hintergrundBild) && form.hintergrundBild.length > 0) post.hintergrund = true;\n    if (text(form.pushBenachrichtigung)) post.push = text(form.pushBenachrichtigung);\n    if (text(form.sperrbildschirmNachricht)) post.sperrbildschirm = text(form.sperrbildschirmNachricht);\n    if (text(form.neueApp)) post.app = text(form.neueApp);\n  }\n}\n\nconst errors = [...formErrors];\nconst warnings = [];\nconst known = ['ipads', 'hintergrund', 'push', 'sperrbildschirm', 'app'];\nconst unknown = Object.keys(post).filter((key) => !known.includes(key));\nif (unknown.length > 0) errors.push('Unbekannte Felder im JSON: ' + unknown.join(', ') + ' (erlaubt: ' + known.join(', ') + ').');\n\nconst norm = (value) => String(value)\n  .toLowerCase()\n  .replace(/ä/g, 'ae')\n  .replace(/ö/g, 'oe')\n  .replace(/ü/g, 'ue')\n  .replace(/ß/g, 'ss')\n  .replace(/[^a-z0-9]+/g, '-')\n  .replace(/^-+|-+$/g, '');\nconst lookup = new Map();\nfor (const [key, config] of Object.entries(cfg.ipads)) {\n  const ipad = { ...config, serials: [].concat(config.serial) };\n  lookup.set(norm(key), ipad);\n  lookup.set(norm(ipad.name), ipad);\n}\nconst knownIpads = Object.keys(cfg.ipads).join(', ');\nconst rawTargets = post.ipads === undefined || post.ipads === null || post.ipads === ''\n  ? []\n  : (Array.isArray(post.ipads) ? post.ipads : [post.ipads]);\nif (rawTargets.length === 0) errors.push('Es fehlt die Auswahl der iPads (' + knownIpads + ', Seriennummer oder \"alle\").');\nlet alle = false;\nconst picked = [];\nfor (const value of rawTargets) {\n  const entry = String(value).trim();\n  const ipad = lookup.get(norm(entry));\n  if (norm(entry) === 'alle') {\n    alle = true;\n  } else if (ipad) {\n    if (ipad.serials.length === 0) errors.push('Fuer ' + ipad.name + ' ist in der Datenbank (automation.ipad) noch kein iPad eingetragen.');\n    else picked.push({ name: ipad.name, serials: ipad.serials, ntfyTopic: ipad.ntfyTopic || '' });\n  } else if (/^(?=.*\\d)[A-Z0-9]{8,20}$/.test(entry)) {\n    picked.push({ name: entry, serials: [entry], ntfyTopic: '' });\n  } else {\n    errors.push(cfg.ipadsError || 'Unbekanntes iPad \"' + entry + '\" (bekannt: ' + knownIpads + ').');\n  }\n}\nconst targets = picked.filter((target, index) => picked.findIndex((other) => other.serials.join() === target.serials.join()) === index);\n\nconst imageKeys = keys.filter((key) => key !== jsonKey && isImage(key));\nconst ignored = keys.filter((key) => key !== jsonKey && !isImage(key)).map((key) => binary[key].fileName || key);\nif (ignored.length > 0) warnings.push('Nicht verwendete Anhaenge: ' + ignored.join(', ') + '.');\nlet wallpaper = null;\nconst wantWallpaper = post.hintergrund === false ? false : (imageKeys.length > 0 || post.hintergrund === true);\nif (wantWallpaper) {\n  if (imageKeys.length === 0) {\n    errors.push('\"hintergrund\" verlangt ein Bild als Anhang.');\n  } else {\n    if (imageKeys.length > 1) warnings.push('Es sind mehrere Bilder angehaengt, nur das erste wird verwendet.');\n    const buffer = await this.helpers.getBinaryDataBuffer(0, imageKeys[0]);\n    const png = buffer.length > 8 && buffer.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';\n    const jpeg = buffer.length > 3 && buffer.subarray(0, 3).toString('hex') === 'ffd8ff';\n    if (!png && !jpeg) errors.push('Das Bild muss eine PNG- oder JPG-Datei sein.');\n    else if (buffer.length > cfg.maxBildBytes) errors.push('Das Bild ist groesser als 4 MB. Bitte verkleinern (empfohlen: 2048 x 2732 Pixel).');\n    else wallpaper = { b64: buffer.toString('base64'), bytes: buffer.length, type: png ? 'PNG' : 'JPG' };\n  }\n}\n\nlet push = null;\nif (post.push !== undefined && post.push !== null) {\n  const spec = typeof post.push === 'string' ? { nachricht: post.push } : post.push;\n  if (typeof spec !== 'object' || Array.isArray(spec)) {\n    errors.push('push: Text oder Objekt mit nachricht, titel und dringlichkeit angeben.');\n  } else {\n    const message = String(spec.nachricht || '').trim();\n    const pushTitle = String(spec.titel || '').trim();\n    const level = String(spec.dringlichkeit || '').toLowerCase();\n    if (message.length === 0 || message.length > 500 || pushTitle.length > 80) {\n      errors.push('push: Die Nachricht muss 1 bis 500 Zeichen lang sein, der Titel hoechstens 80.');\n    } else {\n      push = { title: pushTitle, message, priority: level === 'dringend' ? 5 : level === 'hoch' ? 4 : 3 };\n    }\n  }\n}\n\nlet lock = null;\nif (post.sperrbildschirm !== undefined && post.sperrbildschirm !== null) {\n  const spec = typeof post.sperrbildschirm === 'string' ? { nachricht: post.sperrbildschirm } : post.sperrbildschirm;\n  if (typeof spec !== 'object' || Array.isArray(spec)) {\n    errors.push('sperrbildschirm: Text oder Objekt mit nachricht und telefon angeben.');\n  } else {\n    const message = String(spec.nachricht || '').replace(/\\s+/g, ' ').trim();\n    const phone = String(spec.telefon || '').trim();\n    if (message.length === 0 || message.length > 300) errors.push('sperrbildschirm: Die Nachricht muss 1 bis 300 Zeichen lang sein.');\n    else if (phone.length > 40 || !/^[0-9+() \\/.-]*$/.test(phone)) errors.push('sperrbildschirm: Die Telefonnummer darf nur Ziffern, Leerzeichen und + ( ) / . - enthalten.');\n    else lock = { message, phone };\n  }\n}\n\nlet app = null;\nif (post.app !== undefined && post.app !== null) {\n  if (typeof post.app !== 'string' && typeof post.app !== 'number') {\n    errors.push('app: Name aus der Liste, App-Store-ID oder App-Store-Link als Text angeben.');\n  } else {\n    const spec = String(post.app).trim();\n    const idMatch = /^(?:id)?(\\d{6,12})$/.exec(spec) || /apps\\.apple\\.com\\/.*\\/id(\\d{6,12})/.exec(spec);\n    if (spec.length === 0 || spec.length > 100) errors.push('app: Der Name darf nicht leer und hoechstens 100 Zeichen lang sein.');\n    else app = idMatch ? { adamId: idMatch[1] } : { name: spec };\n  }\n}\n\nif (!wallpaper && !push && !lock && !app && errors.length === 0) {\n  errors.push(fromForm ? 'Das Formular enthaelt keine Aktion (Hintergrundbild, Push, Sperrbildschirm oder App).' : 'Der JSON-Anhang enthaelt keine Aktion (Bild als Anhang, push, sperrbildschirm oder app).');\n}\nif (errors.length > 0) return result(fail(errors.join(' ')));\n\nreturn result({ json: { ok: true, source, alle, targets, wallpaper, push, lock, app, warnings } });\n"
+        "jsCode": "const items = $input.all();\nconst item = items[0];\nconst cfg = item.json.cfg;\nconst fromForm = $('Formular Auftrag').isExecuted;\nconst subject = String(item.json.subject || '').trim();\nconst source = fromForm ? 'Formular' : 'Mail \"' + subject + '\"';\nconst title = 'iPad-Auftrag nicht ausgefuehrt';\nconst fail = (text) => ({ json: { ok: false, title, message: source + ': ' + text } });\nconst skipped = items.slice(1).map((other) => ({\n  json: { ok: false, title, message: 'Mail \"' + String(other.json.subject || '').trim() + '\" wurde nicht verarbeitet, weil mehrere Mails gleichzeitig kamen. Bitte erneut senden.' }\n}));\nconst result = (first) => [first, ...skipped];\nconst text = (value) => (typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '');\n\nconst binary = item.binary || {};\nconst keys = Object.keys(binary);\nconst isJson = (key) => binary[key].mimeType === 'application/json' || /\\.json$/i.test(binary[key].fileName || '');\nconst isImage = (key) => /^image\\//.test(binary[key].mimeType || '') || /\\.(jpe?g|png)$/i.test(binary[key].fileName || '');\n\nlet post = null;\nlet jsonKey = null;\nconst formErrors = [];\nif (fromForm) {\n  const form = item.json;\n  const chosen = [].concat(form['iPads'] || [], form['Einzelne iPads'] || []).map(text).filter(Boolean);\n  const serials = text(form['Seriennummern (optional, mehrere mit Komma)']).split(/[\\s,;]+/).filter(Boolean);\n  const named = chosen.filter((entry) => !/^alle/i.test(entry)).concat(serials);\n  post = {};\n  if (chosen.some((entry) => /^alle/i.test(entry))) post.ipads = 'alle';\n  else if (named.length > 0) post.ipads = named;\n  const pushText = text(form['Push-Nachricht (optional)']);\n  if (pushText) post.push = { nachricht: pushText, titel: text(form['Push-Titel (optional)']), dringlichkeit: text(form['Push-Dringlichkeit']) };\n  const lockText = text(form['Sperrbildschirm-Nachricht (optional)']);\n  if (lockText) post.sperrbildschirm = { nachricht: lockText, telefon: text(form['Sperrbildschirm-Telefon (optional)']) };\n  if (lockText && text(form['Sperren bestaetigen']) !== 'Ja, jetzt sperren') formErrors.push('Das Sperren wurde nicht bestaetigt. Die iPads sperren sich sofort: bitte unter Sperren bestaetigen Ja, jetzt sperren waehlen oder die Sperrbildschirm-Nachricht leeren.');\n  const appChoice = text(form['App installieren']);\n  const appOther = text(form['Andere App (App-Store-ID oder Link)']);\n  if (appChoice && appChoice !== 'Keine App' && appOther) formErrors.push('Bitte entweder eine App aus der Liste waehlen oder eine andere App eintragen, nicht beides.');\n  else if (appOther) post.app = appOther;\n  else if (appChoice && appChoice !== 'Keine App') post.app = appChoice;\n} else {\n  const from = typeof item.json.from === 'string' ? item.json.from : ((item.json.from && item.json.from.text) || '');\n  if (!cfg.sender.some((sender) => from.toLowerCase().includes(sender.toLowerCase()))) {\n    return result(fail('Der Absender ' + (from || 'unbekannt') + ' ist nicht erlaubt.'));\n  }\n\n  jsonKey = keys.find(isJson);\n  if (!jsonKey) return result(fail('Kein JSON-Anhang gefunden.'));\n\n  const tryParse = (value) => {\n    try {\n      return JSON.parse(value);\n    } catch (error) {\n      return null;\n    }\n  };\n  const jsonText = (await this.helpers.getBinaryDataBuffer(0, jsonKey)).toString('utf8').replace(/^\\uFEFF/, '').trim();\n  post = tryParse(jsonText);\n  if (post === null && /^[A-Za-z0-9+/=\\s]+$/.test(jsonText)) post = tryParse(Buffer.from(jsonText, 'base64').toString('utf8'));\n  if (!post || typeof post !== 'object' || Array.isArray(post)) return result(fail('Der JSON-Anhang ist nicht lesbar.'));\n\n  if (post.antwortId !== undefined || post.ipadAuswahl !== undefined) {\n    const form = post;\n    const devices = (Array.isArray(form.geraete) ? form.geraete : [form.geraete]).map(text).filter(Boolean);\n    post = {};\n    if (/alle/i.test(text(form.ipadAuswahl))) post.ipads = 'alle';\n    else if (devices.length > 0) post.ipads = devices;\n    if (Array.isArray(form.hintergrundBild) && form.hintergrundBild.length > 0) post.hintergrund = true;\n    if (text(form.pushBenachrichtigung)) post.push = text(form.pushBenachrichtigung);\n    if (text(form.sperrbildschirmNachricht)) post.sperrbildschirm = text(form.sperrbildschirmNachricht);\n    if (text(form.neueApp)) post.app = text(form.neueApp);\n  }\n}\n\nconst errors = [...formErrors];\nconst warnings = [];\nconst known = ['ipads', 'hintergrund', 'push', 'sperrbildschirm', 'app'];\nconst unknown = Object.keys(post).filter((key) => !known.includes(key));\nif (unknown.length > 0) errors.push('Unbekannte Felder im JSON: ' + unknown.join(', ') + ' (erlaubt: ' + known.join(', ') + ').');\n\nconst norm = (value) => String(value)\n  .toLowerCase()\n  .replace(/ä/g, 'ae')\n  .replace(/ö/g, 'oe')\n  .replace(/ü/g, 'ue')\n  .replace(/ß/g, 'ss')\n  .replace(/[^a-z0-9]+/g, '-')\n  .replace(/^-+|-+$/g, '');\nconst lookup = new Map();\nfor (const [key, config] of Object.entries(cfg.ipads)) {\n  const ipad = { ...config, serials: [].concat(config.serial) };\n  lookup.set(norm(key), ipad);\n  lookup.set(norm(ipad.name), ipad);\n}\nconst knownIpads = Object.keys(cfg.ipads).join(', ');\nconst rawTargets = post.ipads === undefined || post.ipads === null || post.ipads === ''\n  ? []\n  : (Array.isArray(post.ipads) ? post.ipads : [post.ipads]);\nif (rawTargets.length === 0) errors.push('Es fehlt die Auswahl der iPads (' + knownIpads + ', Seriennummer oder \"alle\").');\nlet alle = false;\nconst picked = [];\nfor (const value of rawTargets) {\n  const entry = String(value).trim();\n  const ipad = lookup.get(norm(entry));\n  if (norm(entry) === 'alle') {\n    alle = true;\n  } else if (ipad) {\n    if (ipad.serials.length === 0) errors.push('Fuer ' + ipad.name + ' ist in der Datenbank (automation.ipad) noch kein iPad eingetragen.');\n    else picked.push({ name: ipad.name, serials: ipad.serials, ntfyTopic: ipad.ntfyTopic || '' });\n  } else if (/^(?=.*\\d)[A-Z0-9]{8,20}$/.test(entry)) {\n    picked.push({ name: entry, serials: [entry], ntfyTopic: '' });\n  } else {\n    errors.push(cfg.ipadsError || 'Unbekanntes iPad \"' + entry + '\" (bekannt: ' + knownIpads + ').');\n  }\n}\nconst targets = picked.filter((target, index) => picked.findIndex((other) => other.serials.join() === target.serials.join()) === index);\n\nconst imageKeys = keys.filter((key) => key !== jsonKey && isImage(key));\nconst ignored = keys.filter((key) => key !== jsonKey && !isImage(key)).map((key) => binary[key].fileName || key);\nif (ignored.length > 0) warnings.push('Nicht verwendete Anhaenge: ' + ignored.join(', ') + '.');\nlet wallpaper = null;\nconst wantWallpaper = post.hintergrund === false ? false : (imageKeys.length > 0 || post.hintergrund === true);\nif (wantWallpaper) {\n  if (imageKeys.length === 0) {\n    errors.push('\"hintergrund\" verlangt ein Bild als Anhang.');\n  } else {\n    if (imageKeys.length > 1) warnings.push('Es sind mehrere Bilder angehaengt, nur das erste wird verwendet.');\n    const buffer = await this.helpers.getBinaryDataBuffer(0, imageKeys[0]);\n    const png = buffer.length > 8 && buffer.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';\n    const jpeg = buffer.length > 3 && buffer.subarray(0, 3).toString('hex') === 'ffd8ff';\n    if (!png && !jpeg) errors.push('Das Bild muss eine PNG- oder JPG-Datei sein.');\n    else if (buffer.length > cfg.maxBildBytes) errors.push('Das Bild ist groesser als 4 MB. Bitte verkleinern (empfohlen: 2048 x 2732 Pixel).');\n    else wallpaper = { b64: buffer.toString('base64'), bytes: buffer.length, type: png ? 'PNG' : 'JPG' };\n  }\n}\n\nlet push = null;\nif (post.push !== undefined && post.push !== null) {\n  const spec = typeof post.push === 'string' ? { nachricht: post.push } : post.push;\n  if (typeof spec !== 'object' || Array.isArray(spec)) {\n    errors.push('push: Text oder Objekt mit nachricht, titel und dringlichkeit angeben.');\n  } else {\n    const message = String(spec.nachricht || '').trim();\n    const pushTitle = String(spec.titel || '').trim();\n    const level = String(spec.dringlichkeit || '').toLowerCase();\n    if (message.length === 0 || message.length > 500 || pushTitle.length > 80) {\n      errors.push('push: Die Nachricht muss 1 bis 500 Zeichen lang sein, der Titel hoechstens 80.');\n    } else {\n      push = { title: pushTitle, message, priority: level === 'dringend' ? 5 : level === 'hoch' ? 4 : 3 };\n    }\n  }\n}\n\nlet lock = null;\nif (post.sperrbildschirm !== undefined && post.sperrbildschirm !== null) {\n  const spec = typeof post.sperrbildschirm === 'string' ? { nachricht: post.sperrbildschirm } : post.sperrbildschirm;\n  if (typeof spec !== 'object' || Array.isArray(spec)) {\n    errors.push('sperrbildschirm: Text oder Objekt mit nachricht und telefon angeben.');\n  } else {\n    const message = String(spec.nachricht || '').replace(/\\s+/g, ' ').trim();\n    const phone = String(spec.telefon || '').trim();\n    if (message.length === 0 || message.length > 300) errors.push('sperrbildschirm: Die Nachricht muss 1 bis 300 Zeichen lang sein.');\n    else if (phone.length > 40 || !/^[0-9+() \\/.-]*$/.test(phone)) errors.push('sperrbildschirm: Die Telefonnummer darf nur Ziffern, Leerzeichen und + ( ) / . - enthalten.');\n    else lock = { message, phone };\n  }\n}\n\nlet app = null;\nif (post.app !== undefined && post.app !== null) {\n  if (typeof post.app !== 'string' && typeof post.app !== 'number') {\n    errors.push('app: Name aus der Liste, App-Store-ID oder App-Store-Link als Text angeben.');\n  } else {\n    const spec = String(post.app).trim();\n    const idMatch = /^(?:id)?(\\d{6,12})$/.exec(spec) || /apps\\.apple\\.com\\/.*\\/id(\\d{6,12})/.exec(spec);\n    if (spec.length === 0 || spec.length > 100) errors.push('app: Der Name darf nicht leer und hoechstens 100 Zeichen lang sein.');\n    else app = idMatch ? { adamId: idMatch[1] } : { name: spec };\n  }\n}\n\nif (!wallpaper && !push && !lock && !app && errors.length === 0) {\n  errors.push(fromForm ? 'Das Formular enthaelt keine Aktion (Hintergrundbild, Push, Sperrbildschirm oder App).' : 'Der JSON-Anhang enthaelt keine Aktion (Bild als Anhang, push, sperrbildschirm oder app).');\n}\nif (errors.length > 0) return result(fail(errors.join(' ')));\n\nreturn result({ json: { ok: true, source, alle, targets, wallpaper, push, lock, app, warnings } });\n"
       },
       "id": "d42175d6-d057-5ff9-8745-b65c59e23cd0",
       "name": "Auftrag lesen",
@@ -770,167 +785,8 @@
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "https://vpp.itunes.apple.com/mdm/v2/assets",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "neverError": true
-            }
-          }
-        }
-      },
-      "id": "7bcbf6b2-fbf1-5b14-ab03-467630e036c5",
-      "name": "Verfuegbare Lizenzen",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        5520,
-        600
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "REPLACE_ME_NACH_IMPORT",
-          "name": "Apple Apps Token"
-        }
-      },
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const apps = $('Auswahl bestimmen').first().json.apps;\nconst serials = $('Geraete pruefen').first().json.devices.map((device) => device.serial_number).filter(Boolean);\nconst res = $input.first().json;\nconst body = typeof res.body === 'string' ? JSON.parse(res.body || '{}') : (res.body || {});\nconst known = new Set((body.assets || []).map((asset) => String(asset.adamId)));\nif (res.statusCode !== 200) {\n  return [{ json: { skip: true, message: 'Die Lizenzliste bei Apple ist nicht abrufbar (HTTP ' + (res.statusCode || res.error || 'keine Antwort') + (body.errorMessage ? ', ' + body.errorMessage : '') + '). Ist das Credential Apple Apps Token gueltig?' } }];\n}\nconst licensed = apps.filter((app) => known.has(app.adamId));\nconst missing = apps.filter((app) => !known.has(app.adamId));\nif (licensed.length === 0) {\n  return [{ json: { skip: true, message: 'Diese App ist in Apple Business nicht fuer den Standort abgerufen: ' + missing.map((app) => app.name + ' (ID ' + app.adamId + ')').join(', ') + '. Unter Apps und Buecher abrufen, dann erneut versuchen.' } }];\n}\nreturn [{ json: { skip: false, licensed, missing, body: JSON.stringify({ assets: licensed.map((app) => ({ adamId: app.adamId, pricingParam: 'STDQ' })), serialNumbers: serials }) } }];\n"
-      },
-      "id": "f1e28bf4-47c0-5bc5-b918-f2e82c685dbc",
-      "name": "Lizenzen pruefen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        5750,
-        600
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "leftValue": "={{ $json.skip !== true }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              },
-              "id": "ce4661af-c428-50f0-a002-c2a31df8ee3d"
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "id": "7816c2f1-8290-5206-8547-b04080f7adc7",
-      "name": "Lizenzierte Apps?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        5980,
-        600
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://vpp.itunes.apple.com/mdm/v2/assets/associate",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "contentType": "raw",
-        "rawContentType": "application/json",
-        "body": "={{ $json.body }}",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "neverError": true
-            }
-          }
-        }
-      },
-      "id": "b619022d-b434-5cd0-bfd2-26330f1bcf7b",
-      "name": "Lizenz zuweisen",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        6210,
-        600
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "REPLACE_ME_NACH_IMPORT",
-          "name": "Apple Apps Token"
-        }
-      },
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "UPDATE automation.profile_state p\nSET params = jsonb_set(p.params, '{ALLOWED_APPS}', n.list), version = p.version + 1, updated_at = now()\nFROM (\n  SELECT coalesce(jsonb_agg(b ORDER BY b), '[]'::jsonb) AS list\n  FROM (\n    SELECT jsonb_array_elements_text(params->'SYSTEM_APPS') AS b FROM automation.profile_state WHERE name = 'app-allowlist'\n    UNION\n    SELECT bundle_id FROM automation.app_catalog WHERE enabled\n  ) u\n) n\nWHERE p.name = 'app-allowlist' AND p.params->'ALLOWED_APPS' IS DISTINCT FROM n.list\nRETURNING p.version",
-        "options": {}
-      },
-      "id": "d079d1c7-2b53-50a4-a7db-5f8acaecad8c",
-      "name": "Erlaubt-Liste aktualisieren",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        6440,
-        600
-      ],
-      "credentials": {
-        "postgres": {
-          "id": "REPLACE_ME_NACH_IMPORT",
-          "name": "MDM Automation DB"
-        }
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT e.id, p.name, p.version, 'claimed', now()\n  FROM public.enrollments e CROSS JOIN automation.profile_state p\n  WHERE e.type = 'Device' AND e.enabled AND p.name = 'app-allowlist' AND p.enabled\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version OR d.state = 'failed'\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name\nORDER BY (p.kind <> 'wallpaper'), c.profile_name",
-        "options": {}
-      },
-      "id": "c068e541-08e7-5ab3-8d47-31bae45e3e23",
-      "name": "Liste beanspruchen",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        6670,
-        600
-      ],
-      "credentials": {
-        "postgres": {
-          "id": "REPLACE_ME_NACH_IMPORT",
-          "name": "MDM Automation DB"
-        }
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const lockPrefix = 'Das iPad ist nicht verloren gegangen, es gibt nur eine dringende Mitteilung:';\nconst crypto = require('crypto');\nconst ran = (name) => {\n  try {\n    return $(name).all().map((item) => item.json);\n  } catch (error) {\n    return [];\n  }\n};\nconst plan = $('Auftrag lesen').first().json;\nconst devices = $('Geraete pruefen').first().json.devices;\nconst serialOf = new Map(devices.map((device) => [device.enrollment_id, device.serial_number || '']));\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nconst head = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n  + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n  + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n';\nconst tail = (uuid) => '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + uuid + '</string>\\n</dict>\\n</plist>\\n';\nconst wallpaperPlist = (b64, where, uuid) => head\n  + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>Settings</string>\\n'\n  + '\\t\\t<key>Settings</key>\\n\\t\\t<array>\\n\\t\\t\\t<dict>\\n\\t\\t\\t\\t<key>Image</key>\\n\\t\\t\\t\\t<data>' + b64 + '</data>\\n'\n  + '\\t\\t\\t\\t<key>Item</key>\\n\\t\\t\\t\\t<string>Wallpaper</string>\\n'\n  + '\\t\\t\\t\\t<key>Where</key>\\n\\t\\t\\t\\t<integer>' + Number(where || 3) + '</integer>\\n\\t\\t\\t</dict>\\n\\t\\t</array>\\n'\n  + tail(uuid);\nconst profilePlist = (profile, uuid) => head\n  + '\\t\\t<key>Payload</key>\\n\\t\\t<data>' + Buffer.from(profile, 'utf8').toString('base64') + '</data>\\n'\n  + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstallProfile</string>\\n'\n  + tail(uuid);\nconst lockPlist = (lock, uuid) => head\n  + '\\t\\t<key>Message</key>\\n\\t\\t<string>' + escapeXml(lockPrefix + ' ' + lock.message) + '</string>\\n'\n  + (lock.phone ? '\\t\\t<key>PhoneNumber</key>\\n\\t\\t<string>' + escapeXml(lock.phone) + '</string>\\n' : '')\n  + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>DeviceLock</string>\\n'\n  + tail(uuid);\nconst configXml = (config) => {\n  const keys = Object.keys(config || {});\n  if (keys.length === 0) return '';\n  let xml = '\\t\\t<key>Configuration</key>\\n\\t\\t<dict>\\n';\n  for (const key of keys) {\n    const value = config[key];\n    xml += '\\t\\t\\t<key>' + escapeXml(key) + '</key>\\n';\n    if (typeof value === 'boolean') xml += '\\t\\t\\t' + (value ? '<true/>' : '<false/>') + '\\n';\n    else if (typeof value === 'number') xml += '\\t\\t\\t<integer>' + value + '</integer>\\n';\n    else xml += '\\t\\t\\t<string>' + escapeXml(value) + '</string>\\n';\n  }\n  return xml + '\\t\\t</dict>\\n';\n};\nconst installPlist = (app, uuid) => head\n  + configXml(app.config)\n  + '\\t\\t<key>ChangeManagementState</key>\\n\\t\\t<string>Managed</string>\\n'\n  + '\\t\\t<key>Options</key>\\n\\t\\t<dict>\\n\\t\\t\\t<key>PurchaseMethod</key>\\n\\t\\t\\t<integer>1</integer>\\n\\t\\t</dict>\\n'\n  + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstallApplication</string>\\n'\n  + '\\t\\t<key>iTunesStoreID</key>\\n\\t\\t<integer>' + Number(app.adamId) + '</integer>\\n'\n  + tail(uuid);\nconst parseParams = (value) => (typeof value === 'string' ? JSON.parse(value) : (value || {}));\nconst render = (template, params, version) => {\n  let profile = template;\n  for (const [key, value] of Object.entries(params)) {\n    const text = Array.isArray(value)\n      ? value.map((item) => '\\t\\t\\t\\t<string>' + escapeXml(item) + '</string>').join('\\n')\n      : escapeXml(value);\n    profile = profile.split('__' + key + '__').join(text);\n  }\n  return profile.split('__VERSION__').join(String(version));\n};\n\nconst out = [];\nconst add = (enrollmentId, label, profileName, version, build) => {\n  const commandUuid = crypto.randomUUID();\n  out.push({ json: { skip: false, enrollment_id: enrollmentId, serial_number: serialOf.get(enrollmentId) || '', label, profile_name: profileName, version, command_uuid: commandUuid, plist: build(commandUuid) } });\n};\nconst labelOf = (row) => {\n  if (row.kind === 'wallpaper') return 'Hintergrund';\n  if (row.profile_name === 'app-allowlist') return 'Erlaubt-Liste';\n  return 'Hintergrund-Sperre';\n};\nconst addRow = (row) => {\n  const params = parseParams(row.params);\n  if (row.kind === 'wallpaper') {\n    add(row.enrollment_id, labelOf(row), row.profile_name, row.version, (uuid) => wallpaperPlist(params.IMAGE_B64, params.WHERE, uuid));\n  } else {\n    const profile = render(row.template, params, row.version);\n    add(row.enrollment_id, labelOf(row), row.profile_name, row.version, (uuid) => profilePlist(profile, uuid));\n  }\n};\n\nran('Globale Profile beanspruchen').filter((row) => row.profile_name).forEach(addRow);\n\nif (!plan.alle && plan.wallpaper) {\n  devices.forEach((device) => add(device.enrollment_id, 'Hintergrund', '', 0, (uuid) => wallpaperPlist(plan.wallpaper.b64, 3, uuid)));\n}\n\nconst license = ran('Lizenzen pruefen')[0];\nif (license && license.skip === false) {\n  for (const device of devices) {\n    for (const app of license.licensed) {\n      add(device.enrollment_id, 'App ' + app.name, '', 0, (uuid) => installPlist(app, uuid));\n    }\n  }\n}\n\nran('Liste beanspruchen').filter((row) => row.profile_name).forEach(addRow);\n\nif (plan.lock) {\n  devices.forEach((device) => add(device.enrollment_id, 'Sperren', '', 0, (uuid) => lockPlist(plan.lock, uuid)));\n}\n\nreturn out.length > 0 ? out : [{ json: { skip: true } }];\n"
+        "jsCode": "const lockPrefix = 'Das iPad ist nicht verloren gegangen, es gibt nur eine dringende Mitteilung:';\nconst crypto = require('crypto');\nconst ran = (name) => {\n  try {\n    return $(name).all().map((item) => item.json);\n  } catch (error) {\n    return [];\n  }\n};\nconst plan = $('Auftrag lesen').first().json;\nconst devices = $('Geraete pruefen').first().json.devices;\nconst serialOf = new Map(devices.map((device) => [device.enrollment_id, device.serial_number || '']));\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nconst head = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n  + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n  + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n';\nconst tail = (uuid) => '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + uuid + '</string>\\n</dict>\\n</plist>\\n';\nconst wallpaperPlist = (b64, where, uuid) => head\n  + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>Settings</string>\\n'\n  + '\\t\\t<key>Settings</key>\\n\\t\\t<array>\\n\\t\\t\\t<dict>\\n\\t\\t\\t\\t<key>Image</key>\\n\\t\\t\\t\\t<data>' + b64 + '</data>\\n'\n  + '\\t\\t\\t\\t<key>Item</key>\\n\\t\\t\\t\\t<string>Wallpaper</string>\\n'\n  + '\\t\\t\\t\\t<key>Where</key>\\n\\t\\t\\t\\t<integer>' + Number(where || 3) + '</integer>\\n\\t\\t\\t</dict>\\n\\t\\t</array>\\n'\n  + tail(uuid);\nconst profilePlist = (profile, uuid) => head\n  + '\\t\\t<key>Payload</key>\\n\\t\\t<data>' + Buffer.from(profile, 'utf8').toString('base64') + '</data>\\n'\n  + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstallProfile</string>\\n'\n  + tail(uuid);\nconst lockPlist = (lock, uuid) => head\n  + '\\t\\t<key>Message</key>\\n\\t\\t<string>' + escapeXml(lockPrefix + ' ' + lock.message) + '</string>\\n'\n  + (lock.phone ? '\\t\\t<key>PhoneNumber</key>\\n\\t\\t<string>' + escapeXml(lock.phone) + '</string>\\n' : '')\n  + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>DeviceLock</string>\\n'\n  + tail(uuid);\nconst parseParams = (value) => (typeof value === 'string' ? JSON.parse(value) : (value || {}));\nconst render = (template, params, version) => {\n  let profile = template;\n  for (const [key, value] of Object.entries(params)) {\n    const text = Array.isArray(value)\n      ? value.map((item) => '\\t\\t\\t\\t<string>' + escapeXml(item) + '</string>').join('\\n')\n      : escapeXml(value);\n    profile = profile.split('__' + key + '__').join(text);\n  }\n  return profile.split('__VERSION__').join(String(version));\n};\n\nconst out = [];\nconst add = (enrollmentId, label, profileName, version, build) => {\n  const commandUuid = crypto.randomUUID();\n  out.push({ json: { skip: false, enrollment_id: enrollmentId, serial_number: serialOf.get(enrollmentId) || '', label, profile_name: profileName, version, command_uuid: commandUuid, plist: build(commandUuid) } });\n};\nconst labelOf = (row) => {\n  if (row.kind === 'wallpaper') return 'Hintergrund';\n  if (row.profile_name === 'app-allowlist') return 'Erlaubt-Liste';\n  return 'Hintergrund-Sperre';\n};\nconst addRow = (row) => {\n  const params = parseParams(row.params);\n  if (row.kind === 'wallpaper') {\n    add(row.enrollment_id, labelOf(row), row.profile_name, row.version, (uuid) => wallpaperPlist(params.IMAGE_B64, params.WHERE, uuid));\n  } else {\n    const profile = render(row.template, params, row.version);\n    add(row.enrollment_id, labelOf(row), row.profile_name, row.version, (uuid) => profilePlist(profile, uuid));\n  }\n};\n\nran('Globale Profile beanspruchen').filter((row) => row.profile_name).forEach(addRow);\n\nif (!plan.alle && plan.wallpaper) {\n  devices.forEach((device) => add(device.enrollment_id, 'Hintergrund', '', 0, (uuid) => wallpaperPlist(plan.wallpaper.b64, 3, uuid)));\n}\n\nif (plan.lock) {\n  devices.forEach((device) => add(device.enrollment_id, 'Sperren', '', 0, (uuid) => lockPlist(plan.lock, uuid)));\n}\n\nreturn out.length > 0 ? out : [{ json: { skip: true } }];\n"
       },
       "id": "757ba151-9211-5fde-aaa5-3da2e71bc391",
       "name": "Befehle bauen",
@@ -1052,7 +908,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const ran = (name) => {\n  try {\n    return $(name).all().map((item) => item.json);\n  } catch (error) {\n    return [];\n  }\n};\nconst plan = $('Auftrag lesen').first().json;\nconst found = $('Geraete pruefen').first().json;\nconst results = ran('Ergebnis auswerten');\nconst lines = ['Auftrag: ' + plan.source];\nconst problems = [];\nlines.push('Ziel: ' + (plan.alle ? 'alle angemeldeten iPads (' + found.devices.length + ')' : plan.targets.map((target) => target.name).join(', ')) + '.');\nif (found.missing.length > 0) problems.push('Nicht angemeldet und uebersprungen: ' + found.missing.join(', ') + '.');\nplan.warnings.forEach((warning) => problems.push(warning));\n\nconst report = (title, label) => {\n  const rows = results.filter((row) => row.label === label);\n  if (rows.length === 0) {\n    problems.push(title + ': kein Befehl eingereiht.');\n    return;\n  }\n  const ok = rows.filter((row) => row.ok === 'yes');\n  const failed = rows.filter((row) => row.ok !== 'yes');\n  const waiting = ok.filter((row) => row.detail);\n  lines.push(title + ': ' + ok.length + ' von ' + rows.length + ' Befehl(en) eingereiht.');\n  if (failed.length > 0) problems.push(title + ' nicht eingereiht: ' + failed.map((row) => (row.serial_number || row.enrollment_id) + ' (' + row.detail + ')').join(', ') + '.');\n  if (waiting.length > 0) problems.push(title + ': Der Befehl wartet bis zum naechsten Check-in, APNs-Push meldet: ' + waiting[0].detail + '.');\n};\n\nif (plan.wallpaper) report('Hintergrund', 'Hintergrund');\nif (plan.lock) report('Sperren', 'Sperren');\n\nif (plan.app) {\n  const blocker = [ran('App pruefen')[0], ran('Auswahl bestimmen')[0]].find((row) => row && row.ok === false);\n  const licenses = ran('Lizenzen pruefen')[0];\n  const assign = ran('Lizenz zuweisen')[0];\n  if (blocker) {\n    problems.push('App nicht installiert: ' + blocker.message);\n  } else if (!licenses) {\n    problems.push('App nicht installiert: Die App wurde nicht verarbeitet.');\n  } else if (licenses.skip) {\n    problems.push('App nicht installiert: ' + licenses.message);\n  } else {\n    const names = licenses.licensed.map((app) => app.name);\n    names.forEach((name) => report('App ' + name, 'App ' + name));\n    if (assign && assign.statusCode === 200) {\n      lines.push('Lizenz fuer ' + names.join(', ') + ' wurde zugewiesen.');\n    } else {\n      const body = (assign && assign.body) || {};\n      problems.push('Die Lizenzzuweisung bei Apple schlug fehl (HTTP ' + ((assign && (assign.statusCode || assign.error)) || 'keine Antwort') + (body.errorMessage ? ', ' + body.errorMessage : '') + '). Ohne Lizenz kann ein iPad ohne Apple-ID die App nicht installieren.');\n    }\n    if (licenses.missing.length > 0) problems.push('Nicht in Apple Business abgerufen und uebersprungen: ' + licenses.missing.map((app) => app.name).join(', ') + '.');\n    if (results.some((row) => row.label === 'Erlaubt-Liste')) report('Erlaubt-Liste', 'Erlaubt-Liste');\n    else lines.push('Die Erlaubt-Liste ist unveraendert.');\n  }\n}\n\nif (plan.push) {\n  const pushed = ran('Push auswerten')[0];\n  lines.push(pushed ? pushed.text : 'Push: nicht gesendet.');\n  if (pushed && pushed.failed.length > 0) problems.push('Push nicht uebergeben: ' + pushed.failed.join(', ') + '.');\n}\n\nreturn [{\n  json: {\n    title: problems.length > 0 ? 'iPad-Auftrag mit Problemen' : 'iPad-Auftrag ausgefuehrt',\n    message: lines.concat(problems.map((problem) => 'ACHTUNG: ' + problem)).join('\\n'),\n    priority: problems.length > 0 ? 'high' : 'default'\n  }\n}];\n"
+        "jsCode": "const ran = (name) => {\n  try {\n    return $(name).all().map((item) => item.json);\n  } catch (error) {\n    return [];\n  }\n};\nconst plan = $('Auftrag lesen').first().json;\nconst found = $('Geraete pruefen').first().json;\nconst results = ran('Ergebnis auswerten');\nconst lines = ['Auftrag: ' + plan.source];\nconst problems = [];\nlines.push('Ziel: ' + (plan.alle ? 'alle angemeldeten iPads (' + found.devices.length + ')' : plan.targets.map((target) => target.name).join(', ')) + '.');\nif (found.missing.length > 0) problems.push('Nicht angemeldet und uebersprungen: ' + found.missing.join(', ') + '.');\nplan.warnings.forEach((warning) => problems.push(warning));\n\nconst report = (title, label) => {\n  const rows = results.filter((row) => row.label === label);\n  if (rows.length === 0) {\n    problems.push(title + ': kein Befehl eingereiht.');\n    return;\n  }\n  const ok = rows.filter((row) => row.ok === 'yes');\n  const failed = rows.filter((row) => row.ok !== 'yes');\n  const waiting = ok.filter((row) => row.detail);\n  lines.push(title + ': ' + ok.length + ' von ' + rows.length + ' Befehl(en) eingereiht.');\n  if (failed.length > 0) problems.push(title + ' nicht eingereiht: ' + failed.map((row) => (row.serial_number || row.enrollment_id) + ' (' + row.detail + ')').join(', ') + '.');\n  if (waiting.length > 0) problems.push(title + ': Der Befehl wartet bis zum naechsten Check-in, APNs-Push meldet: ' + waiting[0].detail + '.');\n};\n\nif (plan.wallpaper) report('Hintergrund', 'Hintergrund');\nif (plan.lock) report('Sperren', 'Sperren');\n\nif (plan.app) {\n  const blocker = [ran('App pruefen')[0], ran('Auswahl bestimmen')[0]].find((row) => row && row.ok === false);\n  const soll = ran('Soll eintragen')[0];\n  const picked = ran('Auswahl bestimmen')[0];\n  if (blocker) {\n    problems.push('App nicht installiert: ' + blocker.message);\n  } else if (!soll || !picked) {\n    problems.push('App nicht installiert: Die App wurde nicht verarbeitet.');\n  } else {\n    const names = picked.apps.map((app) => app.name).join(', ');\n    lines.push('App ' + names + ' steht jetzt in der Soll-Liste (' + (plan.alle ? 'Standard-App fuer alle iPads' : 'fuer ' + plan.targets.map((target) => target.name).join(', ')) + '). Der Abgleich laeuft im Hintergrund, weist die Lizenz zu, installiert die App und aktualisiert die Erlaubt-Liste. Das Ergebnis kommt per ntfy.');\n  }\n}\n\nif (plan.push) {\n  const pushed = ran('Push auswerten')[0];\n  lines.push(pushed ? pushed.text : 'Push: nicht gesendet.');\n  if (pushed && pushed.failed.length > 0) problems.push('Push nicht uebergeben: ' + pushed.failed.join(', ') + '.');\n}\n\nreturn [{\n  json: {\n    title: problems.length > 0 ? 'iPad-Auftrag mit Problemen' : 'iPad-Auftrag ausgefuehrt',\n    message: lines.concat(problems.map((problem) => 'ACHTUNG: ' + problem)).join('\\n'),\n    priority: problems.length > 0 ? 'high' : 'default'\n  }\n}];\n"
       },
       "id": "1ac8f684-fc7f-5f49-9f35-a72c8c59fdf2",
       "name": "Meldung bauen",
@@ -1465,6 +1321,99 @@
           "waitForSubWorkflow": false
         }
       }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH apps AS (SELECT jsonb_array_elements_text($3::jsonb) AS adam_id), std AS (UPDATE automation.app_catalog SET standard = true, enabled = true WHERE $1 = 'yes' AND adam_id IN (SELECT adam_id FROM apps) RETURNING adam_id), ins AS (INSERT INTO automation.ipad_app (serial_number, adam_id) SELECT s.serial, a.adam_id FROM jsonb_array_elements_text($2::jsonb) AS s(serial) CROSS JOIN apps a WHERE $1 <> 'yes' AND NOT EXISTS (SELECT 1 FROM automation.app_catalog c WHERE c.adam_id = a.adam_id AND c.standard) ON CONFLICT DO NOTHING RETURNING 1) SELECT (SELECT count(*) FROM std) AS standard_gesetzt, (SELECT count(*) FROM ins) AS zusaetzlich",
+        "options": {
+          "queryReplacement": "={{ [$('Auftrag lesen').first().json.alle ? 'yes' : 'no', JSON.stringify($('Auftrag lesen').first().json.alle ? [] : $('Auftrag lesen').first().json.targets.flatMap((target) => target.serials)), JSON.stringify($('Auswahl bestimmen').first().json.apps.map((app) => app.adamId))] }}"
+        }
+      },
+      "id": "e6a97a6f-ac7f-5239-8ef6-fbe1ee34c574",
+      "name": "Soll eintragen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3000,
+        900
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4b133803-3544-5ca1-8859-f53af32d9c1f",
+              "name": "modus",
+              "value": "installieren",
+              "type": "string"
+            },
+            {
+              "id": "00ce6e10-fc08-55cd-ac78-9dbf6f4462ff",
+              "name": "serial",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "d6ebf71e-4de2-5370-9793-8bd643858795",
+              "name": "manual",
+              "value": "false",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "188f9f70-3628-5936-be5d-20e9cc7fc563",
+      "name": "Abgleich vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3230,
+        900
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "IGPzVRX9WmqrbmpY",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/IGPzVRX9WmqrbmpY",
+          "cachedResultName": "MDM: Apps abgleichen"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "2c275177-0cc1-502a-b27d-fd37794d48b4",
+      "name": "Abgleich starten",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3460,
+        900
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "pinData": {},
@@ -1757,84 +1706,11 @@
       "main": [
         [
           {
-            "node": "Verfuegbare Lizenzen",
+            "node": "Soll eintragen",
             "type": "main",
             "index": 0
           }
         ],
-        [
-          {
-            "node": "Befehle bauen",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Verfuegbare Lizenzen": {
-      "main": [
-        [
-          {
-            "node": "Lizenzen pruefen",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Lizenzen pruefen": {
-      "main": [
-        [
-          {
-            "node": "Lizenzierte Apps?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Lizenzierte Apps?": {
-      "main": [
-        [
-          {
-            "node": "Lizenz zuweisen",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Befehle bauen",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Lizenz zuweisen": {
-      "main": [
-        [
-          {
-            "node": "Erlaubt-Liste aktualisieren",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Erlaubt-Liste aktualisieren": {
-      "main": [
-        [
-          {
-            "node": "Liste beanspruchen",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Liste beanspruchen": {
-      "main": [
         [
           {
             "node": "Befehle bauen",
@@ -2042,6 +1918,39 @@
           }
         ]
       ]
+    },
+    "Soll eintragen": {
+      "main": [
+        [
+          {
+            "node": "Abgleich vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abgleich vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Abgleich starten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abgleich starten": {
+      "main": [
+        [
+          {
+            "node": "Befehle bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -2053,6 +1962,6 @@
   },
   "versionId": "00530ade-28fa-5dfc-8796-7e8a2204e3ee",
   "meta": {
-    "description": "Zwei Trigger fuer Aenderungen an einzelnen oder allen iPads: eine Mail (IMAP-Ordner Ausbildung-Ipads, JSON-Anhang) oder das Formular unter /form/mdm-auftrag. Beide waehlen die iPads (Gruppe aus automation.ipad_group, einzelnes iPad per Name aus automation.ipad, Seriennummer oder alle) und die Aktionen: Hintergrundbild (Settings/Wallpaper), Push-Benachrichtigung ueber ntfy (JSON-Publish auf Home-Lab-iPad oder ein eigenes Topic je Gruppe), iPad sperren mit Nachricht auf dem Sperrbildschirm (DeviceLock, wie mdm-ipads-sperren) und App installieren (Katalog automation.app_catalog oder neue kostenlose App per App-Store-ID, Lizenz ueber Apple Business, Erlaubt-Liste wird fuer alle iPads neu berechnet). Die Zuordnung Gruppe zu Seriennummer liest der Node iPads lesen aus automation.ipad. Bei alle wird das Bild wie im Formular-Workflow in automation.profile_state gespeichert und fuer alle Geraete beansprucht, bei einzelnen iPads geht der Befehl direkt an diese und der gespeicherte Standard bleibt unveraendert. Der Footer-Text des Sperrbildschirms ist hier nicht aenderbar. Ergebnis und Fehler gehen per ntfy an Home-Lab-MDM, beim Formular zusaetzlich als Antwortseite. Credentials: Netcup Automation, MDM Formulare, MDM NanoMDM API, MDM Automation DB, Apple Apps Token, ntfy-publisher."
+    "description": "Zwei Trigger fuer Aenderungen an einzelnen oder allen iPads: eine Mail (IMAP-Ordner Ausbildung-Ipads, JSON-Anhang) oder das Formular unter /form/mdm-auftrag. Beide waehlen die iPads (Gruppe aus automation.ipad_group, einzelnes iPad per Name aus automation.ipad, Seriennummer oder alle) und die Aktionen: Hintergrundbild (Settings/Wallpaper), Push-Benachrichtigung ueber ntfy (JSON-Publish auf Home-Lab-iPad oder ein eigenes Topic je Gruppe), iPad sperren mit Nachricht auf dem Sperrbildschirm (DeviceLock, wie mdm-ipads-sperren) und App installieren (Katalog automation.app_catalog oder neue kostenlose App per App-Store-ID; die App wird in die Soll-Liste eingetragen, alle = Standard-App, sonst nur die gewaehlten iPads, und der Workflow MDM: Apps abgleichen weist die Lizenz zu, installiert sie und berechnet die Erlaubt-Liste neu). Die Zuordnung Gruppe zu Seriennummer liest der Node iPads lesen aus automation.ipad. Bei alle wird das Bild wie im Formular-Workflow in automation.profile_state gespeichert und fuer alle Geraete beansprucht, bei einzelnen iPads geht der Befehl direkt an diese und der gespeicherte Standard bleibt unveraendert. Der Footer-Text des Sperrbildschirms ist hier nicht aenderbar. Ergebnis und Fehler gehen per ntfy an Home-Lab-MDM, beim Formular zusaetzlich als Antwortseite. Credentials: Netcup Automation, MDM Formulare, MDM NanoMDM API, MDM Automation DB, Apple Apps Token, ntfy-publisher. Das Formular verlangt fuer eine Sperrbildschirm-Nachricht die Bestaetigung Ja, jetzt sperren (Feld Sperren bestaetigen); Mails brauchen sie nicht, weil nur erlaubte Absender zaehlen. Es ersetzt die frueheren Formulare Nachricht an iPads, iPads sperren mit Nachricht, Hintergrundbild aendern und Textdatei an iPads senden."
   }
 }

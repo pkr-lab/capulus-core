@@ -33,7 +33,24 @@ CREATE TABLE automation.app_catalog (
     bundle_id text NOT NULL,
     config    jsonb NOT NULL DEFAULT '{}'::jsonb,
     enabled   boolean NOT NULL DEFAULT true,
+    standard  boolean NOT NULL DEFAULT false,
     added_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE automation.ipad_app (
+    serial_number text NOT NULL,
+    adam_id       text NOT NULL REFERENCES automation.app_catalog (adam_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    added_at      timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (serial_number, adam_id)
+);
+
+CREATE TABLE automation.ipad_app_ist (
+    enrollment_id text NOT NULL,
+    bundle_id     text NOT NULL,
+    name          text NOT NULL,
+    version       text,
+    seen_at       timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (enrollment_id, bundle_id)
 );
 
 CREATE TABLE automation.expiry_notice (
@@ -108,7 +125,11 @@ VALUES ('1625396347', 'ntfy', 'io.heckel.ntfy', '{}'::jsonb),
        ('1659881569', 'DLRG Trainer', 'app.dlrg.trainer', '{}'::jsonb),
        ('1113153706', 'Microsoft Teams', 'com.microsoft.skype.teams', '{}'::jsonb),
        ('1137397744', 'Bitwarden Passwortmanager', 'com.8bit.bitwarden', jsonb_build_object('baseEnvironmentUrl', 'https://vault-tech.pkr-lab.de')),
-       ('1257222717', 'Mattermost', 'com.mattermost.rnbeta', '{}'::jsonb);
+       ('1257222717', 'Mattermost', 'com.mattermost.rn', '{}'::jsonb);
+
+UPDATE automation.app_catalog SET standard = true WHERE bundle_id IN ('app.dlrg.trainer', 'io.heckel.ntfy', 'com.8bit.bitwarden', 'com.mattermost.rn');
+
+INSERT INTO automation.setting (key, value) VALUES ('abgleich_entfernen', 'nein');
 
 INSERT INTO automation.profile_state (name, template, params)
 SELECT 'app-allowlist',
