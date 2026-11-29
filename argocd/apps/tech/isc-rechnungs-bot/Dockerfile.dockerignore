@@ -1,0 +1,10 @@
+*
+!isc-rechnungs-bot/package.json
+!isc-rechnungs-bot/package-lock.json
+!isc-rechnungs-bot/tsconfig.json
+!isc-rechnungs-bot/src
+!isc-rechnungs-bot/test
+!isc-rechnungs-bot/scripts
+!isc-news-bot/package.json
+!isc-news-bot/src
+!isc-news-bot/test
