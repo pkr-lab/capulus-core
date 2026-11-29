@@ -37,6 +37,8 @@ export type MockOptions = {
   teilnehmer: Partial<MockTeilnehmer>[];
   rechnungen?: Partial<MockRechnung>[];
   statusFehlerFuer?: string[];
+  filterVerzoegerungMs?: number;
+  ersteListeLeer?: boolean;
 };
 
 export type Schreibaufruf = { art: "zahlungsziel" | "rechnung" | "status"; anmNr?: string; wert?: string; mail?: string };
@@ -70,6 +72,7 @@ export async function startMockIsc(options: MockOptions): Promise<MockIsc> {
   const requests: string[] = [];
   let naechsteRechnung = 1;
   let naechsteId = 1093630;
+  let listenAufrufe = 0;
 
   const teilnehmer: MockTeilnehmer[] = options.teilnehmer.map((t, index) => ({
     anmNr: String(4309717 + index),
@@ -98,6 +101,8 @@ export async function startMockIsc(options: MockOptions): Promise<MockIsc> {
   const ja = (wert: boolean): string => `<td><i class="fas ${wert ? "fa-check" : "fa-times"}"><span class="d-none">${wert ? "ja" : "nein"}</span></i></td>`;
 
   const seminarSeite = (): string => {
+    listenAufrufe += 1;
+    const fuellen = !(options.ersteListeLeer === true && listenAufrufe === 1);
     const zeilen = teilnehmer
       .map(
         (t) => `<tr><td><input type="checkbox" name="teilnehmerAuswahlAusTeilnehmerList[]" value="${t.anmNr}"></td><td>${t.anmNr.slice(-1)}</td><td>${esc(t.nachname)}</td><td>${esc(t.vorname)}</td><td>30</td><td></td><td>${esc(t.rolle)}</td><td>${esc(t.status)}</td>${ja(false)}${ja(t.rechnungsNummer !== undefined)}${ja(t.verwalter)}${ja(t.bezahlt)}${ja(false)}<td>-</td></tr>`,
@@ -123,10 +128,10 @@ export async function startMockIsc(options: MockOptions): Promise<MockIsc> {
 </div>
 </form>
 </main>`, `window.jQuery = function () { return { modal: function () {} }; };
-setTimeout(function () {
+${fuellen ? `setTimeout(function () {
   document.getElementById('tn-body').innerHTML = ${JSON.stringify(zeilen)};
   document.getElementById('tn-fuss').textContent = ' Zeige Zeile 1 bis ${teilnehmer.length} von ${teilnehmer.length} Zeilen. ';
-}, 1200);`);
+}, 1200);` : ''}`);
   };
 
   const teilnehmerSeite = (t: MockTeilnehmer): string => {
@@ -151,6 +156,11 @@ setTimeout(function () {
       jahr: String(r.datum.j),
       zellen: ["RPA -Test", r.nummer, textTag(r.datum), textTag(r.faellig), r.empfaenger, "90,00 €", r.status],
     }));
+    daten.push({
+      sem: FREMDES_SEMINAR_ID,
+      jahr: "2025",
+      zellen: ["Fremdes Seminar", "1002011-SEMAPP-2025-09-010", "23.9.2025", "7.10.2025", "Fremd, Person", "0,00 €", "bezahlt"],
+    });
     return layout(
       `<main>
 <select id="jahr" name="jahr"><option value="2030">2030</option><option value="2026" selected>2026</option></select>
@@ -159,20 +169,20 @@ setTimeout(function () {
 <div class="fixed-table-pagination"><div class="pagination-detail"><span id="fuss"></span></div></div>
 </main>`,
       `var DATEN = ${JSON.stringify(daten)};
+function zeigen(treffer) {
+  document.getElementById('rows').innerHTML = treffer.length === 0
+    ? '<tr><td colspan="7">Keine passenden Ergebnisse gefunden</td></tr>'
+    : treffer.map(function (d) { return '<tr>' + d.zellen.map(function (z) { return '<td>' + z + '</td>'; }).join('') + '</tr>'; }).join('');
+  document.getElementById('fuss').textContent = ' Zeige Zeile 1 bis ' + treffer.length + ' von ' + treffer.length + ' Zeilen. ';
+}
 function filtern() {
   var sem = document.getElementById('lehrgang_id').value;
-  var jahr = document.getElementById('jahr').value;
   var treffer = DATEN.filter(function (d) { return d.sem === sem; });
-  setTimeout(function () {
-    document.getElementById('rows').innerHTML = treffer.length === 0
-      ? '<tr><td colspan="7">Keine passenden Ergebnisse gefunden</td></tr>'
-      : treffer.map(function (d) { return '<tr>' + d.zellen.map(function (z) { return '<td>' + z + '</td>'; }).join('') + '</tr>'; }).join('');
-    document.getElementById('fuss').textContent = ' Zeige Zeile 1 bis ' + treffer.length + ' von ' + treffer.length + ' Zeilen. ';
-  }, 200);
+  setTimeout(function () { zeigen(treffer); }, ${options.filterVerzoegerungMs ?? 200});
 }
 document.getElementById('lehrgang_id').addEventListener('change', filtern);
 document.getElementById('jahr').addEventListener('change', filtern);
-filtern();`,
+setTimeout(function () { zeigen(DATEN.filter(function (d) { return d.sem !== '${SEMINAR_ID}'; })); }, 300);`,
     );
   };
 
