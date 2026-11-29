@@ -1,0 +1,26 @@
+{
+  "name": "isc-rechnungs-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HTTP-API, die im DLRG ISC (Seminar-App) Rechnungen, Zahlungserinnerungen und Mahnungen per headless Chromium (Playwright) anstößt",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test --test-concurrency=1 dist/isc-rechnungs-bot/test/unit/*.test.js dist/isc-rechnungs-bot/test/e2e/*.test.js",
+    "test:unit": "npm run build && node --test dist/isc-rechnungs-bot/test/unit/*.test.js",
+    "test:e2e": "npm run build && node --test --test-concurrency=1 dist/isc-rechnungs-bot/test/e2e/*.test.js",
+    "start": "node dist/isc-rechnungs-bot/src/main.js",
+    "lauf": "npm run build && node dist/isc-rechnungs-bot/scripts/lauf.js"
+  },
+  "dependencies": {
+    "playwright": "1.65.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2"
+  }
+}

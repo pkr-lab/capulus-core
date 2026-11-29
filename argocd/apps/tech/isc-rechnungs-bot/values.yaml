@@ -1,0 +1,94 @@
+---
+replicaCount: 1
+
+image:
+  repository: ghcr.io/pkr-lab/isc-rechnungs-bot
+  tag: "sha-0000000"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: ghcr-pull
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 8080
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 768Mi
+  limits:
+    cpu: "1"
+    memory: 2Gi
+
+tmpSizeLimit: 512Mi
+
+livenessProbe:
+  initialDelaySeconds: 10
+  periodSeconds: 30
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+readinessProbe:
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+config:
+  iscBaseUrl: "https://dlrg.net"
+  gliederungEdv: "1002011"
+  seminarIds: "388524"
+  schreibenErlaubt: "false"
+  faelligVorBeginnTage: "1"
+  erinnerungNachTagen: "1"
+  mahnfristTage: "14"
+  statusMail: "true"
+  listeSettleMs: "4000"
+  laufTimeoutMs: "1800000"
+  stepTimeoutMs: "45000"
+  lockWaitMs: "60000"
+  maxBodyBytes: "16384"
+
+n8nNamespace: n8n
+n8nPodName: n8n
+uptimeKumaNamespace: uptime-kuma
+uptimeKumaPodName: uptime-kuma
+
+secrets:
+  enabled: true
+  name: isc-rechnungs-bot-secrets
+  encryptedData:
+    ISC_USERNAME: "AgBEuu+pGKUWzmbiIw1xhbJgbgMQ3q8d4N/abM350wleTF5do9p0D5rbXFktGVPxFHG2lcMw+lZP/IEwxqHUv1Sq2w29mAvMMVPqxbXYHZCqOolzdkiXHdWpVNXFaKue1t6+OLl2ANpAlqG33pPxZyfAQ9k9i4PEVo9KVCXiGRNM1+5554Ag8AggfouiURXlkfEp/nyZp620K6bzOjgHsbEfXYuVi406NMeSYAxcpLku9ZAnF2qLMU3eirOdcHAC/MkZRIxiFQLPR/VUG+us0a1rAeg1tkdUEvhiU6sqAE7sg/IoPeCl9GcfHGTZEaEXfMsi8PdZ5lBjvo90WQf7FyPEKWxTt4US81nXKkd+xayje0VgpdOjwkP9vvBpsYidUh+2gSDzHJbRfsAJ3PZKh9nhoip0fYHOMIUqTnp7MDvPYfU7d5XcODEg3zVoEDVJz5UhupjfMBcgMVlJZoaP09leKplVMomK8aYB+R+SQYLgT9Xkvxv430Bosm90rc7AMgDnBqESR3VxsYtPMBnZ7tSdM+7JuMWv7YUvjOc8kku0hg/rdk2wYROmMnYVcGm+/qK426ytcrgZUL1gVe07BpJwHO1cx5UzMi2Z8TAJFy4exYJkLPJTJ3X5WwZ9vkpJwfZBQScGsO/cAkz1JCCMFtrwjXMYUYEm8QJzhUM9RcTA/2DZAkFU5H7hRMIa1xBzBB21OBcE7kQkWT4="
+    ISC_PASSWORD: "AgBllAKISebz4u3lUFp3ZIvMxhu49Epnww8D+fhymQJWcTGqxUltzC9wDYDWVlKC1H2u7YbIpz8OwM79FY3uF4DWvLhp3F4tJpdyxiLFIN3Wm1O/a6ntdsg9/Aik22HFFaw1BGgis7dsLeDA2lEFk1sFDC5CGHWSnjJWbBES8nxR+yB4U14jrBg6SIm+7UjxfhsIvgmMjp+cIsstom2KuGsDKRa+p+0ecGJYTtsJqRo6ER2pHoKnR1DtbvliK+UT19YV39cXhEk3QPDjuTH01pP4QJD9YXxjzl827Bo3AjMtlrGvIN9dBmwGRBQaDh2ccEgjhsqk9Ah46ld03+ZN0mb6sPXVkfcf8gyky42438JltNo75DMJPPa7Tac8+EwIbpScg1VI+cQ7DtJRwZ/4a0ebo1CvRUkpomzio0yquXQB93Pz9n4NPgk9G0I5TcNgfVZVM/7Bgd6uK2dDxxIqYP+DiOqhbHnY9lZ+6N/DjraOuVtuCkgs4ZeT87uz5VWTAEeSPwtCJIRfwYaEpfBFqavS9Yjkg6HB4I1nq3XMgAkWbAigqEnWYHn7+5uP7YNOqq4vxaTewsEAYflnor8Uq9EU2FeYos7WQkkuAHMil37xQhZyD1nDIoscU3W/OERBMolt2u2Mh5hVeNKbCid0WryAPYx2LpW+Cri/qAK3qo8oz5fQMzMH4VkLcAMooTLi5hsW5NhqLzhcjIUu"
+    API_TOKEN: "AgCTP2tF5QaodkplaYQGTsLVy/Ei0M42h93zeJJHQg+odEa5Rpx3f/VCRbL9USjzfKWqLLQwioWpVsJaIsFlFWqcX3tcLeOtn70JOxx7dOYJ/t5Ffe6PW4FhyMFh640gOTlHcNGsYQ7QHIZUZYym0vw2zsfZA3tKXTb0hPCOu4y2xfcYl1dc2m5gqM6l7hNKNulUEVi1sKGGm/Z92z3tQavwOW38vsP1pVnnzWKAOfrUhp30uncps4WnnMrHvsDqWE1IN6M++JBlFkdbrhujUXqzRRjh4pjujp7gRdTXC6zVqwaA2y3h6c8Q2cZnPP7mgKmYpkpInjWGa5Kqg5+/CrlTkUNrU7Q17QzTM/P2YdOutaDGM+VNn4VQDXIpvZappAlQQhyPrvtqei7h2ybs9gNEbJ4yRQC9f3goGMdqpTbskkpyW2GWNjgTXeHE5cNqwQIL7GUtewATEInq4Ed4eSQFpy92x0E4IbHWJJev6NMIsjZ37FLz7KLNygxYSwSJfXtbmhLNokqyxNo5iENVy6ojvnSGWO0EfGm6mQ97luCszeKcGtkMUZsMiDEI5fsGuXxJFLNbot35Rf9/FegM5aUFBVWclTtEmvQgRig6U0RyzD76EjqGJJywBrAReU95dvcKK3DutLhbxuKBK63n92eYhudNx0UvMnXcvAmYTEx4b+ugbwynKvzh11E0AZ7RHAEXhT7FoyARqLxiX5S6iSDS8LBZKKlCOGfJ9CuyR1QrD5wiUHvUWFB1z5u+ZLidjazEO4zbxdbsAsON2w6izTT8"
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
