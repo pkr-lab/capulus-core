@@ -1,0 +1,284 @@
+{
+  "name": "Workflow-Watchdog",
+  "nodes": [
+    {
+      "id": "f42112ba-c780-54c6-bf9d-4bf1a3ab3e68",
+      "name": "Hinweise",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -300
+      ],
+      "parameters": {
+        "content": "## Workflow-Watchdog\n\nPrueft alle 5 Minuten ueber die n8n-API, ob ein Workflow, der zuvor veroeffentlicht war, nicht mehr veroeffentlicht ist (zum Beispiel nach einem IMAP-Verbindungsabbruch oder einem Neustart), und veroeffentlicht ihn wieder. Das Ergebnis geht per `Publish: Benachrichtigung` raus.\n\nWorkflows, die absichtlich unveroeffentlicht bleiben sollen, stehen in `AUSNAHMEN` im Node **Abweichungen finden**.\n\nBraucht das Credential `n8n API (Watchdog)` (Header Auth, Name `X-N8N-API-KEY`, Wert = API-Key ohne Ablaufdatum).",
+        "height": 300,
+        "width": 620
+      }
+    },
+    {
+      "id": "cad85471-c594-512e-8afe-2f8f4859344c",
+      "name": "Alle 5 Minuten",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f5bdf38f-c280-583c-9474-27b02fb9e581",
+      "name": "Workflows laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://localhost:5678/api/v1/workflows?limit=250",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "n8n API (Watchdog)"
+        }
+      }
+    },
+    {
+      "id": "3304d624-8496-50ff-a459-880300340c8f",
+      "name": "Abweichungen finden",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const AUSNAHMEN = [];\n\nconst antwort = $input.first().json;\nconst liste = Array.isArray(antwort.data) ? antwort.data : [];\nif (!liste.length) {\n  throw new Error('Workflow-Liste der n8n-API ist leer oder nicht lesbar.');\n}\nconst speicher = $getWorkflowStaticData('global');\nconst bekannt = new Set(speicher.aktiv || []);\nconst vorhanden = new Set();\nconst fehlen = [];\nfor (const w of liste) {\n  if (w.isArchived) continue;\n  vorhanden.add(w.id);\n  if (AUSNAHMEN.includes(w.name)) {\n    bekannt.delete(w.id);\n    continue;\n  }\n  if (w.active) bekannt.add(w.id);\n  else if (bekannt.has(w.id)) fehlen.push({ json: { id: w.id, name: w.name } });\n}\nfor (const id of [...bekannt]) {\n  if (!vorhanden.has(id)) bekannt.delete(id);\n}\nspeicher.aktiv = [...bekannt];\nreturn fehlen;"
+      }
+    },
+    {
+      "id": "1d350bd2-fab8-5bce-aaf8-038629d84b99",
+      "name": "Wieder veroeffentlichen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:5678/api/v1/workflows/{{ $json.id }}/activate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "n8n API (Watchdog)"
+        }
+      }
+    },
+    {
+      "id": "240ce8c7-a09e-514e-923f-9fb3fa9e4cce",
+      "name": "Meldung bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ziele = $('Abweichungen finden').all().map((i) => i.json);\nconst antworten = $input.all();\nconst speicher = $getWorkflowStaticData('global');\nconst gemeldet = speicher.gemeldet || {};\nconst jetzt = Date.now();\nconst SPERRE_MS = 6 * 60 * 60 * 1000;\nconst zeilen = [];\nlet fehler = false;\nantworten.forEach((a, i) => {\n  const ziel = ziele[i] || {};\n  const ok = a.json.statusCode >= 200 && a.json.statusCode < 300;\n  if (ok) {\n    delete gemeldet[ziel.id];\n    zeilen.push('Wieder veroeffentlicht: ' + ziel.name);\n    return;\n  }\n  if (gemeldet[ziel.id] && jetzt - gemeldet[ziel.id] < SPERRE_MS) return;\n  gemeldet[ziel.id] = jetzt;\n  fehler = true;\n  const grund = a.json.body && a.json.body.message ? ' - ' + a.json.body.message : '';\n  zeilen.push('NICHT veroeffentlichbar (HTTP ' + a.json.statusCode + grund + '): ' + ziel.name);\n});\nspeicher.gemeldet = gemeldet;\nif (!zeilen.length) return [];\nreturn [{ json: { text: zeilen.join('\\n'), fehler } }];"
+      }
+    },
+    {
+      "id": "565357a9-0776-536d-a50a-7a4c1b3bf2e1",
+      "name": "ntfy vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1400,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c649d56e-7c26-5064-8365-12cc0c24c29c",
+              "name": "quelle",
+              "value": "Workflow-Watchdog",
+              "type": "string"
+            },
+            {
+              "id": "0f23d66c-4e73-565b-ba24-3e476d41c1b6",
+              "name": "thema",
+              "value": "n8n-watchdog",
+              "type": "string"
+            },
+            {
+              "id": "d2e0c0d2-a738-5076-9c51-1ca415e58df8",
+              "name": "titel",
+              "value": "={{ $json.fehler ? 'Workflow konnte nicht wieder veroeffentlicht werden' : 'Workflow war unveroeffentlicht' }}",
+              "type": "string"
+            },
+            {
+              "id": "ffd33a46-8414-5415-a978-f262eb08014d",
+              "name": "prioritaet",
+              "value": "={{ $json.fehler ? 'high' : 'default' }}",
+              "type": "string"
+            },
+            {
+              "id": "18b8a3cc-2b90-5354-bfe2-d2295535357e",
+              "name": "tags",
+              "value": "={{ $json.fehler ? 'warning' : 'white_check_mark' }}",
+              "type": "string"
+            },
+            {
+              "id": "5a73f2c9-7976-5699-bcdf-b28501fbba23",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c56f2fa7-5663-5321-b8e8-f37ff74888df",
+      "name": "Meldung senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Alle 5 Minuten": {
+      "main": [
+        [
+          {
+            "node": "Workflows laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflows laden": {
+      "main": [
+        [
+          {
+            "node": "Abweichungen finden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abweichungen finden": {
+      "main": [
+        [
+          {
+            "node": "Wieder veroeffentlichen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wieder veroeffentlichen": {
+      "main": [
+        [
+          {
+            "node": "Meldung bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meldung bauen": {
+      "main": [
+        [
+          {
+            "node": "ntfy vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ntfy vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Meldung senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "meta": {
+    "description": "Veroeffentlicht Workflows wieder, die zuvor veroeffentlicht waren und es nicht mehr sind. Laeuft alle 5 Minuten, liest die Workflow-Liste ueber die n8n-API (localhost) und meldet per Publish: Benachrichtigung."
+  },
+  "tags": []
+}
