@@ -203,4 +203,32 @@ function stripClosing(reply) {
   return reply;
 }
 
-module.exports = { channelOf, loadPromptFiles, buildMessages, cleanReply, stripClosing };
+const ANREDE_ZEILE = /^\s*(guten (tag|morgen|abend)|hallo|liebe[rn]?|sehr geehrte[rn]?|hi)\b[^\n]*[,!]\s*$/i;
+const DANK_SATZ = /^\s*(?:(?:vielen|herzlichen|besten|recht herzlichen|großen|grossen)\s+dank|danke|dankeschön|wir\s+danken|ich\s+danke|schön,?\s+dass|es\s+freut\s+(?:uns|mich))\b/i;
+const SIE_FORM = /\b(Sie|Ihnen|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres)\b/;
+const DU_FORM = /\b(du|dir|dich|dein|deine|deinen|deinem|deiner|deines)\b/i;
+const INTERN_ZEILE = /^\s*\[INTERN:/;
+
+function ensureThanks(reply) {
+  const lines = String(reply).split('\n');
+  let anrede = 0;
+  while (anrede < lines.length && (!lines[anrede].trim() || INTERN_ZEILE.test(lines[anrede]))) anrede += 1;
+  if (anrede >= lines.length || !ANREDE_ZEILE.test(lines[anrede])) return reply;
+  let first = anrede + 1;
+  while (first < lines.length && !lines[first].trim()) first += 1;
+  if (first >= lines.length) return reply;
+
+  const lowercase = /,\s*$/.test(lines[anrede]);
+  const rest = lines.slice(first);
+  const formal = SIE_FORM.test(rest.join('\n')) || !DU_FORM.test(rest.join('\n'));
+  const head = lines.slice(0, anrede + 1);
+  if (!DANK_SATZ.test(rest[0])) {
+    const sentence = formal ? 'Vielen Dank für Ihre Nachricht.' : 'Vielen Dank für deine Nachricht.';
+    return [...head, '', lowercase ? `v${sentence.slice(1)}` : sentence, '', ...rest].join('\n');
+  }
+  const thanks = lowercase ? rest[0].replace(/^(\s*)(\S)/, (_, space, letter) => space + letter.toLowerCase()) : rest[0];
+  const gap = rest[1] !== undefined && rest[1].trim() && /[.!]\s*$/.test(thanks) ? [''] : [];
+  return [...head, '', thanks, ...gap, ...rest.slice(1)].join('\n');
+}
+
+module.exports = { channelOf, loadPromptFiles, buildMessages, cleanReply, stripClosing, ensureThanks };
