@@ -16,7 +16,7 @@
     "outDir": "dist",
     "types": ["node"],
     "paths": {
-      "playwright": ["./node_modules/playwright"]
+      "playwright": ["./node_modules/playwright/index.d.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
