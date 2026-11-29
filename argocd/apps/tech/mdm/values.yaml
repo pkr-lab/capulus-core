@@ -92,7 +92,7 @@ scep:
 enroll:
   image:
     repository: nginx
-    tag: "1.31-alpine3.24@sha256:fed7e14be83cbd2661a75cdc5b872d936cf155d46c327084d30b8df19ae88d72"
+    tag: "1.31-alpine3.24@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae"
   port: 8080
   resources:
     requests:
@@ -105,7 +105,7 @@ enroll:
 postgres:
   image:
     repository: postgres
-    tag: "17-alpine3.24@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b"
+    tag: "17-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
   port: 5432
   resources:
     requests:

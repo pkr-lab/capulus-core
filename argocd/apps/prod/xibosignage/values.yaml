@@ -8,7 +8,7 @@ mysql:
   image:
     repository: mysql
     pullPolicy: IfNotPresent
-    tag: "26.10@sha256:3819b2b23835c4a73c8b022fafc33c8095c0f81c929a8b7a84613d2fba6c52f5"
+    tag: "26.10@sha256:9092489f49fb59c4ba6c1425c6a59f71f864f24bf4339a5a26b718adc7a8b343"
 
   database: cms
   username: cms
@@ -51,7 +51,7 @@ memcached:
   image:
     repository: memcached
     pullPolicy: IfNotPresent
-    tag: "alpine@sha256:6d687bc26426d092694743054fc674fc54d3c161fefa1ad20b54192f8580a8c1"
+    tag: "alpine@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d"
   args: ["-m", "15"]
 
   resources:
