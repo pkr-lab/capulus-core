@@ -32,13 +32,17 @@ async function zeigeAlleZeilen(page: Page, tabelle: string, settleMs: number): P
 
 export async function warteAufTeilnehmerzeilen(page: Page, cfg: Config, step: string): Promise<void> {
   const mitDaten = page.locator(`${SEL.liste.zeilen} ${SEL.liste.auswahl}`).first();
-  try {
-    await mitDaten.waitFor({ state: "attached", timeout: cfg.stepTimeoutMs });
-  } catch (error) {
-    if (!isPlaywrightTimeout(error)) throw error;
-    const leer = `${SEL.liste.zeilen}.${SEL.liste.keineEintraege}`;
-    await requireAttached(page.locator(leer), cfg.stepTimeoutMs, leer, step);
+  for (let versuch = 0; versuch < 2; versuch += 1) {
+    try {
+      await mitDaten.waitFor({ state: "attached", timeout: cfg.stepTimeoutMs });
+      return;
+    } catch (error) {
+      if (!isPlaywrightTimeout(error)) throw error;
+      if (versuch === 0) await page.reload({ waitUntil: "domcontentloaded" });
+    }
   }
+  const leer = `${SEL.liste.zeilen}.${SEL.liste.keineEintraege}`;
+  await requireAttached(page.locator(leer), cfg.stepTimeoutMs, leer, step);
 }
 
 export type SeminarStand = { seminar: SeminarDaten; teilnehmer: Teilnehmer[] };
@@ -144,18 +148,38 @@ export async function ladeDetail(page: Page, cfg: Config, seminarId: string, anm
   };
 }
 
-async function warteBisStabil(page: Page, cfg: Config): Promise<void> {
-  const leseText = (): Promise<string> => page.locator("main table tbody").first().innerText({ timeout: cfg.stepTimeoutMs }).catch(() => "");
+async function tabellenText(page: Page, cfg: Config): Promise<string> {
+  return page.locator("main table tbody").first().innerText({ timeout: cfg.stepTimeoutMs }).catch(() => "");
+}
+
+async function stabilerText(page: Page, cfg: Config): Promise<string> {
   const start = Date.now();
-  let letzter = await leseText();
+  let letzter = await tabellenText(page, cfg);
   let stabil = 0;
   while (Date.now() - start < cfg.stepTimeoutMs) {
     await page.waitForTimeout(600);
-    const aktuell = await leseText();
+    const aktuell = await tabellenText(page, cfg);
     stabil = aktuell === letzter ? stabil + 1 : 0;
     letzter = aktuell;
-    if (stabil >= 3 && Date.now() - start >= cfg.listeSettleMs) return;
+    if (stabil >= 3) return letzter;
   }
+  return letzter;
+}
+
+async function warteBisAktualisiert(page: Page, cfg: Config, vorher: string, step: string): Promise<void> {
+  const start = Date.now();
+  let letzter = vorher;
+  let stabil = 0;
+  let geaendert = false;
+  while (Date.now() - start < cfg.stepTimeoutMs * 2) {
+    await page.waitForTimeout(600);
+    const aktuell = await tabellenText(page, cfg);
+    if (aktuell !== vorher) geaendert = true;
+    stabil = aktuell === letzter ? stabil + 1 : 0;
+    letzter = aktuell;
+    if (geaendert && stabil >= 3 && Date.now() - start >= cfg.listeSettleMs) return;
+  }
+  throw new IscBotError("FORM_CHANGED", "Rechnungsliste hat sich nach dem Filtern nicht aktualisiert", { step });
 }
 
 export async function ladeRechnungen(page: Page, cfg: Config, seminarId: string, jahr: number, step = "rechnungen"): Promise<Rechnung[]> {
@@ -164,6 +188,7 @@ export async function ladeRechnungen(page: Page, cfg: Config, seminarId: string,
   await requireAttached(page.locator(SEL.finanzen.seminar), cfg.stepTimeoutMs, SEL.finanzen.seminar, step);
   await page.waitForLoadState("load", { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
 
+  const vorher = await stabilerText(page, cfg);
   const gesetzt = await page.evaluate(
     ({ sel, seminar, jahr }) => {
       const setze = (selector: string, wert: string): boolean => {
@@ -182,7 +207,7 @@ export async function ladeRechnungen(page: Page, cfg: Config, seminarId: string,
   if (!gesetzt.jahr || !gesetzt.seminar) {
     throw new IscBotError("FORM_CHANGED", `Filter der Rechnungsliste kennt Jahr ${jahr} oder Seminar ${seminarId} nicht`, { step });
   }
-  await warteBisStabil(page, cfg);
+  await warteBisAktualisiert(page, cfg, vorher, step);
   await zeigeAlleZeilen(page, "main table", cfg.listeSettleMs);
 
   const roh = await page.evaluate((sel) => {
