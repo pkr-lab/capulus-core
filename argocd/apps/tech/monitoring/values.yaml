@@ -223,6 +223,18 @@ victoria-metrics-k8s-stack:
           target_matchers:
             - alertname="KubePodNotReady"
             - pod=~"(metallb-speaker|metallb-frr-k8s|svclb-traefik-[0-9a-f]+|logging-victoria-logs-collector|monitoring-prometheus-node-exporter)-[a-z0-9]{5}"
+        - source_matchers:
+            - alertname="ControlPlane1Aus"
+          target_matchers:
+            - alertname="KubePodNotReady"
+            - namespace="kube-system"
+            - pod=~"coredns-[0-9a-f]+-[a-z0-9]{5}"
+        - source_matchers:
+            - alertname="ControlPlane1Aus"
+          target_matchers:
+            - alertname="KubeDeploymentReplicasMismatch"
+            - namespace="kube-system"
+            - deployment="coredns"
 
 
   defaultRules:
