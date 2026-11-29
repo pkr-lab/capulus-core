@@ -223,3 +223,32 @@ test("Falsche Zugangsdaten: Lauf scheitert sauber, nichts wird geschrieben", { t
     assert.deepEqual(mock.schreibaufrufe, []);
   });
 });
+
+test("Langsame Rechnungsliste: der Bot liest nicht die alte Liste anderer Seminare", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const basis: MockOptions = {
+    heute: new Date("2026-11-25T10:00:00Z"),
+    teilnehmer: [{ vorname: "Max", nachname: "Muster", verwalter: true, rechnungsNummer: "1002011-SEMAPP-2026-11-001" }],
+    rechnungen: [{ empfaenger: "Muster, Max", status: "versandt", datum: { j: 2026, m: 11, t: 10 }, faellig: { j: 2026, m: 11, t: 24 } }],
+    filterVerzoegerungMs: 6000,
+  };
+  await mitMock(basis, {}, async (_mock, runner, cfg) => {
+    const ergebnis = await runner.lauf(anfrage(cfg, true));
+    assert.equal(ergebnis.ok, true, JSON.stringify(ergebnis));
+    assert.equal(ergebnis.aktionen[0]?.aktion, "erinnerung", JSON.stringify(ergebnis.aktionen));
+  });
+});
+
+test("Teilnehmerliste lädt beim ersten Mal nicht: der Bot lädt neu statt eine leere Liste zu melden", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  await mitMock(
+    { heute: NACH_MELDESCHLUSS, teilnehmer: [{ vorname: "Daniela", nachname: "Saxer" }], ersteListeLeer: true },
+    { stepTimeoutMs: 4000 },
+    async (_mock, runner, cfg) => {
+      const ergebnis = await runner.lauf(anfrage(cfg, true));
+      assert.equal(ergebnis.ok, true, JSON.stringify(ergebnis));
+      assert.equal(ergebnis.aktionen.length, 1);
+      assert.equal(ergebnis.aktionen[0]?.aktion, "rechnung_und_bestaetigung");
+    },
+  );
+});
