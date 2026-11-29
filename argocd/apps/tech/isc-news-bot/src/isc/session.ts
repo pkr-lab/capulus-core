@@ -4,6 +4,8 @@ import { IscBotError } from "../errors.js";
 import { SEL } from "./selectors.js";
 import { requireAttached, waitForFirst } from "./helpers.js";
 
+export type IscSessionConfig = Pick<Config, "iscBaseUrl" | "iscUsername" | "iscPassword" | "gliederungEdv" | "stepTimeoutMs">;
+
 export function parseEdv(text: string): string | undefined {
   const match = /\((\d{5,9})\)/.exec(text);
   return match?.[1];
@@ -18,7 +20,7 @@ async function readActiveEdv(page: Page): Promise<string | undefined> {
   return parseEdv(await item.innerText({ timeout: 5000 }).catch(() => ""));
 }
 
-export async function login(page: Page, cfg: Config, step = "login"): Promise<void> {
+export async function login(page: Page, cfg: IscSessionConfig, step = "login"): Promise<void> {
   await page.goto(`${cfg.iscBaseUrl}/`, { waitUntil: "domcontentloaded" }).catch(() => {
     throw new IscBotError("LOGIN_UNEXPECTED", "Login-Seite des ISC nicht erreichbar", { step });
   });
@@ -47,7 +49,7 @@ export async function login(page: Page, cfg: Config, step = "login"): Promise<vo
   throw new IscBotError("LOGIN_UNEXPECTED", "Nach der Anmeldung unerwartete Seite", { step });
 }
 
-export async function ensureGliederung(page: Page, cfg: Config, step = "gliederung"): Promise<void> {
+export async function ensureGliederung(page: Page, cfg: IscSessionConfig, step = "gliederung"): Promise<void> {
   if ((await readActiveEdv(page)) === cfg.gliederungEdv) return;
 
   const input = page.locator(SEL.gliederung.changeInput);
