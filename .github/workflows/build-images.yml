@@ -32,6 +32,14 @@ on:
       - "argocd/apps/tech/isc-manager-bot/src/**"
       - "argocd/apps/tech/isc-manager-bot/test/**"
       - "argocd/apps/tech/isc-manager-bot/scripts/**"
+      - "argocd/apps/tech/isc-rechnungs-bot/Dockerfile"
+      - "argocd/apps/tech/isc-rechnungs-bot/Dockerfile.dockerignore"
+      - "argocd/apps/tech/isc-rechnungs-bot/package.json"
+      - "argocd/apps/tech/isc-rechnungs-bot/package-lock.json"
+      - "argocd/apps/tech/isc-rechnungs-bot/tsconfig.json"
+      - "argocd/apps/tech/isc-rechnungs-bot/src/**"
+      - "argocd/apps/tech/isc-rechnungs-bot/test/**"
+      - "argocd/apps/tech/isc-rechnungs-bot/scripts/**"
   pull_request:
     branches: [main]
     paths:
@@ -63,12 +71,20 @@ on:
       - "argocd/apps/tech/isc-manager-bot/src/**"
       - "argocd/apps/tech/isc-manager-bot/test/**"
       - "argocd/apps/tech/isc-manager-bot/scripts/**"
+      - "argocd/apps/tech/isc-rechnungs-bot/Dockerfile"
+      - "argocd/apps/tech/isc-rechnungs-bot/Dockerfile.dockerignore"
+      - "argocd/apps/tech/isc-rechnungs-bot/package.json"
+      - "argocd/apps/tech/isc-rechnungs-bot/package-lock.json"
+      - "argocd/apps/tech/isc-rechnungs-bot/tsconfig.json"
+      - "argocd/apps/tech/isc-rechnungs-bot/src/**"
+      - "argocd/apps/tech/isc-rechnungs-bot/test/**"
+      - "argocd/apps/tech/isc-rechnungs-bot/scripts/**"
   workflow_dispatch:
     inputs:
       app:
         description: "App neu bauen (all = alle drei, z.B. nach einem reinen Base-Image-Update ohne Dateiänderung)"
         type: choice
-        options: [all, carplay-api, ticket-gate, n8n, isc-news-bot, isc-manager-bot, alert-caller]
+        options: [all, carplay-api, ticket-gate, n8n, isc-news-bot, isc-manager-bot, isc-rechnungs-bot, alert-caller]
         default: all
 
 permissions:
@@ -116,6 +132,13 @@ jobs:
             values: argocd/apps/tech/isc-manager-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-manager-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-manager-bot
+          - app: isc-rechnungs-bot
+            path: argocd/apps/tech/isc-rechnungs-bot
+            context: argocd/apps/tech
+            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test
+            values: argocd/apps/tech/isc-rechnungs-bot/values.yaml
+            dockerfile: argocd/apps/tech/isc-rechnungs-bot/Dockerfile
+            image: ghcr.io/pkr-lab/isc-rechnungs-bot
           - app: alert-caller
             path: argocd/apps/tech/alert-caller
             values: argocd/apps/tech/alert-caller/values.yaml
@@ -137,7 +160,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             # PR-Checkout ist der Merge-Commit; Diff gegen den Base-Stand zeigt
             # genau die Aenderungen des PRs.
-            if git diff --name-only "$PR_BASE" HEAD -- "${{ matrix.path }}" | grep -q .; then
+            if git diff --name-only "$PR_BASE" HEAD -- "${{ matrix.path }}" ${{ matrix.also }} | grep -q .; then
               echo "build=true" >> "$GITHUB_OUTPUT"
             else
               echo "build=false" >> "$GITHUB_OUTPUT"
@@ -154,7 +177,7 @@ jobs:
           fi
           if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BEFORE" "${{ github.sha }}" -- "${{ matrix.path }}" | grep -q .; then
+          elif git diff --name-only "$BEFORE" "${{ github.sha }}" -- "${{ matrix.path }}" ${{ matrix.also }} | grep -q .; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
             echo "build=false" >> "$GITHUB_OUTPUT"
@@ -177,7 +200,7 @@ jobs:
         if: steps.gate.outputs.build == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{ matrix.path }}
+          context: ${{ matrix.context || matrix.path }}
           file: ${{ matrix.dockerfile }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ matrix.image }}:${{ steps.tag.outputs.tag }}
