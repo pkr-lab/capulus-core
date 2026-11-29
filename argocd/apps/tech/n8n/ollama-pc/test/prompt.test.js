@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { loadPromptFiles, buildMessages, cleanReply, stripClosing } = require('../lib/prompt');
+const { loadPromptFiles, buildMessages, cleanReply, stripClosing, ensureThanks } = require('../lib/prompt');
 const { loadConfig } = require('../lib/config');
 const { OllamaPcError } = require('../lib/errors');
 const { testConfig } = require('./helpers');
@@ -210,4 +210,29 @@ test('Wissen: Stellen, an denen ein Link ausgegeben werden muss, nennen die URL 
   for (const prompt of ['prompts/dlrg/email_system.md', 'prompts/dlrg/instagram_system.md']) {
     assert.match(lesen(prompt), /## Keine Dateinamen/);
   }
+});
+
+test('ensureThanks setzt nach der Anrede einen kleingeschriebenen Dank-Satz ein, wenn er fehlt', () => {
+  assert.equal(ensureThanks('Guten Tag,\nWir prüfen Ihre Unterlagen.'), 'Guten Tag,\n\nvielen Dank für Ihre Nachricht.\n\nWir prüfen Ihre Unterlagen.');
+  assert.equal(ensureThanks('Hallo Max,\n\nDu musst nichts schicken.'), 'Hallo Max,\n\nvielen Dank für deine Nachricht.\n\nDu musst nichts schicken.');
+  assert.equal(ensureThanks('Hallo!\n\nHier ist der Link.'), 'Hallo!\n\nVielen Dank für Ihre Nachricht.\n\nHier ist der Link.');
+});
+
+test('ensureThanks lässt interne Hinweise oben stehen', () => {
+  assert.equal(
+    ensureThanks('[INTERN: Status prüfen]\nGuten Tag Lena Fischer,\n\nBitte registrieren Sie sich.'),
+    '[INTERN: Status prüfen]\nGuten Tag Lena Fischer,\n\nvielen Dank für Ihre Nachricht.\n\nBitte registrieren Sie sich.',
+  );
+});
+
+test('ensureThanks übernimmt einen vorhandenen Dank-Satz, schreibt ihn nach dem Komma klein und setzt Leerzeilen', () => {
+  assert.equal(ensureThanks('Guten Tag Lena Fischer,\nVielen Dank für Ihre Anfrage.\nDen Link finden Sie hier:'), 'Guten Tag Lena Fischer,\n\nvielen Dank für Ihre Anfrage.\n\nDen Link finden Sie hier:');
+  assert.equal(ensureThanks('Guten Tag,\n\nDanke für Ihre Mail, wir melden uns.'), 'Guten Tag,\n\ndanke für Ihre Mail, wir melden uns.');
+  const fertig = 'Guten Tag,\n\nvielen Dank für Ihre Nachricht.\n\nText.';
+  assert.equal(ensureThanks(fertig), fertig);
+});
+
+test('ensureThanks fasst Antworten ohne erkennbare Anrede nicht an', () => {
+  assert.equal(ensureThanks('Hallo Max, Du kannst das.'), 'Hallo Max, Du kannst das.');
+  assert.equal(ensureThanks('Guten Tag,'), 'Guten Tag,');
 });

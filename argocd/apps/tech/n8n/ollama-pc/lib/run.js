@@ -1,7 +1,7 @@
 'use strict';
 
 const { ensureReady, preload, chat, stats } = require('./ollama');
-const { channelOf, loadPromptFiles, buildMessages, cleanReply, stripClosing } = require('./prompt');
+const { channelOf, loadPromptFiles, buildMessages, cleanReply, stripClosing, ensureThanks } = require('./prompt');
 const { OllamaPcError } = require('./errors');
 
 const MAX_ATTEMPTS = 2;
@@ -51,7 +51,7 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
   if (!reply) throw new OllamaPcError('EMPTY_REPLY', `Modell ${config.model} lieferte eine leere Antwort`);
 
   return {
-    reply: channel === 'instagram' ? reply : stripClosing(reply),
+    reply: channel === 'instagram' ? reply : ensureThanks(stripClosing(reply)),
     model: config.model,
     woke: readiness.woke,
     waited_ms: readiness.waitedMs,
