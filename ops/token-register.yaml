@@ -719,6 +719,36 @@
   owner: peter
   blast_radius: "Bearer-Token der API isc-manager-bot: wer es hat, kann ueber den Dienst Personen aus SEWOBE ins ISC uebertragen. Nur n8n kennt es (Header-Auth-Credential)."
 
+- id: isc-rechnungs-bot-isc-login
+  service: isc-rechnungs-bot
+  kind: password
+  stored_in:
+    - argocd/apps/tech/isc-rechnungs-bot/templates/sealedsecret.yaml
+  issued: "2026-11-29"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300y0-isc-rechnungs-bot.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): kann in der Seminar-App Rechnungen anlegen, Status setzen und Zahlungsziele aendern. Der Bot ist per SEMINAR_IDS auf freigegebene Seminare beschraenkt."
+
+- id: isc-rechnungs-bot-api-token
+  service: isc-rechnungs-bot
+  kind: api-token
+  stored_in:
+    - argocd/apps/tech/isc-rechnungs-bot/templates/sealedsecret.yaml
+  issued: "2026-11-29"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300y0-isc-rechnungs-bot.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Bearer-Token der API isc-rechnungs-bot: wer es hat, kann ueber den Dienst Rechnungen, Zahlungserinnerungen und Mahnungen in freigegebenen Seminaren ausloesen. Nur n8n kennt es (Header-Auth-Credential)."
+
 - id: alert-caller-sip-password
   service: alert-caller
   kind: password

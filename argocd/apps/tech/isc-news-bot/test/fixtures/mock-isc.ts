@@ -63,11 +63,11 @@ export type MockIsc = {
   close: () => Promise<void>;
 };
 
-function esc(value: string): string {
+export function esc(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function cookies(header: string | undefined): Record<string, string> {
+export function cookies(header: string | undefined): Record<string, string> {
   const result: Record<string, string> = {};
   for (const part of (header ?? "").split(";")) {
     const [key, ...rest] = part.trim().split("=");
@@ -203,11 +203,11 @@ window.CKEDITOR = { instances: { TEXT: {
 `;
 }
 
-function layout(body: string, script = ""): string {
+export function layout(body: string, script = ""): string {
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>DLRG ISC (Mock)</title></head><body>${body}<script>${script}</script></body></html>`;
 }
 
-function loginPage(failed: boolean): string {
+export function loginPage(failed: boolean): string {
   const alert = failed ? '<div class="alert alert-danger">Benutzername oder Passwort falsch</div>' : "";
   return layout(`
 <form name="Login" method="POST" action="/">
@@ -219,7 +219,7 @@ function loginPage(failed: boolean): string {
 </form>${alert}`);
 }
 
-function homePage(edv: string): string {
+export function homePage(edv: string): string {
   const name = GLIEDERUNG_NAMES[edv] ?? "Unbekannt";
   return layout(`
 <nav>
@@ -468,7 +468,7 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
   };
 }
 
-function redirect(res: http.ServerResponse, location: string, set: Record<string, string>): void {
+export function redirect(res: http.ServerResponse, location: string, set: Record<string, string>): void {
   res.writeHead(302, {
     Location: location,
     "Set-Cookie": Object.entries(set).map(([k, v]) => `${k}=${v}; Path=/`),

@@ -35,7 +35,7 @@ const DEFAULTS = {
   lockWaitMs: 60_000,
 };
 
-function intFromEnv(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number): number {
+export function intFromEnv(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number): number {
   const raw = env[name];
   if (raw === undefined || raw.trim() === "") return fallback;
   const value = Number(raw);
@@ -45,7 +45,7 @@ function intFromEnv(env: NodeJS.ProcessEnv, name: string, fallback: number, min:
   return value;
 }
 
-function requiredFromEnv(env: NodeJS.ProcessEnv, name: string): string {
+export function requiredFromEnv(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name];
   if (!value || value.trim() === "") {
     throw new ConfigError(`Pflicht-Umgebungsvariable fehlt: ${name}`);

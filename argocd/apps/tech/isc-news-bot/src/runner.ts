@@ -55,7 +55,7 @@ type Outcome =
   | { kind: "dry-run"; screenshotBase64: string | undefined }
   | { kind: "saved"; newsId: number; uploaded: UploadedImage[]; socialText: string | undefined };
 
-function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+export function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new IscBotError("TIMEOUT", `Gesamt-Timeout von ${ms} ms überschritten`)), ms);

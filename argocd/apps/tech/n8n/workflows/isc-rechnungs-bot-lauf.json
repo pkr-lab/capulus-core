@@ -1,0 +1,343 @@
+{
+  "name": "ISC-Rechnungen: Zahlung, Erinnerung und Mahnung",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "726c0938-b853-5b31-89d6-1b6f321634bf",
+      "name": "Taeglich 07:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "87479994-e8ae-5c53-a445-5306bc91186b",
+      "name": "Manuell starten",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nreturn [{\n  json: {\n    ...item.json,\n    ntfyTopic: 'isc-rechnungen',\n    ntfyUrl: 'http://ntfy.ntfy.svc.cluster.local',\n    iscRechnungsBotUrl: 'http://isc-rechnungs-bot.isc-rechnungs-bot.svc.cluster.local:8080',\n    seminarIds: ['388524'],\n    dryRun: true\n  }\n}];\n"
+      },
+      "id": "10327c92-b03e-5d58-88a8-844bb2f987bd",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $input.first().json;\nconst ids = Array.isArray(cfg.seminarIds) ? cfg.seminarIds : [];\nreturn ids.map((id) => ({ json: { seminarId: String(id), dryRun: cfg.dryRun !== false } }));\n"
+      },
+      "id": "a27264ea-8877-5a8d-be28-1d0c79765262",
+      "name": "Seminare aufteilen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.iscRechnungsBotUrl }}/lauf",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": false,
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ seminarId: $json.seminarId, dryRun: $json.dryRun }) }}",
+        "options": {
+          "timeout": 1900000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "968c5644-a092-5f8d-8fca-d58be5874e9e",
+      "name": "Rechnungslauf",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_RECHNUNGS_BOT_CREDENTIAL_ID",
+          "name": "ISC-Rechnungs-Bot API-Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const antworten = $input.all().map((eintrag) => eintrag.json);\nconst zeilen = [];\nlet fehler = false;\nlet anzahl = 0;\nlet trocken = true;\nfor (const res of antworten) {\n  if (res.ok !== true) {\n    fehler = true;\n    zeilen.push('Seminar ' + (res.seminarId || '-') + ': Fehler ' + (res.errorCode || 'UNBEKANNT') + ' im Schritt ' + (res.step || '-') + ' | ' + (res.error || 'keine Antwort vom Bot'));\n    continue;\n  }\n  trocken = trocken && res.dryRun === true;\n  const aktionen = Array.isArray(res.aktionen) ? res.aktionen : [];\n  for (const aktion of aktionen) {\n    if (aktion.ergebnis === 'uebersprungen') continue;\n    anzahl += 1;\n    if (aktion.ergebnis === 'fehler') fehler = true;\n    const ziel = aktion.zahlungsziel !== undefined ? ' | Zahlungsziel ' + aktion.zahlungsziel + ' Tage' : '';\n    zeilen.push('Seminar ' + res.seminarId + ': ' + aktion.teilnehmer + ' | ' + aktion.aktion + ' [' + aktion.ergebnis + ']' + ziel + ' | ' + aktion.grund + (aktion.fehler ? ' | ' + aktion.fehler : ''));\n  }\n  if (res.zahlungszielZurueckgesetzt === false) {\n    fehler = true;\n    zeilen.push('Seminar ' + res.seminarId + ': ACHTUNG Zahlungsziel konnte nicht zurueckgesetzt werden');\n  }\n}\nconst titel = fehler ? 'Rechnungslauf mit Fehlern' : trocken ? 'Rechnungslauf (Testlauf): ' + anzahl + ' Aktion(en) geplant' : 'Rechnungslauf: ' + anzahl + ' Aktion(en)';\nreturn [{ json: { melden: fehler || anzahl > 0, fehler, titel, text: zeilen.join('\\n') } }];\n"
+      },
+      "id": "21d6a12b-85a4-5116-ad6a-bc364542422c",
+      "name": "Auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "23331712-5b64-5a11-931e-951e82b870d6",
+              "leftValue": "={{ $json.melden }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a36c3334-cbad-575f-bf3f-57fbd5d5522e",
+      "name": "Melden?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "45e4a23a-9bec-5326-a131-41f39e6af349",
+              "name": "quelle",
+              "value": "ISC-Rechnungs-Bot",
+              "type": "string"
+            },
+            {
+              "id": "bf9613ae-6e69-5e1c-a38b-657fcfd98974",
+              "name": "thema",
+              "value": "={{ $('Konfiguration').first().json.ntfyTopic }}",
+              "type": "string"
+            },
+            {
+              "id": "b07d8ded-bd81-50cb-86fe-01cfb91e6cbf",
+              "name": "titel",
+              "value": "={{ $json.titel }}",
+              "type": "string"
+            },
+            {
+              "id": "f8512d9e-401e-52c8-96dd-ca6a6613a59b",
+              "name": "prioritaet",
+              "value": "={{ $json.fehler ? 'high' : 'default' }}",
+              "type": "string"
+            },
+            {
+              "id": "30f91d67-e3e9-5e2c-96da-fe427fe63d5f",
+              "name": "tags",
+              "value": "={{ $json.fehler ? 'x' : 'receipt' }}",
+              "type": "string"
+            },
+            {
+              "id": "0910fe98-2a65-5453-996a-75dc49e27dea",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "3637572d-d5cf-5f4c-92de-2e29a268fe76",
+              "name": "mail",
+              "value": "false",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "fbca8143-1847-50ce-b76b-02c37a1b5ae9",
+      "name": "ntfy vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1680,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "333bb812-7cac-55ab-8180-7161583e36dc",
+      "name": "ntfy",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1960,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Taeglich 07:30": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manuell starten": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Seminare aufteilen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seminare aufteilen": {
+      "main": [
+        [
+          {
+            "node": "Rechnungslauf",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rechnungslauf": {
+      "main": [
+        [
+          {
+            "node": "Auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auswerten": {
+      "main": [
+        [
+          {
+            "node": "Melden?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Melden?": {
+      "main": [
+        [
+          {
+            "node": "ntfy vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "ntfy vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "ntfy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "pinData": {},
+  "active": false,
+  "versionId": "d14dcb73-94db-5049-b3c5-511e3d44fe05",
+  "meta": {
+    "description": "Taeglich 07:30 und manuell: ruft den ISC-Rechnungs-Bot je Seminar aus Konfiguration auf (POST /lauf). Standard ist Dry-Run, nur dryRun false im Node Konfiguration schreibt (zusaetzlich SCHREIBEN_ERLAUBT im Bot). Ergebnisse und Fehler gehen per ntfy an das Thema isc-rechnungen. Credentials: ISC-Rechnungs-Bot API-Token."
+  },
+  "id": "iscRechnungsBot001",
+  "tags": []
+}
