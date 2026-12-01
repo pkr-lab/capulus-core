@@ -127,9 +127,22 @@ data:
               "url": "${banner_url:raw}",
               "url_options": {"method": "GET", "data": ""},
               "parser": "backend",
-              "root_selector": "( $cl := {'#5b105b':'Extreme Hochwassergefahr','#8a2d87':'Sehr hohe Hochwassergefahr','#de0a14':'Hohe Hochwassergefahr','#f8ae64':'Mittlere Hochwassergefahr','#f3e600':'Mäßige Hochwassergefahr','#44a016':'Geringe Hochwassergefahr','#0000ff':'Unter Mittelwasser','#00c8ff':'Unter mittlerem Niedrigwasser','#999999':'Nicht klassifizierbar','#f0f0f0':'Kein aktueller Messwert'}; $exists(W.legendColor) ? [{'Wasserstufe':$lookup($cl,W.legendColor),'Schifffahrt':'Pegel ' & $string(W.yLast) & ' cm'}] : ( $v := currentMeasurement.value; $c := characteristicValues; $k := function($n){ $c[shortname=$n][0].value }; $mnw := $k('MNW'); $mw := $k('MW'); $mhw := $k('MHW'); $hw := $k('HW'); $hhw := $k('HHW'); $m1 := $k('M_I'); $m2 := $k('M_II'); $hsw := $k('HSW'); [{'Wasserstufe':$not($exists($v)) or $not($exists($mw)) ? 0 : ($exists($hhw) and $v >= $hhw) ? 6 : ($exists($hw) and $v >= $hw) ? 5 : ($exists($mhw) and $v >= $mhw) ? 4 : $v >= $mw ? 3 : ($exists($mnw) and $v < $mnw) ? 1 : 2,'Schifffahrt':$not($exists($v)) ? 0 : ($exists($m2) and $v >= $m2) ? 3 : ($exists($m1) and $v >= $m1) ? 2 : ($exists($hsw) and $v >= $hsw) ? 3 : ($exists($m1) or $exists($m2) or $exists($hsw)) ? 1 : 0}] ) )",
+              "root_selector": "( $cl := {'#5b105b':'Extreme Hochwassergefahr','#8a2d87':'Sehr hohe Hochwassergefahr','#de0a14':'Hohe Hochwassergefahr','#f8ae64':'Mittlere Hochwassergefahr','#f3e600':'Mäßige Hochwassergefahr','#44a016':'Geringe Hochwassergefahr','#0000ff':'Unter Mittelwasser','#00c8ff':'Unter mittlerem Niedrigwasser','#999999':'Nicht klassifizierbar','#f0f0f0':'Kein aktueller Messwert'}; $exists(W.legendColor) ? [{'Wasserstufe':$lookup($cl,W.legendColor)}] : ( $v := currentMeasurement.value; $c := characteristicValues; $k := function($n){ $c[shortname=$n][0].value }; $mnw := $k('MNW'); $mw := $k('MW'); $mhw := $k('MHW'); $hw := $k('HW'); $hhw := $k('HHW'); $m1 := $k('M_I'); $m2 := $k('M_II'); $hsw := $k('HSW'); [{'Wasserstufe':$not($exists($v)) or $not($exists($mw)) ? 0 : ($exists($hhw) and $v >= $hhw) ? 6 : ($exists($hw) and $v >= $hw) ? 5 : ($exists($mhw) and $v >= $mhw) ? 4 : $v >= $mw ? 3 : ($exists($mnw) and $v < $mnw) ? 1 : 2}] ) )",
               "columns": [
-                {"selector": "Wasserstufe", "type": "string", "text": "Wasserstufe"},
+                {"selector": "Wasserstufe", "type": "string", "text": "Wasserstufe"}
+              ],
+              "format": "table"
+            },
+            {
+              "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "infinity"},
+              "refId": "B",
+              "type": "json",
+              "source": "url",
+              "url": "${schiff_url:raw}",
+              "url_options": {"method": "GET", "data": ""},
+              "parser": "backend",
+              "root_selector": "( $v := currentMeasurement.value; $c := characteristicValues; $k := function($n){ $c[shortname=$n][0].value }; $m1 := $k('M_I'); $m2 := $k('M_II'); $hsw := $k('HSW'); [{'Schifffahrt':$not($exists($v)) ? 0 : ($exists($m2) and $v >= $m2) ? 3 : ($exists($m1) and $v >= $m1) ? 2 : ($exists($hsw) and $v >= $hsw) ? 3 : ($exists($m1) or $exists($m2) or $exists($hsw)) ? 1 : 0}] )",
+              "columns": [
                 {"selector": "Schifffahrt", "type": "string", "text": "Schifffahrt"}
               ],
               "format": "table"
@@ -1235,6 +1248,41 @@ data:
                 "source": "url",
                 "type": "json",
                 "url": "https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/${einsatzort}.json",
+                "url_options": {"data": "", "method": "GET"}
+              },
+              "query": "",
+              "queryType": "infinity"
+            },
+            "refresh": 1,
+            "regex": "",
+            "skipUrlSync": false,
+            "sort": 0,
+            "type": "query"
+          },
+          {
+            "current": {"selected": false, "text": "", "value": ""},
+            "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "infinity"},
+            "definition": "",
+            "hide": 2,
+            "includeAll": false,
+            "label": "Quelle Schifffahrt",
+            "multi": false,
+            "name": "schiff_url",
+            "options": [],
+            "query": {
+              "infinityQuery": {
+                "columns": [
+                  {"selector": "__text", "text": "__text", "type": "string"},
+                  {"selector": "__value", "text": "__value", "type": "string"}
+                ],
+                "filters": [],
+                "format": "table",
+                "parser": "backend",
+                "refId": "variable",
+                "root_selector": "( $b := '${einsatzort_rlp}' != '-' ? $[number='${einsatzort_rlp}'][0].uuid : '${einsatzort}'; [{'__text':'x','__value':$exists($b) ? 'https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/' & $b & '/W.json?includeCurrentMeasurement=true&includeCharacteristicValues=true' : 'https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/${einsatzort}/W/measurements.json?start=PT1S'}] )",
+                "source": "url",
+                "type": "json",
+                "url": "https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations.json?timeseries=W",
                 "url_options": {"data": "", "method": "GET"}
               },
               "query": "",
