@@ -86,7 +86,7 @@ data:
               {
                 "matcher": {"id": "byName", "options": "Schifffahrt"},
                 "properties": [
-                  {"id": "displayName", "value": "Schifffahrt / Pegel"},
+                  {"id": "displayName", "value": "Schifffahrt"},
                   {
                     "id": "mappings",
                     "value": [
@@ -112,7 +112,7 @@ data:
             "graphMode": "none",
             "justifyMode": "center",
             "orientation": "auto",
-            "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+            "reduceOptions": {"calcs": ["lastNotNull"], "fields": "/.*/", "values": false},
             "showPercentChange": false,
             "text": {"titleSize": 16, "valueSize": 32},
             "textMode": "value_and_name",
