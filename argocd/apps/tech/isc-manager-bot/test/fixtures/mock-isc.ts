@@ -413,6 +413,13 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
           vorname: p.vorname,
           gebDate: p.gebDate,
           dlrgManagerId: p.dlrgManagerId === "" ? null : p.dlrgManagerId,
+          mitgliedschaften: p.memberships.map((m) => ({
+            uid: m.id,
+            id: m.id,
+            gliederung: { edvnummer: MOCK_EDV, bezName: m.name },
+            mitgliedsnummer: m.nummer,
+            ...(m.eintritt === "" ? {} : { eintrittFormatiert: m.eintritt }),
+          })),
         })),
       });
     }

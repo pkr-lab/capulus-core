@@ -20,7 +20,7 @@ const target: Target = {
 };
 
 function cand(overrides: Partial<Candidate> = {}): Candidate {
-  return { uid: "10", vorname: "Erika", nachname: "Musterfrau", gebdate: "1990-05-17", dlrgManagerId: "", ...overrides };
+  return { uid: "10", vorname: "Erika", nachname: "Musterfrau", gebdate: "1990-05-17", dlrgManagerId: "", memberships: [], ...overrides };
 }
 
 function code(error: unknown): string | undefined {
