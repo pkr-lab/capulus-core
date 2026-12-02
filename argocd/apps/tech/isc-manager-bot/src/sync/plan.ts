@@ -1,6 +1,6 @@
 import { BotError } from "../errors.js";
 import { collapse, normalizeName } from "../text.js";
-import { CONTACT_LABEL, GENDER_LABEL } from "./mapping.js";
+import { CONTACT_LABEL, GENDER_LABEL, sameContactValue } from "./mapping.js";
 import type { AddressValues, Contact, FieldChange, Gender, IscAddress, IscState, Plan, Target } from "./types.js";
 
 function genderLabel(value: string): string {
@@ -39,16 +39,15 @@ function planAddress(current: IscAddress | undefined, target: Target, changes: F
   return { kind: current ? "update" : "create", values: merged };
 }
 
-function sameContact(type: Contact["type"], a: string, b: string): boolean {
-  return type === "3" ? normalizeName(a) === normalizeName(b) : collapse(a) === collapse(b);
-}
-
-function planContacts(current: Contact[], target: Target, changes: FieldChange[]): Contact[] {
+function planContacts(current: Contact[], target: Target, changes: FieldChange[], warnings: string[]): Contact[] {
   const wanted: Contact[] = [];
   for (const contact of target.contacts) {
     const existing = current.find((entry) => entry.type === contact.type);
-    if (existing && sameContact(contact.type, existing.value, contact.value)) continue;
-    changes.push({ field: CONTACT_LABEL[contact.type], old: existing?.value ?? "", new: contact.value });
+    if (existing) {
+      if (!sameContactValue(contact.type, existing.value, contact.value)) warnings.push(`${CONTACT_LABEL[contact.type].toUpperCase()}_ABWEICHEND`);
+      continue;
+    }
+    changes.push({ field: CONTACT_LABEL[contact.type], old: "", new: contact.value });
     wanted.push(contact);
   }
   return wanted;
@@ -99,10 +98,11 @@ export function planUpdate(state: IscState, target: Target, membershipName: stri
 
   const address = planAddress(state.address, target, changes);
 
-  const contacts = planContacts(state.contacts, target, changes);
+  const warnings: string[] = [];
+  const contacts = planContacts(state.contacts, target, changes, warnings);
   const membership = planMembership(state.membership, target, membershipName, changes);
 
-  return { changes, grunddaten, address, membership, contacts };
+  return { changes, grunddaten, address, membership, contacts, warnings };
 }
 
 export function planCreate(target: Target, membershipName: string): Plan {
@@ -119,7 +119,7 @@ export function planCreate(target: Target, membershipName: string): Plan {
     { field: "dlrgManagerId", old: "", new: target.dlrgManagerId },
   ];
   const address = planAddress(undefined, target, changes);
-  const contacts = planContacts([], target, changes);
+  const contacts = planContacts([], target, changes, []);
   const membership = planMembership(undefined, target, membershipName, changes);
   return {
     changes,
@@ -133,5 +133,6 @@ export function planCreate(target: Target, membershipName: string): Plan {
     address,
     membership,
     contacts,
+    warnings: [],
   };
 }

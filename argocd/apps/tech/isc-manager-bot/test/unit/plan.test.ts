@@ -103,14 +103,14 @@ test("Plan: fehlender Eintritt in SEWOBE überschreibt den Eintritt im ISC nicht
   assert.deepEqual(plan.membership, { kind: "none" });
 });
 
-test("Plan: fehlende oder abweichende Kontakte werden ergänzt, leere SEWOBE-Felder ändern nichts", () => {
+test("Plan: nur fehlende Kontakte werden ergänzt, vorhandene abweichende nie überschrieben", () => {
   const plan = planUpdate(state({ contacts: [{ type: "2", value: "0170 1" }] }), target, GLIEDERUNG);
   assert.deepEqual(plan.changes, [
     { field: "telefon", old: "", new: "02632 123456" },
-    { field: "mobil", old: "0170 1", new: "+49 176 1234567" },
     { field: "email", old: "", new: "erika@example.org" },
   ]);
-  assert.equal(plan.contacts.length, 3);
+  assert.deepEqual(plan.contacts.map((c) => c.type), ["0", "3"]);
+  assert.deepEqual(plan.warnings, ["MOBIL_ABWEICHEND"]);
   assert.deepEqual(planUpdate(state({ contacts: [] }), { ...target, contacts: [] }, GLIEDERUNG).contacts, []);
 });
 
@@ -120,6 +120,15 @@ test("Plan: ohne vorhandene Adresse wird eine angelegt, nur wenn SEWOBE Adressda
   assert.equal(created.changes.length, 4);
   const none = planUpdate(state({ address: undefined }), { ...target, strasse: undefined, plz: undefined, ort: undefined, land: undefined }, GLIEDERUNG);
   assert.equal(none.address.kind, "none");
+});
+
+test("Plan: Telefonnummern mit anderer Gruppierung gelten als gleich und lösen keine Warnung aus", () => {
+  const same = planUpdate(state({ contacts: [{ type: "2", value: "+49 17 61234567" }, { type: "0", value: "02632-123456" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
+  assert.deepEqual(same.contacts, []);
+  assert.deepEqual(same.warnings, []);
+  const other = planUpdate(state({ contacts: [{ type: "2", value: "+49 170 9999999" }, { type: "0", value: "02632 123456" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
+  assert.deepEqual(other.changes, []);
+  assert.deepEqual(other.warnings, ["MOBIL_ABWEICHEND"]);
 });
 
 test("Plan: Neuanlage enthält alle Felder und die Mitgliedschaft", () => {
