@@ -291,7 +291,7 @@ sync("Vorhandene Person ohne Id und Mitgliedsnummer (Anmeldeformular): Id, Mitgl
     const result = await runner.sync(request());
     assert.equal(result.result, "updated", JSON.stringify(result));
     assert.deepEqual(result.changedFields, ["dlrgManagerId", "mobil", "email", "mitgliedschaftsnummer", "eintritt"]);
-    assert.deepEqual(isc.writes, ["grunddaten", "contacts", "membership"]);
+    assert.deepEqual(isc.writes, ["grunddaten", "membership", "contacts"]);
     const stored = isc.persons[0];
     assert.equal(stored?.dlrgManagerId, NR);
     assert.deepEqual(stored?.contacts, [
@@ -321,6 +321,26 @@ sync("Kontakte: meldet das ISC beim Speichern einen Fehler, endet der Lauf mit S
     assert.equal(result.ok, false);
     assert.equal(result.errorCode, "SAVE_FAILED");
     assert.equal(result.step, "isc-contacts");
+    assert.match(result.error ?? "", /Kontakt nicht speicherbar/);
+  });
+});
+
+sync("Kontakte: schreibt das ISC googlemail.com nach gmail.com um, gilt das als bestätigt und nächste Läufe sind unchanged", async () => {
+  await withMocks({ persons: [withAddress()], rewriteGooglemail: true }, { persons: [sewobePerson({ email: "erika@googlemail.com" })] }, {}, async ({ isc, runner }) => {
+    const first = await runner.sync(request());
+    assert.equal(first.ok, true, JSON.stringify(first));
+    assert.deepEqual(isc.persons[0]?.contacts, [{ type: "3", value: "erika@gmail.com" }]);
+    const second = await runner.sync(request());
+    assert.equal(second.result, "unchanged", JSON.stringify(second));
+  });
+});
+
+sync("Mitgliedschaft wird vor den Kontakten gespeichert, ein Kontaktfehler lässt sie nicht aus", async () => {
+  const fromForm = person({ memberships: [], addresses: [{ id: 7, typ: "Private Anschrift", strasse: "Hauptstraße 1", plz: "56626", ort: "Andernach", country: "DE" }] });
+  await withMocks({ persons: [fromForm], contactSaveFails: true }, { persons: [sewobePerson({ email: "erika@example.org" })] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(request());
+    assert.equal(result.errorCode, "SAVE_FAILED");
+    assert.deepEqual(isc.persons[0]?.memberships.map((m) => m.nummer), [NR]);
   });
 });
 

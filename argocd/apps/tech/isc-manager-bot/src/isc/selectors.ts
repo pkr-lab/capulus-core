@@ -50,8 +50,7 @@ export const ISC = {
     entry: "[name$='[contact_entry]']",
     addButton: '#personcontactform input[onclick*="addRow"]',
     save: '#personcontactform input[onclick*="editPersonElement"]',
-    success: "#personcontactformindicatordiv .alert-success",
-    danger: "#personcontactformindicatordiv .alert-danger",
+    saveResponse: "action=editpersoncontact",
   },
   address: {
     rows: '[id^="personlocationrow"]',

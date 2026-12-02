@@ -413,15 +413,32 @@ export async function saveContacts(page: Page, cfg: Config, uid: string, wanted:
     await stepAction(step, "Eingabe des Kontakts", () => entry.fill(contact.value, { timeout: cfg.stepTimeoutMs }));
   }
 
+  const saved = page
+    .waitForResponse((response) => response.url().includes(ISC.contact.saveResponse), { timeout: Math.min(cfg.saveTimeoutMs, 15_000) })
+    .catch(() => undefined);
   await stepAction(step, "Klick auf Speichern der Kontakte", () => page.locator(ISC.contact.save).first().click({ timeout: cfg.stepTimeoutMs }));
-  const outcome = await waitForFirst([page.locator(ISC.contact.success), page.locator(ISC.contact.danger)], Math.min(cfg.saveTimeoutMs, 10_000), "attached");
-  if (outcome === 1) throw new BotError("SAVE_FAILED", "ISC meldet einen Fehler beim Speichern der Kontakte", { step });
+  const response = await saved;
+  let answer = "keine";
+  if (response) {
+    const body = (await response.json().catch(() => undefined)) as { status?: unknown; mess?: unknown } | undefined;
+    if (body?.status === false) {
+      const reason = typeof body.mess === "string" && body.mess !== "" ? `: ${body.mess}` : "";
+      throw new BotError("SAVE_FAILED", `ISC meldet einen Fehler beim Speichern der Kontakte${reason}`, { step });
+    }
+    answer = body?.status === true ? "ok" : "unklar";
+  } else {
+    const invalid = await invalidFields(page, ISC.contact.form).catch(() => [] as string[]);
+    if (invalid.length > 0) throw new BotError("FORM_INVALID", "ISC lehnt die Kontakte als ungültig ab", { step, details: invalid });
+  }
 
   await openPerson(page, cfg, uid);
   const after = await readContacts(page);
   const mismatch = wanted.filter((contact) => !after.some((entry) => entry.type === contact.type && sameContactValue(contact.type, entry.value, contact.value)));
   if (mismatch.length > 0) {
-    throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Kontakte als gesetzt", { step, details: mismatch.map((contact) => CONTACT_LABEL[contact.type]) });
+    throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Kontakte als gesetzt", {
+      step,
+      details: [`Antwort des ISC: ${answer}`, ...mismatch.map((contact) => CONTACT_LABEL[contact.type])],
+    });
   }
 }
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BotError } from "../../src/errors.js";
-import { mapGender, toTarget } from "../../src/sync/mapping.js";
+import { mapGender, sameContactValue, toTarget } from "../../src/sync/mapping.js";
 import type { SewobePerson } from "../../src/sync/types.js";
 
 function sewobe(overrides: Partial<SewobePerson> = {}): SewobePerson {
@@ -92,4 +92,11 @@ test("Mapping: fehlende Pflichtdaten ergeben SEWOBE_DATA_INVALID mit allen Grün
     (error: unknown) => error instanceof BotError && error.code === "SEWOBE_DATA_INVALID" && error.details.length === 3,
   );
   assert.throws(() => toTarget(sewobe({ geburtstag: "" })), BotError);
+});
+
+test("Kontaktvergleich: googlemail.com und gmail.com gelten als gleich, Telefon nur nach Ziffern", () => {
+  assert.equal(sameContactValue("3", "Erika@GoogleMail.com", "erika@gmail.com"), true);
+  assert.equal(sameContactValue("3", "erika@example.org", "erika@gmail.com"), false);
+  assert.equal(sameContactValue("2", "+49 1511 2757130", "+49 151 12757130"), true);
+  assert.equal(sameContactValue("2", "+49 170 1", "+49 170 2"), false);
 });

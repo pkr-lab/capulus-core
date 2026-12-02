@@ -303,13 +303,13 @@ export class SyncRunner {
       state.step = "isc-address";
       await saveAddress(page, this.cfg, uid, plan.address.kind, plan.address.values);
     }
-    if (plan.contacts.length > 0) {
-      state.step = "isc-contacts";
-      await saveContacts(page, this.cfg, uid, plan.contacts);
-    }
     if (plan.membership.kind !== "none") {
       state.step = "isc-membership";
       await saveMembership(page, this.cfg, uid, plan.membership.kind, plan.membership.values);
+    }
+    if (plan.contacts.length > 0) {
+      state.step = "isc-contacts";
+      await saveContacts(page, this.cfg, uid, plan.contacts);
     }
   }
 
