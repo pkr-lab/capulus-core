@@ -17,6 +17,10 @@ export type SewobeMockPerson = {
   plz: string;
   ort: string;
   land: string;
+  telefon: string;
+  mobil: string;
+  email: string;
+  eintritt: string;
   active: boolean;
 };
 
@@ -48,6 +52,10 @@ export function sewobePerson(overrides: Partial<SewobeMockPerson> = {}): SewobeM
     plz: "56626",
     ort: "Andernach",
     land: "Deutschland",
+    telefon: "",
+    mobil: "",
+    email: "",
+    eintritt: "",
     active: true,
     ...overrides,
   };
@@ -200,7 +208,18 @@ export async function startMockSewobe(options: SewobeMockOptions = {}): Promise<
 <input id="PLZ" name="PLZ" value="${esc(found.plz)}"><input id="ORT" name="ORT" value="${esc(found.ort)}">
 <textarea id="STRASSE" name="STRASSE">${esc(found.strasse)}</textarea>
 <input id="GEBURTSTAG" name="GEBURTSTAG" value="${esc(found.geburtstag)}">
-</form>`);
+<input id="TELEFON" name="TELEFON" value="${esc(found.telefon)}"><input id="MOBIL" name="MOBIL" value="${esc(found.mobil)}">
+<input id="EMAIL" name="EMAIL" value="${esc(found.email)}">
+</form>
+<iframe src="/module/adressen/widget_finanzdaten.php?KUNDEN_ID=${found.id}"></iframe>`);
+    }
+    if (url.pathname === "/module/adressen/widget_finanzdaten.php") {
+      const found = persons.find((p) => String(p.id) === url.searchParams.get("KUNDEN_ID"));
+      if (!found) return html("<p>unbekannt</p>");
+      return html(`<table class="sgm_maskeform"><tbody>
+<tr><td class="sgm_maskeform_label">Mitgliedsnummer: </td><td class="sgm_maskeform_value">${found.nr}</td></tr>
+${found.eintritt === "" ? "" : `<tr><td class="sgm_maskeform_label">Eintritt: </td><td class="sgm_maskeform_value">${esc(found.eintritt)}</td></tr>`}
+</tbody></table>`);
     }
     res.writeHead(404);
     return res.end();

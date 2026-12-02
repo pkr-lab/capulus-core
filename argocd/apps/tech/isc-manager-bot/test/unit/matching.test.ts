@@ -14,6 +14,9 @@ const target: Target = {
   plz: undefined,
   ort: undefined,
   land: undefined,
+  eintritt: undefined,
+  contacts: [],
+  warnings: [],
 };
 
 function cand(overrides: Partial<Candidate> = {}): Candidate {

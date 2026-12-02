@@ -12,15 +12,15 @@ import { readPerson } from "./sewobe/person.js";
 import { searchHits, searchTerm, selectHit } from "./sewobe/search.js";
 import { iscEnsureGliederung, iscLogin, iscLogoutQuietly } from "./isc/session.js";
 import {
-  addMembership,
   createPerson,
   loadCandidates,
-  membershipPresent,
   readCreateCountryOptions,
   readState,
   resolveCountry,
   saveAddress,
+  saveContacts,
   saveGrunddaten,
+  saveMembership,
 } from "./isc/personen.js";
 import { matchPerson } from "./sync/matching.js";
 import { toTarget } from "./sync/mapping.js";
@@ -247,7 +247,7 @@ export class SyncRunner {
     state.step = "isc-match";
     const match = matchPerson(await loadCandidates(sessions.isc, cfg, target), target);
 
-    const warnings: string[] = [];
+    const warnings: string[] = [...target.warnings];
     let uid: string | undefined;
     let plan: Plan;
     if (match.kind === "none") {
@@ -270,10 +270,9 @@ export class SyncRunner {
       state.step = "isc-create";
       const address = plan.address.kind === "none" ? undefined : plan.address.values;
       const createdUid = await createPerson(sessions.isc, cfg, target, address);
-      state.step = "isc-membership";
-      if (!(await membershipPresent(sessions.isc, cfg, createdUid))) {
-        await addMembership(sessions.isc, cfg, createdUid);
-      }
+      state.step = "isc-read";
+      const rest = planUpdate(await readState(sessions.isc, cfg, createdUid), target, cfg.mitgliedschaftGliederung);
+      await this.apply(sessions.isc, createdUid, rest, state);
       return { result: "created", changes: plan.changes, warnings };
     }
 
@@ -295,9 +294,13 @@ export class SyncRunner {
       state.step = "isc-address";
       await saveAddress(page, this.cfg, uid, plan.address.kind, plan.address.values);
     }
-    if (plan.membership) {
+    if (plan.contacts.length > 0) {
+      state.step = "isc-contacts";
+      await saveContacts(page, this.cfg, uid, plan.contacts);
+    }
+    if (plan.membership.kind !== "none") {
       state.step = "isc-membership";
-      await addMembership(page, this.cfg, uid);
+      await saveMembership(page, this.cfg, uid, plan.membership.kind, plan.membership.values);
     }
   }
 

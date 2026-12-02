@@ -1,0 +1,28 @@
+import { IscBotError } from "../errors.js";
+import { finderUrl } from "./selectors.js";
+import { normalizeForComparison } from "../text.js";
+export async function findDuplicate(page, cfg, title, step = "duplicate") {
+    const needle = title.replace(/\s+/g, " ").trim();
+    if (needle.length < 3)
+        return undefined;
+    const response = await page.context().request.get(finderUrl(cfg.iscBaseUrl, cfg.gliederungEdv, needle), {
+        timeout: cfg.stepTimeoutMs,
+    });
+    if (!response.ok()) {
+        throw new IscBotError("FORM_CHANGED", `Duplikatprüfung fehlgeschlagen (HTTP ${response.status()})`, { step });
+    }
+    const data = await response.json().catch(() => undefined);
+    if (!Array.isArray(data)) {
+        throw new IscBotError("FORM_CHANGED", "Duplikatprüfung lieferte ein unerwartetes Format", { step });
+    }
+    for (const entry of data) {
+        if (!Array.isArray(entry) || typeof entry[0] !== "string")
+            continue;
+        if (normalizeForComparison(entry[0]) !== normalizeForComparison(needle))
+            continue;
+        const id = Number(entry[1]);
+        if (Number.isInteger(id) && id > 0)
+            return id;
+    }
+    return undefined;
+}

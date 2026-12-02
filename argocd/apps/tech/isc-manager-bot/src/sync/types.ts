@@ -8,9 +8,20 @@ export type SewobePerson = {
   plz: string;
   ort: string;
   land: string;
+  telefon: string;
+  mobil: string;
+  email: string;
+  eintritt: string;
 };
 
 export type Gender = "0" | "1" | "2";
+
+export type ContactType = "0" | "2" | "3";
+
+export type Contact = {
+  type: ContactType;
+  value: string;
+};
 
 export type Target = {
   vorname: string;
@@ -22,6 +33,9 @@ export type Target = {
   plz: string | undefined;
   ort: string | undefined;
   land: string | undefined;
+  eintritt: string | undefined;
+  contacts: Contact[];
+  warnings: string[];
 };
 
 export type Candidate = {
@@ -40,13 +54,20 @@ export type IscAddress = {
   land: string;
 };
 
+export type IscMembership = {
+  id: string;
+  nummer: string;
+  eintritt: string;
+};
+
 export type IscState = {
   vorname: string;
   nachname: string;
   gebdate: string;
   gender: string;
   dlrgManagerId: string;
-  hasMembership: boolean;
+  membership: IscMembership | undefined;
+  contacts: Contact[];
   address: IscAddress | undefined;
 };
 
@@ -71,11 +92,17 @@ export type AddressValues = {
   land: string;
 };
 
+export type MembershipValues = {
+  nummer: string;
+  eintritt: string | undefined;
+};
+
 export type Plan = {
   changes: FieldChange[];
   grunddaten: GrunddatenValues;
   address: { kind: "none" } | { kind: "update" | "create"; values: AddressValues };
-  membership: boolean;
+  membership: { kind: "none" } | { kind: "update" | "create"; values: MembershipValues };
+  contacts: Contact[];
 };
 
 export type SyncOutcome = "created" | "updated" | "unchanged" | "skipped" | "error";

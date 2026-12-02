@@ -2,7 +2,7 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { browserAvailable } from "../fixtures/browser.js";
 import { withMocks } from "../fixtures/harness.js";
-import { MOCK_GLIEDERUNG, MOCK_PASS, OTHER_EDV, person, type MockPerson } from "../fixtures/mock-isc.js";
+import { MOCK_GLIEDERUNG, MOCK_PASS, OTHER_EDV, membership, person, type MockPerson } from "../fixtures/mock-isc.js";
 import { SEWOBE_PASS, SEWOBE_TOTP_SECRET, sewobePerson } from "../fixtures/mock-sewobe.js";
 import { Logger } from "../../src/logger.js";
 import { totpCode } from "../../src/totp.js";
@@ -23,6 +23,7 @@ function request(overrides: Partial<ParsedSync> = {}): ParsedSync {
 function withAddress(overrides: Partial<MockPerson> = {}): MockPerson {
   return person({
     dlrgManagerId: NR,
+    memberships: [membership({ nummer: NR })],
     addresses: [{ id: 7, typ: "Private Anschrift", strasse: "Hauptstraße 1", plz: "56626", ort: "Andernach", country: "DE" }],
     ...overrides,
   });
@@ -61,7 +62,7 @@ sync("Neue Person: wird mit Id, Adresse und Mitgliedschaft angelegt, beide Syste
     assert.equal(stored.gebDate, "1990-05-17");
     assert.equal(stored.gender, "1");
     assert.equal(stored.dlrgManagerId, NR);
-    assert.deepEqual(stored.memberships, [MOCK_GLIEDERUNG]);
+    assert.deepEqual(stored.memberships.map((m) => [m.name, m.nummer]), [[MOCK_GLIEDERUNG, NR]]);
     assert.equal(stored.addresses.length, 1);
     assert.equal(stored.addresses[0]?.strasse, "Hauptstraße 1");
     assert.equal(stored.addresses[0]?.country, "DE");
@@ -240,16 +241,95 @@ sync("Fehlende Mitgliedschaft wird ergänzt und nur einmal angelegt", async () =
     const first = await runner.sync(request());
     assert.equal(first.result, "updated", JSON.stringify(first));
     assert.deepEqual(first.changedFields, ["mitgliedschaft"]);
-    assert.deepEqual(isc.persons[0]?.memberships, [MOCK_GLIEDERUNG]);
+    assert.deepEqual(isc.persons[0]?.memberships.map((m) => [m.name, m.nummer]), [[MOCK_GLIEDERUNG, NR]]);
     assert.equal((await runner.sync(request())).result, "unchanged");
-    assert.deepEqual(isc.persons[0]?.memberships, [MOCK_GLIEDERUNG]);
+    assert.equal(isc.persons[0]?.memberships.length, 1);
   });
 });
 
 sync("Neuanlage ohne automatische Mitgliedschaft: Bot ergänzt sie", async () => {
   await withMocks({ noAutoMembership: true }, { persons: [sewobePerson()] }, {}, async ({ isc, runner }) => {
     assert.equal((await runner.sync(request())).result, "created");
-    assert.deepEqual(isc.persons[0]?.memberships, [MOCK_GLIEDERUNG]);
+    assert.deepEqual(isc.persons[0]?.memberships.map((m) => [m.name, m.nummer]), [[MOCK_GLIEDERUNG, NR]]);
+  });
+});
+
+sync("Neuanlage: Kontaktdaten und Eintritt aus SEWOBE landen im ISC", async () => {
+  const sewobe = sewobePerson({ telefon: "02632 123456", mobil: "+49 176 1234567", email: "erika@example.org", eintritt: "01.12.2026" });
+  await withMocks({}, { persons: [sewobe] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(request());
+    assert.equal(result.result, "created", JSON.stringify(result));
+    assert.deepEqual(result.changedFields?.slice(-4), ["telefon", "mobil", "email", "mitgliedschaft"]);
+    const stored = isc.persons[0];
+    assert.deepEqual(stored?.contacts, [
+      { type: "0", value: "02632 123456" },
+      { type: "2", value: "+49 176 1234567" },
+      { type: "3", value: "erika@example.org" },
+    ]);
+    assert.deepEqual(stored?.memberships.map((m) => [m.nummer, m.eintritt]), [[NR, "2026-12-01"]]);
+  });
+});
+
+sync("Neuanlage: übernimmt das ISC die Id nicht, setzt der Bot sie nachträglich", async () => {
+  await withMocks({ createDropsManagerId: true }, { persons: [sewobePerson()] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(request());
+    assert.equal(result.result, "created", JSON.stringify(result));
+    assert.equal(isc.persons.length, 1);
+    assert.equal(isc.persons[0]?.dlrgManagerId, NR);
+    assert.deepEqual(isc.persons[0]?.memberships.map((m) => m.nummer), [NR]);
+  });
+});
+
+sync("Vorhandene Person ohne Id und Mitgliedsnummer (Anmeldeformular): Id, Mitgliedschaft, Eintritt und fehlende Kontakte werden ergänzt", async () => {
+  const fromForm = person({
+    memberships: [membership({ id: 11 })],
+    contacts: [{ type: "3", value: "alt@example.org" }],
+    addresses: [{ id: 7, typ: "Private Anschrift", strasse: "Hauptstraße 1", plz: "56626", ort: "Andernach", country: "DE" }],
+  });
+  const sewobe = sewobePerson({ mobil: "+49 176 1234567", email: "erika@example.org", eintritt: "01.12.2026" });
+  await withMocks({ persons: [fromForm] }, { persons: [sewobe] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(request());
+    assert.equal(result.result, "updated", JSON.stringify(result));
+    assert.deepEqual(result.changedFields, ["dlrgManagerId", "mobil", "email", "mitgliedschaftsnummer", "eintritt"]);
+    assert.deepEqual(isc.writes, ["grunddaten", "contacts", "membership"]);
+    const stored = isc.persons[0];
+    assert.equal(stored?.dlrgManagerId, NR);
+    assert.deepEqual(stored?.contacts, [
+      { type: "3", value: "erika@example.org" },
+      { type: "2", value: "+49 176 1234567" },
+    ]);
+    assert.deepEqual(stored?.memberships, [membership({ id: 11, nummer: NR, eintritt: "2026-12-01" })]);
+    assert.equal((await runner.sync(request())).result, "unchanged");
+  });
+});
+
+sync("Dry-Run zeigt Kontakte und Mitgliedschaftsdaten im Diff, ohne zu speichern", async () => {
+  const fromForm = person({ memberships: [membership({ id: 11 })], addresses: [{ id: 7, typ: "Private Anschrift", strasse: "Hauptstraße 1", plz: "56626", ort: "Andernach", country: "DE" }] });
+  const sewobe = sewobePerson({ email: "erika@example.org", eintritt: "01.12.2026" });
+  await withMocks({ persons: [fromForm] }, { persons: [sewobe] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(request({ dryRun: true }));
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(result.diff?.map((c) => c.field), ["dlrgManagerId", "email", "mitgliedschaftsnummer", "eintritt"]);
+    assert.deepEqual(isc.writes, []);
+  });
+});
+
+sync("Kontakte: meldet das ISC beim Speichern einen Fehler, endet der Lauf mit SAVE_FAILED", async () => {
+  const existing = withAddress();
+  await withMocks({ persons: [existing], contactSaveFails: true }, { persons: [sewobePerson({ email: "erika@example.org" })] }, {}, async ({ runner }) => {
+    const result = await runner.sync(request());
+    assert.equal(result.ok, false);
+    assert.equal(result.errorCode, "SAVE_FAILED");
+    assert.equal(result.step, "isc-contacts");
+  });
+});
+
+sync("Ungültige E-Mail in SEWOBE: wird nicht übertragen und als Warnung gemeldet", async () => {
+  await withMocks({ persons: [withAddress()] }, { persons: [sewobePerson({ email: "kein-at" })] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(request());
+    assert.equal(result.result, "unchanged", JSON.stringify(result));
+    assert.deepEqual(result.warnings, ["EMAIL_UNGUELTIG"]);
+    assert.deepEqual(isc.writes, []);
   });
 });
 

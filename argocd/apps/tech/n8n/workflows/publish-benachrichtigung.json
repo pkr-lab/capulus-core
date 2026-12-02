@@ -258,7 +258,7 @@
         -100
       ],
       "parameters": {
-        "fromEmail": "n8n@pkr-service.de",
+        "fromEmail": "rpa.pkr-service@andernach.dlrg.de",
         "toEmail": "peter.kretzer@dlrg.org",
         "subject": "={{ $('Meldung aufbereiten').first().json.mail_subject }}",
         "emailFormat": "both",
@@ -270,8 +270,8 @@
       },
       "credentials": {
         "smtp": {
-          "id": "gQZtSwFzQoNoRn3S",
-          "name": "SMTP Netcup Automations"
+          "id": "tyQ1JMq248cwy8nD",
+          "name": "SMTP DLRG RPA"
         }
       },
       "onError": "continueRegularOutput"

@@ -2,9 +2,11 @@ import type { FrameLocator, Page } from "playwright";
 import type { Config } from "../config.js";
 import { BotError } from "../errors.js";
 import type { SewobePerson } from "../sync/types.js";
-import { requireAttached } from "../pw.js";
+import { isPlaywrightTimeout, requireAttached } from "../pw.js";
 import type { Hit } from "./search.js";
 import { SEWOBE } from "./selectors.js";
+
+const EINTRITT_ZEILE_MS = 2000;
 
 async function selectedText(frame: FrameLocator, selector: string): Promise<string> {
   return frame
@@ -14,6 +16,19 @@ async function selectedText(frame: FrameLocator, selector: string): Promise<stri
       const select = el as HTMLSelectElement;
       return select.options[select.selectedIndex]?.text ?? "";
     });
+}
+
+async function readEintritt(frame: FrameLocator, cfg: Config): Promise<string> {
+  const fields = SEWOBE.detail;
+  const widget = frame.frameLocator(fields.mitgliedsdatenFrame);
+  try {
+    await widget.locator(fields.mitgliedsdatenTabelle).first().waitFor({ state: "attached", timeout: cfg.stepTimeoutMs });
+    const row = widget.locator(fields.eintrittZeile).filter({ hasText: fields.eintrittLabel }).locator(fields.eintrittWert).first();
+    return (await row.textContent({ timeout: EINTRITT_ZEILE_MS })) ?? "";
+  } catch (error) {
+    if (isPlaywrightTimeout(error)) return "";
+    throw error;
+  }
 }
 
 export async function readPerson(page: Page, cfg: Config, hit: Hit): Promise<SewobePerson> {
@@ -37,5 +52,9 @@ export async function readPerson(page: Page, cfg: Config, hit: Hit): Promise<Sew
     plz: await read(fields.plz),
     ort: await read(fields.ort),
     land: await selectedText(frame, fields.land),
+    telefon: await read(fields.telefon),
+    mobil: await read(fields.mobil),
+    email: await read(fields.email),
+    eintritt: await readEintritt(frame, cfg),
   };
 }
