@@ -9,6 +9,10 @@ export const MOCK_GLIEDERUNG = "Ortsgruppe Andernach e.V.";
 
 export type MockAddress = { id: number; typ: string; strasse: string; plz: string; ort: string; country: string };
 
+export type MockMembership = { id: number; name: string; nummer: string; eintritt: string };
+
+export type MockContact = { type: string; value: string };
+
 export type MockPerson = {
   uid: number;
   vorname: string;
@@ -16,7 +20,8 @@ export type MockPerson = {
   gebDate: string;
   gender: "" | "0" | "1" | "2";
   dlrgManagerId: string;
-  memberships: string[];
+  memberships: MockMembership[];
+  contacts: MockContact[];
   addresses: MockAddress[];
 };
 
@@ -31,6 +36,8 @@ export type MockOptions = {
   rejectManagerId?: boolean;
   noPersonCreate?: boolean;
   noAutoMembership?: boolean;
+  createDropsManagerId?: boolean;
+  contactSaveFails?: boolean;
 };
 
 export type MockIsc = {
@@ -43,6 +50,10 @@ export type MockIsc = {
   close: () => Promise<void>;
 };
 
+export function membership(overrides: Partial<MockMembership> = {}): MockMembership {
+  return { id: 1, name: MOCK_GLIEDERUNG, nummer: "", eintritt: "", ...overrides };
+}
+
 export function person(overrides: Partial<MockPerson> = {}): MockPerson {
   return {
     uid: 1001,
@@ -51,7 +62,8 @@ export function person(overrides: Partial<MockPerson> = {}): MockPerson {
     gebDate: "1990-05-17",
     gender: "1",
     dlrgManagerId: "",
-    memberships: [MOCK_GLIEDERUNG],
+    memberships: [membership()],
+    contacts: [],
     addresses: [],
     ...overrides,
   };
@@ -65,6 +77,16 @@ const COUNTRIES = [
 
 function esc(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function contactOptions(selected: string): string {
+  const types: Array<[string, string]> = [
+    ["0", "Festnetz (privat)"],
+    ["1", "Telefon (dienstlich)"],
+    ["2", "Handy"],
+    ["3", "E-Mail"],
+  ];
+  return types.map(([value, text]) => `<option value="${value}"${value === selected ? " selected" : ""}>${text}</option>`).join("");
 }
 
 function cookies(header: string | undefined): Record<string, string> {
@@ -153,7 +175,19 @@ ${inner}</body></html>`;
   }
 
   function editPage(p: MockPerson): string {
-    const rows = p.memberships.map((m, i) => `<div id="personmembershiprow${i + 1}">Gliederung ${esc(m)}</div>`).join("");
+    const rows = p.memberships
+      .map(
+        (m) =>
+          `<div id="personmembershiprow${m.id}">Gliederung ${esc(m.name)} <button type="button" onclick="mergeDataAndMembershipForm('personmembership', ${m.id}, 'personmembershipform')">Bearbeiten</button></div>`,
+      )
+      .join("");
+    const contactRows = p.contacts
+      .map(
+        (c, i) =>
+          `<div class="form-group row" id="personcontactrow${i}"><select name="contact[${i}][contact_type]" id="contact_type_${i}">${contactOptions(c.type)}</select><input name="contact[${i}][contact_entry]" id="contact_entry_${i}" value="${esc(c.value)}"></div>`,
+      )
+      .join("");
+    const membershipData = JSON.stringify(p.memberships).replace(/</g, "\\u003c");
     const addresses = p.addresses
       .map(
         (a) =>
@@ -171,12 +205,24 @@ ${genderRadios(p.gender)}
 <button type="button" id="grunddatensubmit">Speichern</button>
 <div id="persongrunddatenformindicatordiv"></div>
 </form>
-<div>${rows}<button type="button" onclick="document.getElementById('personmembershipform').style.display='block'">Neue Mitgliedschaft</button></div>
+<div>${rows}<button type="button" onclick="newMembershipForm()">Neue Mitgliedschaft</button></div>
 <form id="personmembershipform" method="post" action="/membership?uid=${p.uid}" style="display:none">
+<input type="hidden" name="mitgliedschaftsId" value="">
 <input id="gliederung" name="gliederung" autocomplete="off"><ul id="sugg"></ul>
 <input type="hidden" id="gliederungedvnummer" name="edv" value="">
+<input id="mitgliedsnummer" name="mitgliedsnummer">
+<input id="eintritt" name="eintritt" type="date">
 <input id="mitgliedschaftsubmit" type="submit" value="Speichern">
 </form>
+<ul><li><a href="#personTabcontact" onclick="document.getElementById('personTabcontact').style.display='block'; return false;">Kontakt</a></li></ul>
+<div id="personTabcontact" style="display:none">
+<form id="personcontactform" onsubmit="return false">
+${contactRows}
+<input type="button" name="contactsubmit" onclick="editPersonElement('personcontact','1175','personcontactform')" value="Speichern">
+<input type="button" name="contactsubmit" onclick="addRow('personcontactrow')" value="Hinzufügen">
+<div id="personcontactformindicatordiv"></div>
+</form>
+</div>
 <div>${addresses}<button type="button" onclick="resetLocationForm()">Neue Adresse</button></div>
 <form id="personlocationform" method="post" action="/location?uid=${p.uid}" style="display:none">
 <select id="typ" name="typ"><option value="1">Private Anschrift</option><option value="2">Sonstige</option></select>
@@ -187,6 +233,49 @@ ${genderRadios(p.gender)}
 <script>
 ${FAKE_JQUERY}
 var ADDRESSES = ${data};
+var MEMBERSHIPS = ${membershipData};
+var CONTACT_OPTIONS = ${JSON.stringify(contactOptions(""))};
+function newMembershipForm() {
+  var f = document.getElementById('personmembershipform');
+  f.style.display = 'block';
+  f.querySelector('[name=mitgliedschaftsId]').value = '';
+  f.querySelector('[name=mitgliedsnummer]').value = '';
+  f.querySelector('[name=eintritt]').value = '';
+}
+function mergeDataAndMembershipForm(kind, id) {
+  var m = MEMBERSHIPS.filter(function (x) { return x.id === id; })[0];
+  var f = document.getElementById('personmembershipform');
+  f.style.display = 'block';
+  f.querySelector('[name=mitgliedschaftsId]').value = String(id);
+  document.getElementById('gliederung').value = m.name;
+  document.getElementById('gliederungedvnummer').value = '1002011';
+  f.querySelector('[name=mitgliedsnummer]').value = m.nummer;
+  f.querySelector('[name=eintritt]').value = m.eintritt;
+}
+function addRow() {
+  var form = document.getElementById('personcontactform');
+  var rows = form.querySelectorAll('[id^=personcontactrow]');
+  var i = rows.length;
+  var div = document.createElement('div');
+  div.className = 'form-group row';
+  div.id = 'personcontactrow' + i;
+  div.innerHTML = '<select name="contact[' + i + '][contact_type]" id="contact_type_' + i + '">' + CONTACT_OPTIONS + '</select><input name="contact[' + i + '][contact_entry]" id="contact_entry_' + i + '" value="">';
+  var last = rows[rows.length - 1];
+  if (last) { last.parentNode.insertBefore(div, last.nextSibling); } else { form.insertBefore(div, form.firstChild); }
+}
+function editPersonElement() {
+  var form = document.getElementById('personcontactform');
+  var list = [];
+  form.querySelectorAll('[id^=personcontactrow]').forEach(function (row) {
+    list.push({ type: row.querySelector('select').value, value: row.querySelector('input').value });
+  });
+  var indicator = document.getElementById('personcontactformindicatordiv');
+  fetch('/ajax/contacts?uid=${p.uid}', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      indicator.innerHTML = j.ok ? '<div class="alert alert-success">Speichern erfolgreich</div>' : '<div class="alert alert-danger">Fehler beim Speichern</div>';
+    });
+}
 function resetLocationForm() {
   var f = document.getElementById('personlocationform');
   f.style.display = 'block';
@@ -242,6 +331,7 @@ document.getElementById('grunddatensubmit').addEventListener('click', function (
 ${genderRadios("")}
 <input id="dlrgmanager_id" name="dlrgmanager_id">
 <input id="strasse" name="strasse"><input id="plz" name="plz"><input id="ort" name="ort">${countrySelect()}
+<input name="tel_pri"><input name="tel_mobil"><input name="email">
 <input id="newgliederung" name="newgliederung" autocomplete="off"><ul id="sugg"></ul>
 <input type="hidden" id="newedvnummer" name="newedvnummer" value="">
 <input type="submit" name="personnewsubmit" value="Anlegen">
@@ -328,7 +418,13 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
       const form = new URLSearchParams(await readBody(req));
       if (!options.noPersonCreate) {
         const uid = nextUid++;
-        const memberships = form.get("newedvnummer") === MOCK_EDV && !options.noAutoMembership ? [MOCK_GLIEDERUNG] : [];
+        const memberships: MockMembership[] =
+          form.get("newedvnummer") === MOCK_EDV && !options.noAutoMembership ? [membership({ id: nextRow++ })] : [];
+        const contacts: MockContact[] = [];
+        for (const [field, type] of [["tel_pri", "0"], ["tel_mobil", "2"], ["email", "3"]] as const) {
+          const value = form.get(field) ?? "";
+          if (value !== "") contacts.push({ type, value });
+        }
         const addresses: MockAddress[] = form.get("strasse")
           ? [{ id: nextRow++, typ: "Private Anschrift", strasse: form.get("strasse") ?? "", plz: form.get("plz") ?? "", ort: form.get("ort") ?? "", country: form.get("country") ?? "DE" }]
           : [];
@@ -338,8 +434,9 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
           name: form.get("nachname") ?? "",
           gebDate: form.get("gebdate") ?? "",
           gender: (form.get("gender") ?? "") as MockPerson["gender"],
-          dlrgManagerId: form.get("dlrgmanager_id") ?? "",
+          dlrgManagerId: options.createDropsManagerId ? "" : (form.get("dlrgmanager_id") ?? ""),
           memberships,
+          contacts,
           addresses,
         });
         writes.push("create");
@@ -364,10 +461,21 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
       const form = new URLSearchParams(await readBody(req));
       const found = persons.find((p) => String(p.uid) === url.searchParams.get("uid"));
       if (found && form.get("edv") === MOCK_EDV) {
-        found.memberships.push(MOCK_GLIEDERUNG);
+        const existing = found.memberships.find((m) => String(m.id) === (form.get("mitgliedschaftsId") ?? ""));
+        const values = { nummer: form.get("mitgliedsnummer") ?? "", eintritt: form.get("eintritt") ?? "" };
+        if (existing) Object.assign(existing, values);
+        else found.memberships.push(membership({ id: nextRow++, ...values }));
         writes.push("membership");
       }
       return redirect(`/apps/personen?page=uebersicht&action=edit&uid=${url.searchParams.get("uid")}`);
+    }
+    if (url.pathname === "/ajax/contacts" && req.method === "POST") {
+      const list = JSON.parse(await readBody(req)) as MockContact[];
+      const found = persons.find((p) => String(p.uid) === url.searchParams.get("uid"));
+      if (!found || options.contactSaveFails) return json({ ok: false });
+      found.contacts = list.filter((entry) => entry.value.trim() !== "");
+      writes.push("contacts");
+      return json({ ok: true });
     }
     if (url.pathname === "/location" && req.method === "POST") {
       const form = new URLSearchParams(await readBody(req));

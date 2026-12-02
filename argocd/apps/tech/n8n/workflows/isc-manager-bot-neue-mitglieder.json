@@ -486,6 +486,150 @@
           "name": "SMTP Netcup Automations"
         }
       }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const res = $input.first().json;\nconst members = (Array.isArray(res.members) ? res.members : []).filter((m) => m.active);\nconst dryRun = res.test === true;\nreturn members.map((m) => {\n  const name = String(m.name || '');\n  const komma = name.indexOf(',');\n  const nachname = (komma < 0 ? name : name.slice(0, komma)).trim();\n  const vorname = (komma < 0 ? '' : name.slice(komma + 1)).trim();\n  return { json: { name, number: m.number, test: dryRun, payload: { vorname, nachname, mitgliedsnummer: m.number, dryRun } } };\n});\n"
+      },
+      "id": "500e3954-5ea8-5102-9056-d4b50e91e809",
+      "name": "Mitglieder aufteilen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.iscManagerBotUrl }}/sync",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": false,
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 420000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "ef4a8e96-6041-52d3-bdea-6b9468260078",
+      "name": "Person abgleichen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        240
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const quelle = $('Mitglieder aufteilen').all();\nconst antworten = $input.all();\nconst test = quelle[0] ? quelle[0].json.test === true : false;\nconst label = { created: 'angelegt', updated: 'ergaenzt', unchanged: 'unveraendert', skipped: 'uebersprungen' };\nlet fehler = 0;\nconst zeilen = antworten.map((a, i) => {\n  const index = a.pairedItem && typeof a.pairedItem.item === 'number' ? a.pairedItem.item : i;\n  const m = quelle[index] ? quelle[index].json : {};\n  const r = a.json || {};\n  const anzeige = String(m.number) + ' ' + String(m.name);\n  if (r.ok === true) {\n    const liste = test ? (Array.isArray(r.diff) ? r.diff.map((c) => c.field) : []) : (Array.isArray(r.changedFields) ? r.changedFields : []);\n    const warnung = Array.isArray(r.warnings) && r.warnings.length > 0 ? ' [' + r.warnings.join(', ') + ']' : '';\n    return anzeige + ': ' + (label[r.result] || r.result) + (liste.length > 0 ? ' (' + liste.join(', ') + ')' : '') + warnung;\n  }\n  fehler += 1;\n  return anzeige + ': FEHLER ' + (r.errorCode || (r.error ? 'KEINE_ANTWORT' : 'UNBEKANNT')) + ' im Schritt ' + (r.step || '-') + (r.error ? ' | ' + r.error : '');\n});\nconst kopf = (test ? 'Test: ' : '') + 'Abgleich ins ISC: ' + antworten.length + (antworten.length === 1 ? ' Person' : ' Personen') + (fehler > 0 ? ', ' + fehler + ' Fehler' : '');\nreturn [{ json: { fehler, titel: kopf, text: zeilen.join('\\n') } }];\n"
+      },
+      "id": "b53dd958-f1d3-55cd-b5c2-04853cc8f713",
+      "name": "Abgleich auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c777993d-237b-5135-978b-60c71c429dd4",
+              "name": "quelle",
+              "value": "ISC-Manager-Bot",
+              "type": "string"
+            },
+            {
+              "id": "0e007a19-1fab-5d97-a4a2-b724a0850a68",
+              "name": "thema",
+              "value": "={{ $('Konfiguration').first().json.ntfyTopic }}",
+              "type": "string"
+            },
+            {
+              "id": "13c9fbc4-8c7a-5e17-8854-ea04217c5fa3",
+              "name": "titel",
+              "value": "={{ $json.titel }}",
+              "type": "string"
+            },
+            {
+              "id": "3c7a62ed-13df-5935-aa88-1f8558589691",
+              "name": "prioritaet",
+              "value": "={{ $json.fehler > 0 ? 'high' : 'default' }}",
+              "type": "string"
+            },
+            {
+              "id": "29e1aeae-294d-5ee5-b97a-31cf1b97cca9",
+              "name": "tags",
+              "value": "={{ $json.fehler > 0 ? 'x' : 'white_check_mark' }}",
+              "type": "string"
+            },
+            {
+              "id": "91d2a210-6707-5ac0-9fbc-34c069138183",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "ad6347fe-f3be-5db4-ab13-78ee4172e842",
+      "name": "ntfy Abgleich vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2640,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "c5bf2931-576f-5fea-ade5-c315e1685d81",
+      "name": "ntfy Abgleich",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        240
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -592,6 +736,11 @@
             "node": "Mail bauen",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Mitglieder aufteilen",
+            "type": "main",
+            "index": 0
           }
         ],
         []
@@ -640,6 +789,50 @@
           }
         ]
       ]
+    },
+    "Mitglieder aufteilen": {
+      "main": [
+        [
+          {
+            "node": "Person abgleichen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Person abgleichen": {
+      "main": [
+        [
+          {
+            "node": "Abgleich auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abgleich auswerten": {
+      "main": [
+        [
+          {
+            "node": "ntfy Abgleich vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ntfy Abgleich vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "ntfy Abgleich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "pinData": {},
@@ -651,7 +844,7 @@
   },
   "versionId": "b4c4b4ab-42a8-5a5d-874f-693684093765",
   "meta": {
-    "description": "Zweimal taeglich (07:30 und 17:30): fragt den ISC-Manager-Bot nach Mitgliedsnummern oberhalb der zuletzt bekannten Nummer (POST /members/new, probiert die naechsten Nummern in SEWOBE durch). Gefundene neue Mitglieder gehen als ntfy-Meldung an das Thema isc-manager, die hoechste Nummer wird in den Workflow-Static-Data gemerkt. Erststart: startNummer im Node Konfiguration setzen. Credentials: ISC-Manager-Bot API-Token. Zusaetzlich Testformular (Pfad isc-manager-neue-mitglieder-test, Basic-Auth MDM Formulare): prueft ab einer angegebenen Nummer, ohne den gemerkten Stand zu aendern. Bei neuen Mitgliedern zusaetzlich HTML-Mail im Aufbau der zentralen Meldungs-Mails (Name und Mitgliedsnummer) an mailAn aus dem Node Konfiguration; Absender mailVon. Im Testformular geht die Mail nur bei Auswahl Ja, ohne Treffer als Beispielmail mit Beispielperson."
+    "description": "Zweimal taeglich (07:30 und 17:30): fragt den ISC-Manager-Bot nach Mitgliedsnummern oberhalb der zuletzt bekannten Nummer (POST /members/new, probiert die naechsten Nummern in SEWOBE durch). Gefundene neue Mitglieder gehen als ntfy-Meldung an das Thema isc-manager, die hoechste Nummer wird in den Workflow-Static-Data gemerkt. Erststart: startNummer im Node Konfiguration setzen. Credentials: ISC-Manager-Bot API-Token. Zusaetzlich Testformular (Pfad isc-manager-neue-mitglieder-test, Basic-Auth MDM Formulare): prueft ab einer angegebenen Nummer, ohne den gemerkten Stand zu aendern. Bei neuen Mitgliedern zusaetzlich HTML-Mail im Aufbau der zentralen Meldungs-Mails (Name und Mitgliedsnummer) an mailAn aus dem Node Konfiguration; Absender mailVon. Im Testformular geht die Mail nur bei Auswahl Ja, ohne Treffer als Beispielmail mit Beispielperson. Danach wird jedes aktive neue Mitglied einzeln per POST /sync (mit Name und Mitgliedsnummer) ins ISC uebertragen: vorhandene Person ergaenzen (DLRG-Manager-Id, Mitgliedschaft mit Nummer und Eintritt, Kontaktdaten), sonst neu anlegen. Das Ergebnis je Person geht als Meldung (Fehler mit Code und Schritt) an das ntfy-Thema. Im Testformular laeuft der Abgleich als Dry-Run und speichert nichts."
   },
   "id": "iscManagerNeu001",
   "tags": []

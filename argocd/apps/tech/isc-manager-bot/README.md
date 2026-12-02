@@ -51,7 +51,7 @@ Secrets nur als SealedSecret: `scripts/seal-isc-manager-bot.sh` im Repo-Wurzelve
 
 Workflow `argocd/apps/tech/n8n/workflows/isc-manager-bot-sync.json`: IMAP-Trigger (Ordner `NewUebertrag`) und Test-Formular (Vorname, Nachname, DLRG-Manager-ID, Testlauf). Beide rufen `POST /sync` auf. Das Mailformat ist noch nicht festgelegt, der Mail-Pfad liest vorläufig JSON mit `vorname`, `nachname` und optional `mitgliedsnummer`.
 
-Workflow `isc-manager-bot-neue-mitglieder.json`: täglich 07:30 und 17:30 `POST /members/new` ab der zuletzt gemerkten Mitgliedsnummer (Workflow-Static-Data, Erststart über `startNummer` im Node „Konfiguration“), neue Mitglieder gehen per ntfy an das Thema `isc-manager`.
+Workflow `isc-manager-bot-neue-mitglieder.json`: täglich 07:30 und 17:30 `POST /members/new` ab der zuletzt gemerkten Mitgliedsnummer (Workflow-Static-Data, Erststart über `startNummer` im Node „Konfiguration“), neue Mitglieder gehen per ntfy an das Thema `isc-manager` und werden danach einzeln per `POST /sync` ins ISC übertragen (Ergebnis je Person als Meldung).
 
 ## Entwicklung
 

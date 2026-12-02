@@ -35,5 +35,13 @@ export const SEWOBE = {
     ort: "#ORT",
     strasse: "#STRASSE",
     geburtstag: "#GEBURTSTAG",
+    telefon: "#TELEFON",
+    mobil: "#MOBIL",
+    email: "#EMAIL",
+    mitgliedsdatenFrame: 'iframe[src*="widget_finanzdaten"]',
+    mitgliedsdatenTabelle: "table.sgm_maskeform",
+    eintrittZeile: "tr",
+    eintrittLabel: /^\s*Eintritt:/,
+    eintrittWert: "td.sgm_maskeform_value",
   },
 } as const;

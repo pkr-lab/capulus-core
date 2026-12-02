@@ -16,6 +16,13 @@ const target: Target = {
   plz: "56626",
   ort: "Andernach",
   land: "Deutschland",
+  eintritt: "2026-12-01",
+  contacts: [
+    { type: "0", value: "02632 123456" },
+    { type: "2", value: "+49 176 1234567" },
+    { type: "3", value: "erika@example.org" },
+  ],
+  warnings: [],
 };
 
 function state(overrides: Partial<IscState> = {}): IscState {
@@ -25,7 +32,12 @@ function state(overrides: Partial<IscState> = {}): IscState {
     gebdate: "1990-05-17",
     gender: "1",
     dlrgManagerId: "1002011000001",
-    hasMembership: true,
+    membership: { id: "7", nummer: "1002011000001", eintritt: "2026-12-01" },
+    contacts: [
+      { type: "0", value: "02632 123456" },
+      { type: "2", value: "+49 176 1234567" },
+      { type: "3", value: "ERIKA@example.org" },
+    ],
     address: { locId: "5", strasse: "Hauptstraße 1", plz: "56626", ort: "Andernach", land: "Deutschland" },
     ...overrides,
   };
@@ -36,7 +48,8 @@ test("Plan: identische Daten ergeben keine Änderung", () => {
   assert.deepEqual(plan.changes, []);
   assert.deepEqual(plan.grunddaten, {});
   assert.equal(plan.address.kind, "none");
-  assert.equal(plan.membership, false);
+  assert.deepEqual(plan.membership, { kind: "none" });
+  assert.deepEqual(plan.contacts, []);
 });
 
 test("Plan: nur geänderte Felder, Diff mit Alt- und Neuwert", () => {
@@ -69,11 +82,36 @@ test("Plan: Id wird bei Namenstreffer ohne Id gesetzt", () => {
   assert.deepEqual(plan.grunddaten, { dlrgManagerId: "1002011000001" });
 });
 
-test("Plan: fehlende Mitgliedschaft wird ergänzt, vorhandene nicht doppelt", () => {
-  const plan = planUpdate(state({ hasMembership: false }), target, GLIEDERUNG);
-  assert.equal(plan.membership, true);
+test("Plan: fehlende Mitgliedschaft wird mit Nummer und Eintritt ergänzt, vorhandene nicht doppelt", () => {
+  const plan = planUpdate(state({ membership: undefined }), target, GLIEDERUNG);
+  assert.deepEqual(plan.membership, { kind: "create", values: { nummer: "1002011000001", eintritt: "2026-12-01" } });
   assert.deepEqual(plan.changes, [{ field: "mitgliedschaft", old: "", new: GLIEDERUNG }]);
-  assert.equal(planUpdate(state(), target, GLIEDERUNG).membership, false);
+  assert.deepEqual(planUpdate(state(), target, GLIEDERUNG).membership, { kind: "none" });
+});
+
+test("Plan: vorhandene Mitgliedschaft ohne Nummer und Eintritt wird ergänzt", () => {
+  const plan = planUpdate(state({ membership: { id: "7", nummer: "", eintritt: "" } }), target, GLIEDERUNG);
+  assert.deepEqual(plan.membership, { kind: "update", values: { nummer: "1002011000001", eintritt: "2026-12-01" } });
+  assert.deepEqual(plan.changes, [
+    { field: "mitgliedschaftsnummer", old: "", new: "1002011000001" },
+    { field: "eintritt", old: "", new: "2026-12-01" },
+  ]);
+});
+
+test("Plan: fehlender Eintritt in SEWOBE überschreibt den Eintritt im ISC nicht", () => {
+  const plan = planUpdate(state({ membership: { id: "7", nummer: "1002011000001", eintritt: "2026-05-01" } }), { ...target, eintritt: undefined }, GLIEDERUNG);
+  assert.deepEqual(plan.membership, { kind: "none" });
+});
+
+test("Plan: fehlende oder abweichende Kontakte werden ergänzt, leere SEWOBE-Felder ändern nichts", () => {
+  const plan = planUpdate(state({ contacts: [{ type: "2", value: "0170 1" }] }), target, GLIEDERUNG);
+  assert.deepEqual(plan.changes, [
+    { field: "telefon", old: "", new: "02632 123456" },
+    { field: "mobil", old: "0170 1", new: "+49 176 1234567" },
+    { field: "email", old: "", new: "erika@example.org" },
+  ]);
+  assert.equal(plan.contacts.length, 3);
+  assert.deepEqual(planUpdate(state({ contacts: [] }), { ...target, contacts: [] }, GLIEDERUNG).contacts, []);
 });
 
 test("Plan: ohne vorhandene Adresse wird eine angelegt, nur wenn SEWOBE Adressdaten liefert", () => {
@@ -88,9 +126,10 @@ test("Plan: Neuanlage enthält alle Felder und die Mitgliedschaft", () => {
   const plan = planCreate(target, GLIEDERUNG);
   assert.deepEqual(
     plan.changes.map((c) => c.field),
-    ["vorname", "nachname", "geburtsdatum", "geschlecht", "dlrgManagerId", "strasse", "plz", "ort", "land", "mitgliedschaft"],
+    ["vorname", "nachname", "geburtsdatum", "geschlecht", "dlrgManagerId", "strasse", "plz", "ort", "land", "telefon", "mobil", "email", "mitgliedschaft"],
   );
-  assert.equal(plan.membership, true);
+  assert.equal(plan.membership.kind, "create");
+  assert.equal(plan.contacts.length, 3);
   assert.equal(plan.address.kind, "create");
 });
 
