@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/isc-manager-bot
-  tag: "sha-aacbb659"
+  tag: "sha-384c3b1d"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
