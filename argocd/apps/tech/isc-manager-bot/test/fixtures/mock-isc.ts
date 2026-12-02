@@ -38,6 +38,7 @@ export type MockOptions = {
   noAutoMembership?: boolean;
   createDropsManagerId?: boolean;
   contactSaveFails?: boolean;
+  rewriteGooglemail?: boolean;
 };
 
 export type MockIsc = {
@@ -281,15 +282,13 @@ function addRow() {
 }
 function editPersonElement() {
   var form = document.getElementById('personcontactform');
-  var list = [];
-  form.querySelectorAll('[id^=personcontactrow]').forEach(function (row) {
-    list.push({ type: row.querySelector('select').value, value: row.querySelector('input').value });
-  });
   var indicator = document.getElementById('personcontactformindicatordiv');
-  fetch('/ajax/contacts?uid=${p.uid}', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list) })
+  indicator.className = '';
+  fetch('/apps/personen?page=ajax&action=editpersoncontact&noheader=1&format=json&gldid=1175&uid=${p.uid}', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(form)).toString() })
     .then(function (r) { return r.json(); })
     .then(function (j) {
-      indicator.innerHTML = j.ok ? '<div class="alert alert-success">Speichern erfolgreich</div>' : '<div class="alert alert-danger">Fehler beim Speichern</div>';
+      indicator.className = j.status ? 'mt-2 alert alert-success' : 'mt-2 alert alert-danger';
+      indicator.textContent = j.status ? 'Speichern erfolgreich' : 'Fehler beim Speichern';
     });
 }
 function resetLocationForm() {
@@ -492,13 +491,23 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
       }
       return redirect(`/apps/personen?page=uebersicht&action=edit&uid=${url.searchParams.get("uid")}`);
     }
-    if (url.pathname === "/ajax/contacts" && req.method === "POST") {
-      const list = JSON.parse(await readBody(req)) as MockContact[];
+    if (url.pathname === "/apps/personen" && req.method === "POST" && url.searchParams.get("action") === "editpersoncontact") {
+      const form = new URLSearchParams(await readBody(req));
       const found = persons.find((p) => String(p.uid) === url.searchParams.get("uid"));
-      if (!found || options.contactSaveFails) return json({ ok: false });
-      found.contacts = list.filter((entry) => entry.value.trim() !== "");
+      if (!found) return json({ status: false, mess: "Person unbekannt" });
+      if (options.contactSaveFails) return json({ status: false, mess: "Kontakt nicht speicherbar" });
+      const entries = new Map<string, MockContact>();
+      for (const [key, value] of form.entries()) {
+        const match = /^contact\[(\d+)\]\[(contact_type|contact_entry)\]$/.exec(key);
+        if (!match?.[1]) continue;
+        const entry = entries.get(match[1]) ?? { type: "", value: "" };
+        if (match[2] === "contact_type") entry.type = value;
+        else entry.value = options.rewriteGooglemail ? value.replace(/@googlemail\.com$/i, "@gmail.com") : value;
+        entries.set(match[1], entry);
+      }
+      found.contacts = [...entries.values()].filter((entry) => entry.value.trim() !== "");
       writes.push("contacts");
-      return json({ ok: true });
+      return json({ status: true });
     }
     if (url.pathname === "/location" && req.method === "POST") {
       const form = new URLSearchParams(await readBody(req));
