@@ -15,6 +15,7 @@ const target: Target = {
   ort: undefined,
   land: undefined,
   eintritt: undefined,
+  festnetz: undefined,
   contacts: [],
   warnings: [],
 };

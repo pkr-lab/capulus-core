@@ -16,7 +16,7 @@ export type SewobePerson = {
 
 export type Gender = "0" | "1" | "2";
 
-export type ContactType = "0" | "2" | "3";
+export type ContactType = "2" | "3";
 
 export type Contact = {
   type: ContactType;
@@ -34,6 +34,7 @@ export type Target = {
   ort: string | undefined;
   land: string | undefined;
   eintritt: string | undefined;
+  festnetz: string | undefined;
   contacts: Contact[];
   warnings: string[];
 };

@@ -216,7 +216,7 @@ async function readContacts(page: Page): Promise<Contact[]> {
   );
   const contacts: Contact[] = [];
   for (const row of rows) {
-    if ((row.type === "0" || row.type === "2" || row.type === "3") && collapse(row.value) !== "") {
+    if ((row.type === "2" || row.type === "3") && collapse(row.value) !== "") {
       contacts.push({ type: row.type, value: collapse(row.value) });
     }
   }
@@ -464,7 +464,6 @@ export async function createPerson(page: Page, cfg: Config, target: Target, valu
   await fill(ISC.create.managerId, target.dlrgManagerId);
   await chooseGender(page, ISC.create.form, target.gender, cfg.stepTimeoutMs);
   const createContacts: Array<[string, Contact["type"]]> = [
-    [ISC.create.telefon, "0"],
     [ISC.create.mobil, "2"],
     [ISC.create.email, "3"],
   ];
