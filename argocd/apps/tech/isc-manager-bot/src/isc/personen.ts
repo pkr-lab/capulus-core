@@ -174,6 +174,13 @@ async function readMembership(page: Page, cfg: Config): Promise<IscMembership | 
   return { id: best, nummer: (await read(ISC.membership.nummer)).trim(), eintritt: isoPrefix(await read(ISC.membership.eintritt)) };
 }
 
+async function closeOpenModal(page: Page, cfg: Config): Promise<void> {
+  const open = page.locator(ISC.modal.open);
+  if ((await open.count()) === 0) return;
+  await open.first().locator(ISC.modal.close).first().click({ timeout: cfg.stepTimeoutMs });
+  await open.first().waitFor({ state: "detached", timeout: cfg.stepTimeoutMs });
+}
+
 async function readContacts(page: Page): Promise<Contact[]> {
   const rows = await page.locator(ISC.contact.rows).evaluateAll(
     (els, sel) =>
@@ -216,6 +223,7 @@ export async function readState(page: Page, cfg: Config, uid: string): Promise<I
   await openPerson(page, cfg, uid);
   const grunddaten = await readGrunddaten(page, cfg);
   const membership = await readMembership(page, cfg);
+  await closeOpenModal(page, cfg);
   const contacts = await readContacts(page);
   const address = await readAddress(page, cfg);
   return { ...grunddaten, membership, contacts, address };

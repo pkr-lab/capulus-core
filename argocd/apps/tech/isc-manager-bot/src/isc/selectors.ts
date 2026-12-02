@@ -26,6 +26,10 @@ export const ISC = {
     danger: "#persongrunddatenformindicatordiv .alert-danger",
     invalid: "#persongrunddatenform .parsley-error",
   },
+  modal: {
+    open: ".modal.show",
+    close: 'button[data-dismiss="modal"]',
+  },
   membership: {
     rows: '[id^="personmembershiprow"]',
     editButton: '[onclick*="mergeDataAndMembershipForm"]',
