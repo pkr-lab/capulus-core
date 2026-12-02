@@ -38,12 +38,20 @@ export type Target = {
   warnings: string[];
 };
 
+export type ListedMembership = {
+  id: string;
+  edv: string;
+  nummer: string;
+  eintritt: string;
+};
+
 export type Candidate = {
   uid: string;
   vorname: string;
   nachname: string;
   gebdate: string;
   dlrgManagerId: string;
+  memberships: ListedMembership[];
 };
 
 export type IscAddress = {

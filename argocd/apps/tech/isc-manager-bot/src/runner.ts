@@ -14,6 +14,7 @@ import { iscEnsureGliederung, iscLogin, iscLogoutQuietly } from "./isc/session.j
 import {
   createPerson,
   loadCandidates,
+  membershipOf,
   readCreateCountryOptions,
   readState,
   resolveCountry,
@@ -246,7 +247,8 @@ export class SyncRunner {
     const target = toTarget(await readPerson(sessions.sewobe, cfg, selection.hit));
 
     state.step = "isc-match";
-    const match = matchPerson(await loadCandidates(sessions.isc, cfg, target), target);
+    const candidates = await loadCandidates(sessions.isc, cfg, target);
+    const match = matchPerson(candidates, target);
 
     const warnings: string[] = [...target.warnings];
     let uid: string | undefined;
@@ -259,7 +261,8 @@ export class SyncRunner {
     } else {
       uid = match.uid;
       state.step = "isc-read";
-      plan = planUpdate(await readState(sessions.isc, cfg, uid), target, cfg.mitgliedschaftGliederung);
+      const listed = candidates.find((candidate) => candidate.uid === uid);
+      plan = planUpdate(await readState(sessions.isc, cfg, uid, membershipOf(listed?.memberships ?? [], cfg)), target, cfg.mitgliedschaftGliederung);
       if (target.gender === undefined) warnings.push("GESCHLECHT_NICHT_GESETZT");
     }
 
@@ -272,7 +275,12 @@ export class SyncRunner {
       const address = plan.address.kind === "none" ? undefined : plan.address.values;
       const createdUid = await createPerson(sessions.isc, cfg, target, address);
       state.step = "isc-read";
-      const rest = planUpdate(await readState(sessions.isc, cfg, createdUid), target, cfg.mitgliedschaftGliederung);
+      const created = (await loadCandidates(sessions.isc, cfg, target)).find((candidate) => candidate.uid === createdUid);
+      const rest = planUpdate(
+        await readState(sessions.isc, cfg, createdUid, membershipOf(created?.memberships ?? [], cfg)),
+        target,
+        cfg.mitgliedschaftGliederung,
+      );
       await this.apply(sessions.isc, createdUid, rest, state);
       return { result: "created", changes: plan.changes, warnings };
     }
