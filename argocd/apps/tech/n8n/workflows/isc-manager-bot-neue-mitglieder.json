@@ -89,7 +89,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const item = $input.first();\nreturn [{\n  json: {\n    ...item.json,\n    ntfyTopic: 'isc-manager',\n    ntfyUrl: 'http://ntfy.ntfy.svc.cluster.local',\n    iscManagerBotUrl: 'http://isc-manager-bot.isc-manager-bot.svc.cluster.local:8080',\n    startNummer: '',\n    fenster: 10,\n    mailAn: 'peter.kretzer@dlrg.org',\n    mailVon: 'n8n@pkr-service.de'\n  }\n}];\n"
+        "jsCode": "const item = $input.first();\nreturn [{\n  json: {\n    ...item.json,\n    ntfyTopic: 'isc-manager',\n    ntfyUrl: 'http://ntfy.ntfy.svc.cluster.local',\n    iscManagerBotUrl: 'http://isc-manager-bot.isc-manager-bot.svc.cluster.local:8080',\n    startNummer: '',\n    fenster: 10,\n    mailAn: 'peter.kretzer@dlrg.org',\n    mailVon: 'rpa.pkr-service@andernach.dlrg.de'\n  }\n}];\n"
       },
       "id": "5028cc97-a47a-5364-9365-8f24f55894b4",
       "name": "Konfiguration",
@@ -460,32 +460,72 @@
       ]
     },
     {
-      "parameters": {
-        "fromEmail": "={{ $json.mailVon }}",
-        "toEmail": "={{ $json.mailAn }}",
-        "subject": "={{ $json.betreff }}",
-        "emailFormat": "both",
-        "text": "={{ $json.text }}",
-        "html": "={{ $json.html }}",
-        "options": {
-          "appendAttribution": false
-        }
-      },
-      "id": "1043fddf-4811-5b14-b957-26f7325c0c3c",
-      "name": "Mail senden",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "id": "7d0c4a76-623c-510a-847c-5b677da2246c",
+      "name": "Mail fuer Publisher",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
       "position": [
-        2160,
+        2050,
         -200
       ],
-      "onError": "continueRegularOutput",
-      "credentials": {
-        "smtp": {
-          "id": "gQZtSwFzQoNoRn3S",
-          "name": "SMTP Netcup Automations"
-        }
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1b33505-bff4-5b6b-bbb1-339552b3faa3",
+              "name": "mailRoh",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cb0d535b-fa14-5195-b8d5-2d021c8fd627",
+              "name": "mattermost",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "e9b50d20-e1e3-5e4a-8fac-569691ea94d1",
+              "name": "ntfy",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
       }
+    },
+    {
+      "id": "1043fddf-4811-5b14-b957-26f7325c0c3c",
+      "name": "Mail senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2270,
+        -200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -783,7 +823,7 @@
       "main": [
         [
           {
-            "node": "Mail senden",
+            "node": "Mail fuer Publisher",
             "type": "main",
             "index": 0
           }
@@ -828,6 +868,17 @@
         [
           {
             "node": "ntfy Abgleich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail fuer Publisher": {
+      "main": [
+        [
+          {
+            "node": "Mail senden",
             "type": "main",
             "index": 0
           }
