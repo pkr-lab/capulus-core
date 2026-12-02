@@ -346,7 +346,7 @@ document.getElementById('grunddatensubmit').addEventListener('click', function (
 ${genderRadios("")}
 <input id="dlrgmanager_id" name="dlrgmanager_id">
 <input id="strasse" name="strasse"><input id="plz" name="plz"><input id="ort" name="ort">${countrySelect()}
-<input name="tel_pri"><input name="tel_mobil"><input name="email">
+<input name="tel_mobil"><input name="email">
 <input id="newgliederung" name="newgliederung" autocomplete="off"><ul id="sugg"></ul>
 <input type="hidden" id="newedvnummer" name="newedvnummer" value="">
 <input type="submit" name="personnewsubmit" value="Anlegen">
@@ -443,7 +443,7 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
         const memberships: MockMembership[] =
           form.get("newedvnummer") === MOCK_EDV && !options.noAutoMembership ? [membership({ id: nextRow++ })] : [];
         const contacts: MockContact[] = [];
-        for (const [field, type] of [["tel_pri", "0"], ["tel_mobil", "2"], ["email", "3"]] as const) {
+        for (const [field, type] of [["tel_mobil", "2"], ["email", "3"]] as const) {
           const value = form.get(field) ?? "";
           if (value !== "") contacts.push({ type, value });
         }

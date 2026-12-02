@@ -39,18 +39,12 @@ export function sameContactValue(type: Contact["type"], a: string, b: string): b
 }
 
 export const CONTACT_LABEL: Record<Contact["type"], string> = {
-  "0": "telefon",
   "2": "mobil",
   "3": "email",
 };
 
 function mapContacts(person: SewobePerson, warnings: string[]): Contact[] {
   const contacts: Contact[] = [];
-  const telefon = optional(person.telefon);
-  if (telefon !== undefined) {
-    if (/\d/.test(telefon)) contacts.push({ type: "0", value: telefon });
-    else warnings.push("TELEFON_UNGUELTIG");
-  }
   const mobil = optional(person.mobil);
   if (mobil !== undefined) {
     if (/\d/.test(mobil)) contacts.push({ type: "2", value: mobil });
@@ -62,6 +56,14 @@ function mapContacts(person: SewobePerson, warnings: string[]): Contact[] {
     else warnings.push("EMAIL_UNGUELTIG");
   }
   return contacts;
+}
+
+function mapFestnetz(person: SewobePerson, warnings: string[]): string | undefined {
+  const telefon = optional(person.telefon);
+  if (telefon === undefined) return undefined;
+  if (/\d/.test(telefon)) return telefon;
+  warnings.push("TELEFON_UNGUELTIG");
+  return undefined;
 }
 
 export function toTarget(person: SewobePerson): Target {
@@ -83,6 +85,7 @@ export function toTarget(person: SewobePerson): Target {
 
   const warnings: string[] = [];
   const contacts = mapContacts(person, warnings);
+  const festnetz = mapFestnetz(person, warnings);
   const eintritt = parseGermanDate(person.eintritt);
 
   return {
@@ -96,6 +99,7 @@ export function toTarget(person: SewobePerson): Target {
     ort: optional(person.ort),
     land: optional(person.land),
     eintritt,
+    festnetz,
     contacts,
     warnings,
   };

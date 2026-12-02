@@ -47,6 +47,11 @@ function planContacts(current: Contact[], target: Target, changes: FieldChange[]
     changes.push({ field: CONTACT_LABEL[contact.type], old: existing?.value ?? "", new: contact.value });
     wanted.push(contact);
   }
+  const hasMobil = target.contacts.some((contact) => contact.type === "2");
+  if (!hasMobil && target.festnetz !== undefined && !current.some((entry) => entry.type === "2")) {
+    changes.push({ field: CONTACT_LABEL["2"], old: "", new: target.festnetz });
+    wanted.push({ type: "2", value: target.festnetz });
+  }
   return wanted;
 }
 

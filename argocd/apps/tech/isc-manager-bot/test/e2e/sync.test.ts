@@ -255,14 +255,13 @@ sync("Neuanlage ohne automatische Mitgliedschaft: Bot ergänzt sie", async () =>
 });
 
 sync("Neuanlage: Kontaktdaten und Eintritt aus SEWOBE landen im ISC", async () => {
-  const sewobe = sewobePerson({ telefon: "02632 123456", mobil: "+49 176 1234567", email: "erika@example.org", eintritt: "01.12.2026" });
+  const sewobe = sewobePerson({ mobil: "+49 176 1234567", email: "erika@example.org", eintritt: "01.12.2026" });
   await withMocks({}, { persons: [sewobe] }, {}, async ({ isc, runner }) => {
     const result = await runner.sync(request());
     assert.equal(result.result, "created", JSON.stringify(result));
-    assert.deepEqual(result.changedFields?.slice(-4), ["telefon", "mobil", "email", "mitgliedschaft"]);
+    assert.deepEqual(result.changedFields?.slice(-3), ["mobil", "email", "mitgliedschaft"]);
     const stored = isc.persons[0];
     assert.deepEqual(stored?.contacts, [
-      { type: "0", value: "02632 123456" },
       { type: "2", value: "+49 176 1234567" },
       { type: "3", value: "erika@example.org" },
     ]);
@@ -341,6 +340,20 @@ sync("Mitgliedschaft wird vor den Kontakten gespeichert, ein Kontaktfehler läss
     const result = await runner.sync(request());
     assert.equal(result.errorCode, "SAVE_FAILED");
     assert.deepEqual(isc.persons[0]?.memberships.map((m) => m.nummer), [NR]);
+  });
+});
+
+sync("Nur Festnetz in SEWOBE und kein Handy im ISC: die Nummer wird als Handy eingetragen, mit Handy im ISC nicht", async () => {
+  await withMocks({ persons: [withAddress()] }, { persons: [sewobePerson({ telefon: "02632 123456" })] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(request());
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(isc.persons[0]?.contacts, [{ type: "2", value: "02632 123456" }]);
+    assert.equal((await runner.sync(request())).result, "unchanged");
+  });
+  const withHandy = withAddress({ contacts: [{ type: "2", value: "0170 1" }] });
+  await withMocks({ persons: [withHandy] }, { persons: [sewobePerson({ telefon: "02632 123456" })] }, {}, async ({ isc, runner }) => {
+    assert.equal((await runner.sync(request())).result, "unchanged");
+    assert.deepEqual(isc.persons[0]?.contacts, [{ type: "2", value: "0170 1" }]);
   });
 });
 

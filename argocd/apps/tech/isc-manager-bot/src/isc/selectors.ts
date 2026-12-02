@@ -77,7 +77,6 @@ export const ISC = {
     strasse: "#personnewform #strasse",
     plz: "#personnewform #plz",
     ort: "#personnewform #ort",
-    telefon: '#personnewform [name="tel_pri"]',
     mobil: '#personnewform [name="tel_mobil"]',
     email: '#personnewform [name="email"]',
     country: "#personnewform #country",
