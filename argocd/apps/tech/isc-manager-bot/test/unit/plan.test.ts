@@ -103,14 +103,14 @@ test("Plan: fehlender Eintritt in SEWOBE überschreibt den Eintritt im ISC nicht
   assert.deepEqual(plan.membership, { kind: "none" });
 });
 
-test("Plan: nur fehlende Kontakte werden ergänzt, vorhandene abweichende nie überschrieben", () => {
-  const plan = planUpdate(state({ contacts: [{ type: "2", value: "0170 1" }] }), target, GLIEDERUNG);
+test("Plan: fehlende und abweichende Kontakte werden auf den SEWOBE-Stand gebracht, leere SEWOBE-Felder ändern nichts", () => {
+  const plan = planUpdate(state({ contacts: [{ type: "2", value: "0170 1" }, { type: "3", value: "alt@example.org" }] }), target, GLIEDERUNG);
   assert.deepEqual(plan.changes, [
     { field: "telefon", old: "", new: "02632 123456" },
-    { field: "email", old: "", new: "erika@example.org" },
+    { field: "mobil", old: "0170 1", new: "+49 176 1234567" },
+    { field: "email", old: "alt@example.org", new: "erika@example.org" },
   ]);
-  assert.deepEqual(plan.contacts.map((c) => c.type), ["0", "3"]);
-  assert.deepEqual(plan.warnings, ["MOBIL_ABWEICHEND"]);
+  assert.deepEqual(plan.contacts.map((c) => c.type), ["0", "2", "3"]);
   assert.deepEqual(planUpdate(state({ contacts: [] }), { ...target, contacts: [] }, GLIEDERUNG).contacts, []);
 });
 
@@ -122,13 +122,11 @@ test("Plan: ohne vorhandene Adresse wird eine angelegt, nur wenn SEWOBE Adressda
   assert.equal(none.address.kind, "none");
 });
 
-test("Plan: Telefonnummern mit anderer Gruppierung gelten als gleich und lösen keine Warnung aus", () => {
+test("Plan: Telefonnummern mit anderer Gruppierung gelten als gleich, andere Nummern werden überschrieben", () => {
   const same = planUpdate(state({ contacts: [{ type: "2", value: "+49 17 61234567" }, { type: "0", value: "02632-123456" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
   assert.deepEqual(same.contacts, []);
-  assert.deepEqual(same.warnings, []);
   const other = planUpdate(state({ contacts: [{ type: "2", value: "+49 170 9999999" }, { type: "0", value: "02632 123456" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
-  assert.deepEqual(other.changes, []);
-  assert.deepEqual(other.warnings, ["MOBIL_ABWEICHEND"]);
+  assert.deepEqual(other.changes, [{ field: "mobil", old: "+49 170 9999999", new: "+49 176 1234567" }]);
 });
 
 test("Plan: Neuanlage enthält alle Felder und die Mitgliedschaft", () => {

@@ -111,7 +111,6 @@ export type Plan = {
   address: { kind: "none" } | { kind: "update" | "create"; values: AddressValues };
   membership: { kind: "none" } | { kind: "update" | "create"; values: MembershipValues };
   contacts: Contact[];
-  warnings: string[];
 };
 
 export type SyncOutcome = "created" | "updated" | "unchanged" | "skipped" | "error";

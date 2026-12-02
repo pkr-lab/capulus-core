@@ -280,7 +280,7 @@ sync("Neuanlage: übernimmt das ISC die Id nicht, setzt der Bot sie nachträglic
   });
 });
 
-sync("Vorhandene Person ohne Id und Mitgliedsnummer (Anmeldeformular): Id, Mitgliedschaft, Eintritt und fehlende Kontakte werden ergänzt, abweichende nicht überschrieben", async () => {
+sync("Vorhandene Person ohne Id und Mitgliedsnummer (Anmeldeformular): Id, Mitgliedschaft, Eintritt und abweichende und fehlende Kontakte werden auf den SEWOBE-Stand gebracht", async () => {
   const fromForm = person({
     memberships: [membership({ id: 11 })],
     contacts: [{ type: "3", value: "alt@example.org" }],
@@ -290,19 +290,16 @@ sync("Vorhandene Person ohne Id und Mitgliedsnummer (Anmeldeformular): Id, Mitgl
   await withMocks({ persons: [fromForm] }, { persons: [sewobe] }, {}, async ({ isc, runner }) => {
     const result = await runner.sync(request());
     assert.equal(result.result, "updated", JSON.stringify(result));
-    assert.deepEqual(result.changedFields, ["dlrgManagerId", "mobil", "mitgliedschaftsnummer", "eintritt"]);
-    assert.deepEqual(result.warnings, ["EMAIL_ABWEICHEND"]);
+    assert.deepEqual(result.changedFields, ["dlrgManagerId", "mobil", "email", "mitgliedschaftsnummer", "eintritt"]);
     assert.deepEqual(isc.writes, ["grunddaten", "contacts", "membership"]);
     const stored = isc.persons[0];
     assert.equal(stored?.dlrgManagerId, NR);
     assert.deepEqual(stored?.contacts, [
-      { type: "3", value: "alt@example.org" },
+      { type: "3", value: "erika@example.org" },
       { type: "2", value: "+49 176 1234567" },
     ]);
     assert.deepEqual(stored?.memberships, [membership({ id: 11, nummer: NR, eintritt: "2026-12-01" })]);
-    const again = await runner.sync(request());
-    assert.equal(again.result, "unchanged");
-    assert.deepEqual(again.warnings, ["EMAIL_ABWEICHEND"]);
+    assert.equal((await runner.sync(request())).result, "unchanged");
   });
 });
 
