@@ -48,8 +48,8 @@ test("Mapping: alle Felder aus SEWOBE landen im Ziel, Datum als ISO", () => {
     ort: "Andernach",
     land: "Deutschland",
     eintritt: "2026-12-01",
+    festnetz: "02632 123456",
     contacts: [
-      { type: "0", value: "02632 123456" },
       { type: "2", value: "+49 176 1234567" },
       { type: "3", value: "erika@example.org" },
     ],
@@ -66,7 +66,7 @@ test("Mapping: leere Kontaktfelder ergeben keine Kontakte", () => {
 test("Mapping: ungültige Kontakte werden ausgelassen und als Warnung gemeldet", () => {
   const target = toTarget(sewobe({ telefon: "keine", mobil: "-", email: "kein-at" }));
   assert.deepEqual(target.contacts, []);
-  assert.deepEqual(target.warnings, ["TELEFON_UNGUELTIG", "MOBIL_UNGUELTIG", "EMAIL_UNGUELTIG"]);
+  assert.deepEqual(target.warnings, ["MOBIL_UNGUELTIG", "EMAIL_UNGUELTIG", "TELEFON_UNGUELTIG"]);
 });
 
 test("Mapping: fehlender oder ungültiger Eintritt ist kein Fehler", () => {
@@ -99,4 +99,10 @@ test("Kontaktvergleich: googlemail.com und gmail.com gelten als gleich, Telefon 
   assert.equal(sameContactValue("3", "erika@example.org", "erika@gmail.com"), false);
   assert.equal(sameContactValue("2", "+49 1511 2757130", "+49 151 12757130"), true);
   assert.equal(sameContactValue("2", "+49 170 1", "+49 170 2"), false);
+});
+
+test("Mapping: das Festnetz aus SEWOBE ist kein eigener Kontakt, das ISC verwirft diesen Typ, es bleibt als Rückfall für das Handy", () => {
+  const target = toTarget(sewobe());
+  assert.deepEqual(target.contacts.map((c) => c.type), ["2", "3"]);
+  assert.equal(target.festnetz, "02632 123456");
 });

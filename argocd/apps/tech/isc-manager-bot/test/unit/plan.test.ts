@@ -17,8 +17,8 @@ const target: Target = {
   ort: "Andernach",
   land: "Deutschland",
   eintritt: "2026-12-01",
+  festnetz: "02632 123456",
   contacts: [
-    { type: "0", value: "02632 123456" },
     { type: "2", value: "+49 176 1234567" },
     { type: "3", value: "erika@example.org" },
   ],
@@ -34,7 +34,6 @@ function state(overrides: Partial<IscState> = {}): IscState {
     dlrgManagerId: "1002011000001",
     membership: { id: "7", nummer: "1002011000001", eintritt: "2026-12-01" },
     contacts: [
-      { type: "0", value: "02632 123456" },
       { type: "2", value: "+49 176 1234567" },
       { type: "3", value: "ERIKA@example.org" },
     ],
@@ -106,12 +105,26 @@ test("Plan: fehlender Eintritt in SEWOBE überschreibt den Eintritt im ISC nicht
 test("Plan: fehlende und abweichende Kontakte werden auf den SEWOBE-Stand gebracht, leere SEWOBE-Felder ändern nichts", () => {
   const plan = planUpdate(state({ contacts: [{ type: "2", value: "0170 1" }, { type: "3", value: "alt@example.org" }] }), target, GLIEDERUNG);
   assert.deepEqual(plan.changes, [
-    { field: "telefon", old: "", new: "02632 123456" },
     { field: "mobil", old: "0170 1", new: "+49 176 1234567" },
     { field: "email", old: "alt@example.org", new: "erika@example.org" },
   ]);
-  assert.deepEqual(plan.contacts.map((c) => c.type), ["0", "2", "3"]);
-  assert.deepEqual(planUpdate(state({ contacts: [] }), { ...target, contacts: [] }, GLIEDERUNG).contacts, []);
+  assert.deepEqual(plan.contacts.map((c) => c.type), ["2", "3"]);
+  assert.deepEqual(planUpdate(state({ contacts: [] }), { ...target, contacts: [], festnetz: undefined }, GLIEDERUNG).contacts, []);
+});
+
+test("Plan: ohne Handy im ISC und in SEWOBE wird die Festnetznummer als Handy eingetragen", () => {
+  const noMobil: Target = { ...target, contacts: [{ type: "3", value: "erika@example.org" }] };
+  const plan = planUpdate(state({ contacts: [{ type: "3", value: "erika@example.org" }] }), noMobil, GLIEDERUNG);
+  assert.deepEqual(plan.changes, [{ field: "mobil", old: "", new: "02632 123456" }]);
+  assert.deepEqual(plan.contacts, [{ type: "2", value: "02632 123456" }]);
+});
+
+test("Plan: die Festnetznummer ersetzt kein vorhandenes Handy und nicht das Mobil aus SEWOBE", () => {
+  const noMobil: Target = { ...target, contacts: [{ type: "3", value: "erika@example.org" }] };
+  const hasHandy = planUpdate(state({ contacts: [{ type: "2", value: "0170 1" }, { type: "3", value: "erika@example.org" }] }), noMobil, GLIEDERUNG);
+  assert.deepEqual(hasHandy.contacts, []);
+  const sewobeMobil = planUpdate(state({ contacts: [{ type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
+  assert.deepEqual(sewobeMobil.contacts, [{ type: "2", value: "+49 176 1234567" }]);
 });
 
 test("Plan: ohne vorhandene Adresse wird eine angelegt, nur wenn SEWOBE Adressdaten liefert", () => {
@@ -123,9 +136,9 @@ test("Plan: ohne vorhandene Adresse wird eine angelegt, nur wenn SEWOBE Adressda
 });
 
 test("Plan: Telefonnummern mit anderer Gruppierung gelten als gleich, andere Nummern werden überschrieben", () => {
-  const same = planUpdate(state({ contacts: [{ type: "2", value: "+49 17 61234567" }, { type: "0", value: "02632-123456" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
+  const same = planUpdate(state({ contacts: [{ type: "2", value: "+49 17 61234567" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
   assert.deepEqual(same.contacts, []);
-  const other = planUpdate(state({ contacts: [{ type: "2", value: "+49 170 9999999" }, { type: "0", value: "02632 123456" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
+  const other = planUpdate(state({ contacts: [{ type: "2", value: "+49 170 9999999" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
   assert.deepEqual(other.changes, [{ field: "mobil", old: "+49 170 9999999", new: "+49 176 1234567" }]);
 });
 
@@ -133,10 +146,10 @@ test("Plan: Neuanlage enthält alle Felder und die Mitgliedschaft", () => {
   const plan = planCreate(target, GLIEDERUNG);
   assert.deepEqual(
     plan.changes.map((c) => c.field),
-    ["vorname", "nachname", "geburtsdatum", "geschlecht", "dlrgManagerId", "strasse", "plz", "ort", "land", "telefon", "mobil", "email", "mitgliedschaft"],
+    ["vorname", "nachname", "geburtsdatum", "geschlecht", "dlrgManagerId", "strasse", "plz", "ort", "land", "mobil", "email", "mitgliedschaft"],
   );
   assert.equal(plan.membership.kind, "create");
-  assert.equal(plan.contacts.length, 3);
+  assert.equal(plan.contacts.length, 2);
   assert.equal(plan.address.kind, "create");
 });
 
