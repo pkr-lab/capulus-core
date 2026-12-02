@@ -1,7 +1,7 @@
 import { BotError } from "../errors.js";
 import { parseGermanDate } from "../datetime.js";
 import { collapse } from "../text.js";
-import type { Gender, SewobePerson, Target } from "./types.js";
+import type { Contact, Gender, SewobePerson, Target } from "./types.js";
 
 export const GENDER_LABEL: Record<Gender, string> = {
   "0": "männlich",
@@ -27,6 +27,34 @@ function optional(value: string): string | undefined {
   return cleaned === "" ? undefined : cleaned;
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const CONTACT_LABEL: Record<Contact["type"], string> = {
+  "0": "telefon",
+  "2": "mobil",
+  "3": "email",
+};
+
+function mapContacts(person: SewobePerson, warnings: string[]): Contact[] {
+  const contacts: Contact[] = [];
+  const telefon = optional(person.telefon);
+  if (telefon !== undefined) {
+    if (/\d/.test(telefon)) contacts.push({ type: "0", value: telefon });
+    else warnings.push("TELEFON_UNGUELTIG");
+  }
+  const mobil = optional(person.mobil);
+  if (mobil !== undefined) {
+    if (/\d/.test(mobil)) contacts.push({ type: "2", value: mobil });
+    else warnings.push("MOBIL_UNGUELTIG");
+  }
+  const email = optional(person.email);
+  if (email !== undefined) {
+    if (EMAIL_PATTERN.test(email)) contacts.push({ type: "3", value: email });
+    else warnings.push("EMAIL_UNGUELTIG");
+  }
+  return contacts;
+}
+
 export function toTarget(person: SewobePerson): Target {
   const problems: string[] = [];
   const vorname = collapse(person.vorname);
@@ -44,6 +72,10 @@ export function toTarget(person: SewobePerson): Target {
     throw new BotError("SEWOBE_DATA_INVALID", "Daten aus SEWOBE unvollständig oder ungültig", { step: "mapping", details: problems });
   }
 
+  const warnings: string[] = [];
+  const contacts = mapContacts(person, warnings);
+  const eintritt = parseGermanDate(person.eintritt);
+
   return {
     vorname,
     nachname,
@@ -54,5 +86,8 @@ export function toTarget(person: SewobePerson): Target {
     plz: optional(person.plz),
     ort: optional(person.ort),
     land: optional(person.land),
+    eintritt,
+    contacts,
+    warnings,
   };
 }

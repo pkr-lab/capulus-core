@@ -15,6 +15,10 @@ function sewobe(overrides: Partial<SewobePerson> = {}): SewobePerson {
     plz: "56626",
     ort: "Andernach",
     land: "Deutschland",
+    telefon: "02632 123456",
+    mobil: "+49 176 1234567",
+    email: "erika@example.org",
+    eintritt: "01.12.2026",
     ...overrides,
   };
 }
@@ -43,7 +47,31 @@ test("Mapping: alle Felder aus SEWOBE landen im Ziel, Datum als ISO", () => {
     plz: "56626",
     ort: "Andernach",
     land: "Deutschland",
+    eintritt: "2026-12-01",
+    contacts: [
+      { type: "0", value: "02632 123456" },
+      { type: "2", value: "+49 176 1234567" },
+      { type: "3", value: "erika@example.org" },
+    ],
+    warnings: [],
   });
+});
+
+test("Mapping: leere Kontaktfelder ergeben keine Kontakte", () => {
+  const target = toTarget(sewobe({ telefon: "", mobil: " ", email: "" }));
+  assert.deepEqual(target.contacts, []);
+  assert.deepEqual(target.warnings, []);
+});
+
+test("Mapping: ungültige Kontakte werden ausgelassen und als Warnung gemeldet", () => {
+  const target = toTarget(sewobe({ telefon: "keine", mobil: "-", email: "kein-at" }));
+  assert.deepEqual(target.contacts, []);
+  assert.deepEqual(target.warnings, ["TELEFON_UNGUELTIG", "MOBIL_UNGUELTIG", "EMAIL_UNGUELTIG"]);
+});
+
+test("Mapping: fehlender oder ungültiger Eintritt ist kein Fehler", () => {
+  assert.equal(toTarget(sewobe({ eintritt: "" })).eintritt, undefined);
+  assert.equal(toTarget(sewobe({ eintritt: "31.02.2026" })).eintritt, undefined);
 });
 
 test("Mapping: leere Adressfelder bleiben undefined und überschreiben nichts", () => {

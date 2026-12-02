@@ -5,12 +5,14 @@ import { isPlaywrightTimeout, requireAttached, requireVisible, waitForFirst } fr
 import { collapse, normalizeName } from "../text.js";
 import { isoPrefix } from "../datetime.js";
 import { matchPerson } from "../sync/matching.js";
-import type { AddressValues, Candidate, GrunddatenValues, IscAddress, IscState, Target } from "../sync/types.js";
+import { CONTACT_LABEL } from "../sync/mapping.js";
+import type { AddressValues, Candidate, Contact, GrunddatenValues, IscAddress, IscMembership, IscState, MembershipValues, Target } from "../sync/types.js";
 import { ISC } from "./selectors.js";
 
 type CountryOption = { value: string; text: string };
 
 const URL_PATTERN_ROW = /^personlocationrow(\d+)$/;
+const MEMBERSHIP_ROW = /^personmembershiprow(\d+)$/;
 
 function iscUrl(cfg: Config, path: string): string {
   return `${cfg.iscBaseUrl}${path}`;
@@ -151,13 +153,46 @@ async function readAddress(page: Page, cfg: Config): Promise<IscAddress | undefi
   };
 }
 
-async function hasMembership(page: Page, cfg: Config): Promise<boolean> {
+async function readMembership(page: Page, cfg: Config): Promise<IscMembership | undefined> {
   const wanted = normalizeName(cfg.mitgliedschaftGliederung);
-  const texts = await page.locator(ISC.membership.rows).evaluateAll((els) => els.map((el) => el.textContent ?? ""));
-  return texts.some((text) => normalizeName(text).includes(wanted));
+  const entries = await page.locator(ISC.membership.rows).evaluateAll((els) => els.map((el) => ({ id: el.id, text: el.textContent ?? "" })));
+  let best: string | undefined;
+  for (const entry of entries) {
+    if (!normalizeName(entry.text).includes(wanted)) continue;
+    const match = MEMBERSHIP_ROW.exec(entry.id);
+    if (!match?.[1]) continue;
+    if (best === undefined || Number(match[1]) > Number(best)) best = match[1];
+  }
+  if (best === undefined) return undefined;
+  await page.locator(`[id="personmembershiprow${best}"]`).locator(ISC.membership.editButton).first().click({ timeout: cfg.stepTimeoutMs });
+  await page.waitForFunction(
+    ([selector, id]) => (document.querySelector(selector as string) as HTMLInputElement | null)?.value === id,
+    [ISC.membership.id, best],
+    { timeout: cfg.stepTimeoutMs },
+  );
+  const read = (selector: string): Promise<string> => page.locator(selector).first().inputValue({ timeout: cfg.stepTimeoutMs });
+  return { id: best, nummer: (await read(ISC.membership.nummer)).trim(), eintritt: isoPrefix(await read(ISC.membership.eintritt)) };
 }
 
-async function readGrunddaten(page: Page, cfg: Config): Promise<Omit<IscState, "hasMembership" | "address">> {
+async function readContacts(page: Page): Promise<Contact[]> {
+  const rows = await page.locator(ISC.contact.rows).evaluateAll(
+    (els, sel) =>
+      els.map((el) => ({
+        type: (el.querySelector(sel.type) as HTMLSelectElement | null)?.value ?? "",
+        value: (el.querySelector(sel.entry) as HTMLInputElement | null)?.value ?? "",
+      })),
+    { type: ISC.contact.type, entry: ISC.contact.entry },
+  );
+  const contacts: Contact[] = [];
+  for (const row of rows) {
+    if ((row.type === "0" || row.type === "2" || row.type === "3") && collapse(row.value) !== "") {
+      contacts.push({ type: row.type, value: collapse(row.value) });
+    }
+  }
+  return contacts;
+}
+
+async function readGrunddaten(page: Page, cfg: Config): Promise<Omit<IscState, "membership" | "contacts" | "address">> {
   const step = "isc-read";
   await requireAttached(page.locator(ISC.grunddaten.form), cfg.stepTimeoutMs, "Grunddaten-Formular im ISC", step);
   const read = (selector: string): Promise<string> => page.locator(selector).first().inputValue({ timeout: cfg.stepTimeoutMs });
@@ -180,9 +215,10 @@ export async function openPerson(page: Page, cfg: Config, uid: string): Promise<
 export async function readState(page: Page, cfg: Config, uid: string): Promise<IscState> {
   await openPerson(page, cfg, uid);
   const grunddaten = await readGrunddaten(page, cfg);
-  const membership = await hasMembership(page, cfg);
+  const membership = await readMembership(page, cfg);
+  const contacts = await readContacts(page);
   const address = await readAddress(page, cfg);
-  return { ...grunddaten, hasMembership: membership, address };
+  return { ...grunddaten, membership, contacts, address };
 }
 
 export async function saveGrunddaten(page: Page, cfg: Config, uid: string, values: GrunddatenValues): Promise<void> {
@@ -290,14 +326,25 @@ async function pickGliederung(page: Page, cfg: Config, inputSelector: string, ed
   }
 }
 
-export async function addMembership(page: Page, cfg: Config, uid: string): Promise<void> {
+export async function saveMembership(page: Page, cfg: Config, uid: string, kind: "update" | "create", values: MembershipValues): Promise<void> {
   const step = "isc-membership";
   await openPerson(page, cfg, uid);
-  await stepAction(step, "Klick auf Neue Mitgliedschaft", () =>
-    page.locator("button, a").filter({ hasText: ISC.membership.newButton }).first().click({ timeout: cfg.stepTimeoutMs }),
-  );
-  await requireVisible(page.locator(ISC.membership.gliederung), cfg.stepTimeoutMs, "Mitgliedschaftsformular", step);
-  await pickGliederung(page, cfg, ISC.membership.gliederung, ISC.membership.edv, step);
+  if (kind === "update") {
+    const current = await readMembership(page, cfg);
+    if (!current) throw new BotError("FORM_CHANGED", "Bestehende Mitgliedschaft im ISC nicht mehr auffindbar", { step });
+  } else {
+    await stepAction(step, "Klick auf Neue Mitgliedschaft", () =>
+      page.locator("button, a").filter({ hasText: ISC.membership.newButton }).first().click({ timeout: cfg.stepTimeoutMs }),
+    );
+    await requireVisible(page.locator(ISC.membership.gliederung), cfg.stepTimeoutMs, "Mitgliedschaftsformular", step);
+    await pickGliederung(page, cfg, ISC.membership.gliederung, ISC.membership.edv, step);
+  }
+  await requireVisible(page.locator(ISC.membership.nummer), cfg.stepTimeoutMs, "Mitgliedschaftsformular", step);
+  await stepAction(step, "Eingabe der Mitgliedsnummer", () => page.locator(ISC.membership.nummer).first().fill(values.nummer, { timeout: cfg.stepTimeoutMs }));
+  if (values.eintritt !== undefined) {
+    const eintritt = values.eintritt;
+    await stepAction(step, "Eingabe des Eintrittsdatums", () => page.locator(ISC.membership.eintritt).first().fill(eintritt, { timeout: cfg.stepTimeoutMs }));
+  }
   try {
     await waitForLoad(page, () => page.locator(ISC.membership.submit).first().click({ timeout: cfg.stepTimeoutMs }), cfg.saveTimeoutMs);
   } catch (error) {
@@ -307,8 +354,48 @@ export async function addMembership(page: Page, cfg: Config, uid: string): Promi
     throw new BotError("SAVE_UNCONFIRMED", "Keine Bestätigung des ISC beim Speichern der Mitgliedschaft", { step });
   }
   await openPerson(page, cfg, uid);
-  if (!(await hasMembership(page, cfg))) {
-    throw new BotError("SAVE_UNCONFIRMED", "Mitgliedschaft ist nach dem Speichern im ISC nicht sichtbar", { step });
+  const after = await readMembership(page, cfg);
+  if (!after) throw new BotError("SAVE_UNCONFIRMED", "Mitgliedschaft ist nach dem Speichern im ISC nicht sichtbar", { step });
+  const mismatch: string[] = [];
+  if (after.nummer !== values.nummer) mismatch.push("mitgliedschaftsnummer");
+  if (values.eintritt !== undefined && after.eintritt !== values.eintritt) mismatch.push("eintritt");
+  if (mismatch.length > 0) {
+    throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Mitgliedschaftsdaten als gesetzt", { step, details: mismatch });
+  }
+}
+
+function sameContactValue(type: Contact["type"], a: string, b: string): boolean {
+  return type === "3" ? normalizeName(a) === normalizeName(b) : collapse(a) === collapse(b);
+}
+
+export async function saveContacts(page: Page, cfg: Config, uid: string, wanted: Contact[]): Promise<void> {
+  const step = "isc-contacts";
+  await openPerson(page, cfg, uid);
+  await stepAction(step, "Klick auf den Tab Kontakt", () => page.locator(ISC.contact.tab).first().click({ timeout: cfg.stepTimeoutMs }));
+  await requireVisible(page.locator(ISC.contact.form), cfg.stepTimeoutMs, "Kontaktformular", step);
+
+  for (const contact of wanted) {
+    const types = await page.locator(ISC.contact.rows).evaluateAll((els, selector) => els.map((el) => (el.querySelector(selector) as HTMLSelectElement | null)?.value ?? ""), ISC.contact.type);
+    let index = types.indexOf(contact.type);
+    if (index < 0) {
+      await stepAction(step, "Klick auf Kontakt hinzufügen", () => page.locator(ISC.contact.addButton).first().click({ timeout: cfg.stepTimeoutMs }));
+      index = (await page.locator(ISC.contact.rows).count()) - 1;
+      const row = page.locator(ISC.contact.rows).nth(index);
+      await stepAction(step, "Auswahl des Kontakttyps", () => row.locator(ISC.contact.type).first().selectOption(contact.type, { timeout: cfg.stepTimeoutMs }));
+    }
+    const entry = page.locator(ISC.contact.rows).nth(index).locator(ISC.contact.entry).first();
+    await stepAction(step, "Eingabe des Kontakts", () => entry.fill(contact.value, { timeout: cfg.stepTimeoutMs }));
+  }
+
+  await stepAction(step, "Klick auf Speichern der Kontakte", () => page.locator(ISC.contact.save).first().click({ timeout: cfg.stepTimeoutMs }));
+  const outcome = await waitForFirst([page.locator(ISC.contact.success), page.locator(ISC.contact.danger)], Math.min(cfg.saveTimeoutMs, 10_000), "attached");
+  if (outcome === 1) throw new BotError("SAVE_FAILED", "ISC meldet einen Fehler beim Speichern der Kontakte", { step });
+
+  await openPerson(page, cfg, uid);
+  const after = await readContacts(page);
+  const mismatch = wanted.filter((contact) => !after.some((entry) => entry.type === contact.type && sameContactValue(contact.type, entry.value, contact.value)));
+  if (mismatch.length > 0) {
+    throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Kontakte als gesetzt", { step, details: mismatch.map((contact) => CONTACT_LABEL[contact.type]) });
   }
 }
 
@@ -333,6 +420,15 @@ export async function createPerson(page: Page, cfg: Config, target: Target, valu
   await fill(ISC.create.gebdate, target.gebdate);
   await fill(ISC.create.managerId, target.dlrgManagerId);
   await chooseGender(page, ISC.create.form, target.gender, cfg.stepTimeoutMs);
+  const createContacts: Array<[string, Contact["type"]]> = [
+    [ISC.create.telefon, "0"],
+    [ISC.create.mobil, "2"],
+    [ISC.create.email, "3"],
+  ];
+  for (const [selector, type] of createContacts) {
+    const contact = target.contacts.find((entry) => entry.type === type);
+    if (contact) await fill(selector, contact.value);
+  }
   if (values) {
     await fill(ISC.create.strasse, values.strasse);
     await fill(ISC.create.plz, values.plz);
@@ -351,13 +447,8 @@ export async function createPerson(page: Page, cfg: Config, target: Target, valu
   }
 
   const match = matchPerson(await loadCandidates(page, cfg, target), target);
-  if (match.kind !== "byId") {
+  if (match.kind === "none") {
     throw new BotError("SAVE_UNCONFIRMED", "Neu angelegte Person ist im ISC nicht auffindbar", { step });
   }
   return match.uid;
-}
-
-export async function membershipPresent(page: Page, cfg: Config, uid: string): Promise<boolean> {
-  await openPerson(page, cfg, uid);
-  return hasMembership(page, cfg);
 }

@@ -1,7 +1,7 @@
 import { BotError } from "../errors.js";
 import { collapse, normalizeName } from "../text.js";
-import { GENDER_LABEL } from "./mapping.js";
-import type { AddressValues, FieldChange, Gender, IscAddress, IscState, Plan, Target } from "./types.js";
+import { CONTACT_LABEL, GENDER_LABEL } from "./mapping.js";
+import type { AddressValues, Contact, FieldChange, Gender, IscAddress, IscState, Plan, Target } from "./types.js";
 
 function genderLabel(value: string): string {
   return value === "0" || value === "1" || value === "2" ? GENDER_LABEL[value as Gender] : "";
@@ -39,6 +39,39 @@ function planAddress(current: IscAddress | undefined, target: Target, changes: F
   return { kind: current ? "update" : "create", values: merged };
 }
 
+function sameContact(type: Contact["type"], a: string, b: string): boolean {
+  return type === "3" ? normalizeName(a) === normalizeName(b) : collapse(a) === collapse(b);
+}
+
+function planContacts(current: Contact[], target: Target, changes: FieldChange[]): Contact[] {
+  const wanted: Contact[] = [];
+  for (const contact of target.contacts) {
+    const existing = current.find((entry) => entry.type === contact.type);
+    if (existing && sameContact(contact.type, existing.value, contact.value)) continue;
+    changes.push({ field: CONTACT_LABEL[contact.type], old: existing?.value ?? "", new: contact.value });
+    wanted.push(contact);
+  }
+  return wanted;
+}
+
+function planMembership(state: IscState["membership"], target: Target, membershipName: string, changes: FieldChange[]): Plan["membership"] {
+  const values = { nummer: target.dlrgManagerId, eintritt: target.eintritt };
+  if (!state) {
+    changes.push({ field: "mitgliedschaft", old: "", new: membershipName });
+    return { kind: "create", values };
+  }
+  let changed = false;
+  if (collapse(state.nummer) !== target.dlrgManagerId) {
+    changes.push({ field: "mitgliedschaftsnummer", old: state.nummer, new: target.dlrgManagerId });
+    changed = true;
+  }
+  if (target.eintritt !== undefined && state.eintritt !== target.eintritt) {
+    changes.push({ field: "eintritt", old: state.eintritt, new: target.eintritt });
+    changed = true;
+  }
+  return changed ? { kind: "update", values } : { kind: "none" };
+}
+
 export function planUpdate(state: IscState, target: Target, membershipName: string): Plan {
   const changes: FieldChange[] = [];
   const grunddaten: Plan["grunddaten"] = {};
@@ -66,10 +99,10 @@ export function planUpdate(state: IscState, target: Target, membershipName: stri
 
   const address = planAddress(state.address, target, changes);
 
-  const membership = !state.hasMembership;
-  if (membership) changes.push({ field: "mitgliedschaft", old: "", new: membershipName });
+  const contacts = planContacts(state.contacts, target, changes);
+  const membership = planMembership(state.membership, target, membershipName, changes);
 
-  return { changes, grunddaten, address, membership };
+  return { changes, grunddaten, address, membership, contacts };
 }
 
 export function planCreate(target: Target, membershipName: string): Plan {
@@ -86,7 +119,8 @@ export function planCreate(target: Target, membershipName: string): Plan {
     { field: "dlrgManagerId", old: "", new: target.dlrgManagerId },
   ];
   const address = planAddress(undefined, target, changes);
-  changes.push({ field: "mitgliedschaft", old: "", new: membershipName });
+  const contacts = planContacts([], target, changes);
+  const membership = planMembership(undefined, target, membershipName, changes);
   return {
     changes,
     grunddaten: {
@@ -97,6 +131,7 @@ export function planCreate(target: Target, membershipName: string): Plan {
       dlrgManagerId: target.dlrgManagerId,
     },
     address,
-    membership: true,
+    membership,
+    contacts,
   };
 }
