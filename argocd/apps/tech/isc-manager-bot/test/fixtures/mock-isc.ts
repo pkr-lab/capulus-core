@@ -206,7 +206,9 @@ ${genderRadios(p.gender)}
 <div id="persongrunddatenformindicatordiv"></div>
 </form>
 <div>${rows}<button type="button" onclick="newMembershipForm()">Neue Mitgliedschaft</button></div>
-<form id="personmembershipform" method="post" action="/membership?uid=${p.uid}" style="display:none">
+<div id="membershipModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:100">
+<div style="background:#fff;margin:10px;padding:10px">
+<form id="personmembershipform" method="post" action="/membership?uid=${p.uid}">
 <input type="hidden" name="mitgliedschaftsId" value="">
 <input id="gliederung" name="gliederung" autocomplete="off"><ul id="sugg"></ul>
 <input type="hidden" id="gliederungedvnummer" name="edv" value="">
@@ -214,6 +216,8 @@ ${genderRadios(p.gender)}
 <input id="eintritt" name="eintritt" type="date">
 <input id="mitgliedschaftsubmit" type="submit" value="Speichern">
 </form>
+<button type="button" data-dismiss="modal" title="Schließen">x</button>
+</div></div>
 <ul><li><a href="#personTabcontact" onclick="document.getElementById('personTabcontact').style.display='block'; return false;">Kontakt</a></li></ul>
 <div id="personTabcontact" style="display:none">
 <form id="personcontactform" onsubmit="return false">
@@ -235,9 +239,21 @@ ${FAKE_JQUERY}
 var ADDRESSES = ${data};
 var MEMBERSHIPS = ${membershipData};
 var CONTACT_OPTIONS = ${JSON.stringify(contactOptions(""))};
+function showMembershipModal() {
+  var modal = document.getElementById('membershipModal');
+  modal.classList.add('show');
+  modal.style.display = 'block';
+}
+document.querySelectorAll('[data-dismiss=modal]').forEach(function (button) {
+  button.addEventListener('click', function () {
+    var modal = document.getElementById('membershipModal');
+    modal.classList.remove('show');
+    modal.style.display = 'none';
+  });
+});
 function newMembershipForm() {
   var f = document.getElementById('personmembershipform');
-  f.style.display = 'block';
+  showMembershipModal();
   f.querySelector('[name=mitgliedschaftsId]').value = '';
   f.querySelector('[name=mitgliedsnummer]').value = '';
   f.querySelector('[name=eintritt]').value = '';
@@ -245,7 +261,7 @@ function newMembershipForm() {
 function mergeDataAndMembershipForm(kind, id) {
   var m = MEMBERSHIPS.filter(function (x) { return x.id === id; })[0];
   var f = document.getElementById('personmembershipform');
-  f.style.display = 'block';
+  showMembershipModal();
   f.querySelector('[name=mitgliedschaftsId]').value = String(id);
   document.getElementById('gliederung').value = m.name;
   document.getElementById('gliederungedvnummer').value = '1002011';

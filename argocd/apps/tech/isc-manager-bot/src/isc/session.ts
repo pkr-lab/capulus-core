@@ -68,8 +68,20 @@ export async function iscEnsureGliederung(page: Page, cfg: Config): Promise<void
   }
 }
 
+async function closeModalQuietly(page: Page): Promise<void> {
+  try {
+    const open = page.locator(ISC.modal.open);
+    if ((await open.count()) === 0) return;
+    await open.first().locator(ISC.modal.close).first().click({ timeout: 2000 });
+    await open.first().waitFor({ state: "detached", timeout: 2000 });
+  } catch {
+    return;
+  }
+}
+
 export async function iscLogoutQuietly(page: Page | undefined): Promise<void> {
   if (!page || page.isClosed()) return;
+  await closeModalQuietly(page);
   try {
     const logout = page.locator(ISC.logout);
     if ((await logout.count()) > 0) {

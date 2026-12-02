@@ -80,6 +80,7 @@ export type SyncApi = {
 };
 
 const MAX_PROBES = 40;
+const CLOSE_TIMEOUT_MS = 10_000;
 
 type Sessions = {
   isc: Page;
@@ -362,9 +363,9 @@ export class SyncRunner {
   ): Promise<void> {
     await withDeadline(iscLogoutQuietly(iscPage), 8000).catch(() => undefined);
     await withDeadline(sewobeLogoutQuietly(sewobePage, this.cfg.sewobeBaseUrl), 15_000).catch(() => undefined);
-    await iscContext?.close().catch(() => undefined);
-    await sewobeContext?.close().catch(() => undefined);
-    await browser?.close().catch(() => undefined);
+    if (iscContext) await withDeadline(iscContext.close(), CLOSE_TIMEOUT_MS).catch(() => undefined);
+    if (sewobeContext) await withDeadline(sewobeContext.close(), CLOSE_TIMEOUT_MS).catch(() => undefined);
+    if (browser) await withDeadline(browser.close(), CLOSE_TIMEOUT_MS).catch(() => undefined);
   }
 }
 
