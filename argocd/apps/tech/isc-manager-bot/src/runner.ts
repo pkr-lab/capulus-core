@@ -264,7 +264,6 @@ export class SyncRunner {
       const listed = candidates.find((candidate) => candidate.uid === uid);
       plan = planUpdate(await readState(sessions.isc, cfg, uid, membershipOf(listed?.memberships ?? [], cfg)), target, cfg.mitgliedschaftGliederung);
       if (target.gender === undefined) warnings.push("GESCHLECHT_NICHT_GESETZT");
-      warnings.push(...plan.warnings);
     }
 
     if (request.dryRun) {

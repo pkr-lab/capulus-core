@@ -39,15 +39,12 @@ function planAddress(current: IscAddress | undefined, target: Target, changes: F
   return { kind: current ? "update" : "create", values: merged };
 }
 
-function planContacts(current: Contact[], target: Target, changes: FieldChange[], warnings: string[]): Contact[] {
+function planContacts(current: Contact[], target: Target, changes: FieldChange[]): Contact[] {
   const wanted: Contact[] = [];
   for (const contact of target.contacts) {
     const existing = current.find((entry) => entry.type === contact.type);
-    if (existing) {
-      if (!sameContactValue(contact.type, existing.value, contact.value)) warnings.push(`${CONTACT_LABEL[contact.type].toUpperCase()}_ABWEICHEND`);
-      continue;
-    }
-    changes.push({ field: CONTACT_LABEL[contact.type], old: "", new: contact.value });
+    if (existing && sameContactValue(contact.type, existing.value, contact.value)) continue;
+    changes.push({ field: CONTACT_LABEL[contact.type], old: existing?.value ?? "", new: contact.value });
     wanted.push(contact);
   }
   return wanted;
@@ -98,11 +95,10 @@ export function planUpdate(state: IscState, target: Target, membershipName: stri
 
   const address = planAddress(state.address, target, changes);
 
-  const warnings: string[] = [];
-  const contacts = planContacts(state.contacts, target, changes, warnings);
+  const contacts = planContacts(state.contacts, target, changes);
   const membership = planMembership(state.membership, target, membershipName, changes);
 
-  return { changes, grunddaten, address, membership, contacts, warnings };
+  return { changes, grunddaten, address, membership, contacts };
 }
 
 export function planCreate(target: Target, membershipName: string): Plan {
@@ -119,7 +115,7 @@ export function planCreate(target: Target, membershipName: string): Plan {
     { field: "dlrgManagerId", old: "", new: target.dlrgManagerId },
   ];
   const address = planAddress(undefined, target, changes);
-  const contacts = planContacts([], target, changes, []);
+  const contacts = planContacts([], target, changes);
   const membership = planMembership(undefined, target, membershipName, changes);
   return {
     changes,
@@ -133,6 +129,5 @@ export function planCreate(target: Target, membershipName: string): Plan {
     address,
     membership,
     contacts,
-    warnings: [],
   };
 }
