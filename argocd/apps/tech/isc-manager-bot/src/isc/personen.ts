@@ -5,7 +5,7 @@ import { isPlaywrightTimeout, requireAttached, requireVisible, waitForFirst } fr
 import { collapse, normalizeName } from "../text.js";
 import { isoPrefix } from "../datetime.js";
 import { matchPerson } from "../sync/matching.js";
-import { CONTACT_LABEL } from "../sync/mapping.js";
+import { CONTACT_LABEL, sameContactValue } from "../sync/mapping.js";
 import type { AddressValues, Candidate, Contact, GrunddatenValues, IscAddress, IscMembership, IscState, ListedMembership, MembershipValues, Target } from "../sync/types.js";
 import { ISC } from "./selectors.js";
 
@@ -392,10 +392,6 @@ export async function saveMembership(page: Page, cfg: Config, uid: string, kind:
   if (mismatch.length > 0) {
     throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Mitgliedschaftsdaten als gesetzt", { step, details: mismatch });
   }
-}
-
-function sameContactValue(type: Contact["type"], a: string, b: string): boolean {
-  return type === "3" ? normalizeName(a) === normalizeName(b) : collapse(a) === collapse(b);
 }
 
 export async function saveContacts(page: Page, cfg: Config, uid: string, wanted: Contact[]): Promise<void> {

@@ -122,6 +122,13 @@ test("Plan: ohne vorhandene Adresse wird eine angelegt, nur wenn SEWOBE Adressda
   assert.equal(none.address.kind, "none");
 });
 
+test("Plan: Telefonnummern mit anderer Gruppierung gelten als gleich, andere Nummern nicht", () => {
+  const same = planUpdate(state({ contacts: [{ type: "2", value: "+49 17 61234567" }, { type: "0", value: "02632-123456" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
+  assert.deepEqual(same.contacts, []);
+  const other = planUpdate(state({ contacts: [{ type: "2", value: "+49 170 9999999" }, { type: "0", value: "02632 123456" }, { type: "3", value: "erika@example.org" }] }), target, GLIEDERUNG);
+  assert.deepEqual(other.changes.map((c) => c.field), ["mobil"]);
+});
+
 test("Plan: Neuanlage enthält alle Felder und die Mitgliedschaft", () => {
   const plan = planCreate(target, GLIEDERUNG);
   assert.deepEqual(

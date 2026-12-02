@@ -1,6 +1,6 @@
 import { BotError } from "../errors.js";
 import { collapse, normalizeName } from "../text.js";
-import { CONTACT_LABEL, GENDER_LABEL } from "./mapping.js";
+import { CONTACT_LABEL, GENDER_LABEL, sameContactValue } from "./mapping.js";
 import type { AddressValues, Contact, FieldChange, Gender, IscAddress, IscState, Plan, Target } from "./types.js";
 
 function genderLabel(value: string): string {
@@ -39,15 +39,11 @@ function planAddress(current: IscAddress | undefined, target: Target, changes: F
   return { kind: current ? "update" : "create", values: merged };
 }
 
-function sameContact(type: Contact["type"], a: string, b: string): boolean {
-  return type === "3" ? normalizeName(a) === normalizeName(b) : collapse(a) === collapse(b);
-}
-
 function planContacts(current: Contact[], target: Target, changes: FieldChange[]): Contact[] {
   const wanted: Contact[] = [];
   for (const contact of target.contacts) {
     const existing = current.find((entry) => entry.type === contact.type);
-    if (existing && sameContact(contact.type, existing.value, contact.value)) continue;
+    if (existing && sameContactValue(contact.type, existing.value, contact.value)) continue;
     changes.push({ field: CONTACT_LABEL[contact.type], old: existing?.value ?? "", new: contact.value });
     wanted.push(contact);
   }

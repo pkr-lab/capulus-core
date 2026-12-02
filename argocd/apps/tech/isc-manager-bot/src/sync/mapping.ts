@@ -1,6 +1,6 @@
 import { BotError } from "../errors.js";
 import { parseGermanDate } from "../datetime.js";
-import { collapse } from "../text.js";
+import { collapse, normalizeName } from "../text.js";
 import type { Contact, Gender, SewobePerson, Target } from "./types.js";
 
 export const GENDER_LABEL: Record<Gender, string> = {
@@ -28,6 +28,11 @@ function optional(value: string): string | undefined {
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function sameContactValue(type: Contact["type"], a: string, b: string): boolean {
+  if (type === "3") return normalizeName(a) === normalizeName(b);
+  return a.replace(/[^\d+]/g, "") === b.replace(/[^\d+]/g, "");
+}
 
 export const CONTACT_LABEL: Record<Contact["type"], string> = {
   "0": "telefon",
