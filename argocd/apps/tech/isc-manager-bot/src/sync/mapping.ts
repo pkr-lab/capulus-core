@@ -29,8 +29,12 @@ function optional(value: string): string | undefined {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function canonicalEmail(value: string): string {
+  return normalizeName(value).replace(/@googlemail\.com$/, "@gmail.com");
+}
+
 export function sameContactValue(type: Contact["type"], a: string, b: string): boolean {
-  if (type === "3") return normalizeName(a) === normalizeName(b);
+  if (type === "3") return canonicalEmail(a) === canonicalEmail(b);
   return a.replace(/[^\d+]/g, "") === b.replace(/[^\d+]/g, "");
 }
 
