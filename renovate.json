@@ -48,9 +48,14 @@
       "allowedVersions": "/^1\\.[0-9]*[02468]\\.[0-9]+$/"
     },
     {
-      "description": "Vendored/pulled-in subcharts (Chart.lock, charts/*.tgz) are refreshed manually via `helm dependency update`, not by Renovate opening PRs against generated lockfiles.",
-      "matchFileNames": ["**/charts/**", "**/Chart.lock"],
+      "description": "Vendored Subcharts (charts/*.tgz) nicht als eigene Pakete behandeln. Chart.lock steht bewusst nicht in matchFileNames: Renovate prüft dagegen auch die Lockfiles, ein Treffer schaltete jedes Chart mit Chart.lock ab (Zammad, VictoriaMetrics, cert-manager usw. tauchten nie auf).",
+      "matchFileNames": ["**/charts/**"],
       "enabled": false
+    },
+    {
+      "description": "Chart-Updates erscheinen im Dependency Dashboard und werden erst nach Freigabe als PR angelegt. Vor dem Merge `helm dependency update` im App-Ordner ausführen, damit charts/*.tgz zur Chart.lock passt.",
+      "matchManagers": ["helmv3"],
+      "dependencyDashboardApproval": true
     },
     {
       "description": "Docker-Images mit Digest festschreiben, damit ein Neustart keine andere Software zieht. Selbst gebaute Images (sha-<commit>) bleiben ausgenommen, build-images.yml und bump-image-tag.py ersetzen deren Tag.",
@@ -75,9 +80,8 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "mdm: ein Postgres-Major-Update braucht pg_upgrade oder Dump/Restore, ein bloesser Tag-Wechsel laesst den Pod mit 'database files are incompatible with server' in den CrashLoop laufen. Major-Spruenge nur von Hand.",
-      "matchFileNames": ["argocd/apps/tech/mdm/values.yaml"],
-      "matchPackageNames": ["postgres"],
+      "description": "Postgres-Major-Updates nur von Hand (alle Apps): ein Major braucht pg_upgrade oder Dump/Restore, ein bloesser Tag-Wechsel laesst den Pod mit 'database files are incompatible with server' in den CrashLoop laufen.",
+      "matchPackageNames": ["postgres", "ghcr.io/immich-app/postgres"],
       "matchUpdateTypes": ["major"],
       "enabled": false
     },
@@ -128,6 +132,12 @@
       "description": "Nextcloud app image paused: all_squash on the NFS 'nas' StorageClass breaks the container's chown-based upgrade rsync on every version mismatch between image and PVC (CrashLoopBackOff, see argocd/apps/prod/nextcloud/values.yaml and https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/3-apps-workloads/300b0-nextcloud.md#datenbank-major-upgrade-postgres-16--18). Re-enable once a safe upgrade path (e.g. S3/MinIO as primary storage) exists.",
       "matchFileNames": ["argocd/apps/prod/nextcloud/values.yaml"],
       "matchPackageNames": ["nextcloud"],
+      "enabled": false
+    },
+    {
+      "description": "github-release-watcher: die Einträge `currentFrom.image` sind Suchschlüssel für die Regex des Watchers, keine Image-Referenzen. Ein angehängter Digest (Pin dependencies vom 16.11.) lässt die Versionssuche scheitern. Nur das eigene Python-Image wird aktualisiert.",
+      "matchFileNames": ["argocd/apps/tech/github-release-watcher/values.yaml"],
+      "matchPackageNames": ["!python"],
       "enabled": false
     }
   ],
