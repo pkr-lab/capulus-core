@@ -16,7 +16,7 @@ wikijs:
   image:
     repository: ghcr.io/requarks/wiki
     pullPolicy: IfNotPresent
-    tag: "3.6.1@sha256:bd4819960f2f9d35ef016653b97abf5fc0cd93a941d3baf34d2e79e4c9059169"
+    tag: "3.8.1@sha256:6cca7e54cedf22297b490174cb6072ca2ba0a0fa12c7d3941fa1b320736dc674"
 
   dbSchema: wiki
 
