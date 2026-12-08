@@ -28,8 +28,8 @@ data:
           "targetBlank": true
         },
         {
-          "title": "ELWIS",
-          "url": "https://elwis.de/DE/dynamisch/gewaesserkundliche-Grundlagen/Wasserstaende/index.php",
+          "title": "ELWIS Schifffahrtsmeldungen",
+          "url": "https://www.elwis.de/DE/dynamisch/Nfb/",
           "type": "link",
           "targetBlank": true
         },
