@@ -135,7 +135,7 @@
       "id": "9a30259d-3df6-5fba-825e-613cf4c5590b",
       "name": "Bild konvertieren",
       "type": "n8n-nodes-base.editImage",
-      "typeVersion": 1,
+      "typeVersion": 2,
       "position": [
         1340,
         200
