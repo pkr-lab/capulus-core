@@ -53,9 +53,9 @@
       "enabled": false
     },
     {
-      "description": "Chart-Updates erscheinen im Dependency Dashboard und werden erst nach Freigabe als PR angelegt. Vor dem Merge `helm dependency update` im App-Ordner ausführen, damit charts/*.tgz zur Chart.lock passt.",
+      "description": "Chart-Updates kommen als normaler PR. Renovate aktualisiert dabei Chart.yaml, Chart.lock und die eingecheckten charts/*.tgz per helm dependency update. Fehlt im PR das neue Archiv, lokal `helm dependency update` im App-Ordner ausführen und nachschieben.",
       "matchManagers": ["helmv3"],
-      "dependencyDashboardApproval": true
+      "prBodyNotes": ["Chart-Update: prüfen, dass `charts/*.tgz` zur neuen `Chart.lock` passt (sonst `helm dependency update` im App-Ordner)."]
     },
     {
       "description": "Docker-Images mit Digest festschreiben, damit ein Neustart keine andere Software zieht. Selbst gebaute Images (sha-<commit>) bleiben ausgenommen, build-images.yml und bump-image-tag.py ersetzen deren Tag.",
@@ -80,10 +80,12 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "Postgres-Major-Updates nur von Hand (alle Apps): ein Major braucht pg_upgrade oder Dump/Restore, ein bloesser Tag-Wechsel laesst den Pod mit 'database files are incompatible with server' in den CrashLoop laufen.",
+      "description": "Postgres-Major-Updates (alle Apps) kommen als Entwurfs-PR mit Warnhinweis: ein Major braucht pg_upgrade oder Dump/Restore, ein bloesser Tag-Wechsel laesst den Pod mit 'database files are incompatible with server' in den CrashLoop laufen. Der PR dient als Erinnerung, gemergt wird erst zusammen mit der Migration.",
       "matchPackageNames": ["postgres", "ghcr.io/immich-app/postgres"],
       "matchUpdateTypes": ["major"],
-      "enabled": false
+      "draftPR": true,
+      "addLabels": ["manuelle-migration"],
+      "prBodyNotes": ["⚠️ **Nicht einfach mergen.** Postgres-Major: vorher Dump/Restore oder pg_upgrade für diese App, sonst CrashLoop mit `database files are incompatible with server`."]
     },
     {
       "description": "Group all Helm chart + image tag bumps for a single app into one PR instead of one PR per field.",
@@ -129,10 +131,13 @@
       "groupName": "argocd/apps/cloudflared"
     },
     {
-      "description": "Nextcloud app image paused: all_squash on the NFS 'nas' StorageClass breaks the container's chown-based upgrade rsync on every version mismatch between image and PVC (CrashLoopBackOff, see argocd/apps/prod/nextcloud/values.yaml and https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/3-apps-workloads/300b0-nextcloud.md#datenbank-major-upgrade-postgres-16--18). Re-enable once a safe upgrade path (e.g. S3/MinIO as primary storage) exists.",
+      "description": "Nextcloud app image paused: all_squash on the NFS 'nas' StorageClass breaks the container's chown-based upgrade rsync on every version mismatch between image and PVC (CrashLoopBackOff, see argocd/apps/prod/nextcloud/values.yaml and https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/3-apps-workloads/300b0-nextcloud.md#datenbank-major-upgrade-postgres-16--18). Updates kommen deshalb nur als Entwurfs-PR mit Warnhinweis.",
       "matchFileNames": ["argocd/apps/prod/nextcloud/values.yaml"],
       "matchPackageNames": ["nextcloud"],
-      "enabled": false
+      "groupName": "nextcloud-app-image",
+      "draftPR": true,
+      "addLabels": ["manuelle-migration"],
+      "prBodyNotes": ["⚠️ **Nicht einfach mergen.** Nextcloud-Upgrades scheitern mit all_squash auf der NFS-StorageClass `nas` (chown im Upgrade-rsync, CrashLoopBackOff). Vorgehen siehe 300b0-nextcloud.md in pkr-lab-docs."]
     },
     {
       "description": "github-release-watcher: die Einträge `currentFrom.image` sind Suchschlüssel für die Regex des Watchers, keine Image-Referenzen. Ein angehängter Digest (Pin dependencies vom 16.11.) lässt die Versionssuche scheitern. Nur das eigene Python-Image wird aktualisiert.",
@@ -141,6 +146,6 @@
       "enabled": false
     }
   ],
-  "prConcurrentLimit": 5,
+  "prConcurrentLimit": 15,
   "prHourlyLimit": 0
 }
