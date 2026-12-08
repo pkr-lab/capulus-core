@@ -1,0 +1,537 @@
+{
+  "name": "Releases: Mail mit PR-Texten",
+  "nodes": [
+    {
+      "id": "8f9715f2-2ee4-5acc-b983-1667fd337d27",
+      "name": "Hinweise",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -360
+      ],
+      "parameters": {
+        "content": "## Releases: Mail mit PR-Texten\n\nPrueft stuendlich die GitHub-Releases aller Repos aus `data/projects.json` der Website (pkr-lab/website) und schickt je neuem Release eine HTML-Mail ueber `Publish: Benachrichtigung` an peter.kretzer@dlrg.org. Die Mail enthaelt die Release-Notes und den vollen Text jedes Pull Requests, der seit dem vorigen Release gemergt wurde (gerendert ueber die GitHub-Markdown-API). Renovate-PRs stehen nur als Titel unter Abhaengigkeiten.\n\nBeim ersten Lauf je Repo werden die vorhandenen Releases nur gemerkt. Ein Release gilt erst nach dem Versand als gesehen, ein Fehler davor fuehrt zu einem neuen Versuch im naechsten Lauf. Zustand nur bei aktivem Workflow gespeichert.",
+        "width": 560,
+        "height": 320
+      }
+    },
+    {
+      "id": "211b40af-f7fa-5f05-9b61-4411c709798d",
+      "name": "Stuendlich",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "25 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4f59e3c9-82e0-5050-8a5d-1a4bc985b638",
+      "name": "Projektliste laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/pkr-lab/website/contents/data/projects.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github.raw+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      }
+    },
+    {
+      "id": "8b8dd98e-a32c-5b47-9a95-da5cc4880699",
+      "name": "Repos bestimmen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const roh = $input.first().json.data;\nconst projekte = typeof roh === 'string' ? JSON.parse(roh) : roh;\nif (!Array.isArray(projekte)) throw new Error('projects.json ist keine Liste');\nconst repos = [...new Set(projekte.map((projekt) => String(projekt.repo || '').trim()).filter((repo) => /^[A-Za-z0-9._-]+$/.test(repo)))];\nif (repos.length === 0) throw new Error('Keine Repos in projects.json');\nreturn repos.map((repo) => ({ json: { repo: 'pkr-lab/' + repo } }));"
+      }
+    },
+    {
+      "id": "0ba2b821-f298-5dbb-90a3-6b364f694f6a",
+      "name": "Releases laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/releases?per_page=20",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      }
+    },
+    {
+      "id": "c321b399-277d-57fc-a98a-6bded4f9a56b",
+      "name": "Neue Releases",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const zustand = $getWorkflowStaticData('global');\nzustand.gesehen = zustand.gesehen || {};\nconst repos = $('Repos bestimmen').all().map((item) => item.json.repo);\nconst antworten = $input.all().map((item) => item.json.data);\nconst neu = [];\nrepos.forEach((repo, index) => {\n  let releases;\n  try {\n    releases = JSON.parse(antworten[index]);\n  } catch (fehler) {\n    throw new Error('Releases von ' + repo + ' nicht lesbar: ' + String(antworten[index]).slice(0, 200));\n  }\n  if (!Array.isArray(releases)) throw new Error('Releases von ' + repo + ': ' + String(antworten[index]).slice(0, 200));\n  const veroeffentlicht = releases\n    .filter((release) => !release.draft && !release.prerelease && release.published_at)\n    .sort((a, b) => a.published_at.localeCompare(b.published_at));\n  if (!zustand.gesehen[repo]) {\n    zustand.gesehen[repo] = veroeffentlicht.map((release) => release.tag_name).slice(-30);\n    return;\n  }\n  veroeffentlicht.forEach((release, position) => {\n    if (zustand.gesehen[repo].includes(release.tag_name)) return;\n    const vorher = position > 0 ? veroeffentlicht[position - 1].tag_name : '';\n    neu.push({\n      json: {\n        repo,\n        tag: release.tag_name,\n        vorherTag: vorher,\n        name: release.name || release.tag_name,\n        notes: release.body || '',\n        url: release.html_url,\n        datum: release.published_at,\n      },\n    });\n  });\n});\nreturn neu;"
+      }
+    },
+    {
+      "id": "b5cc933c-b563-566c-8676-140ad699f176",
+      "name": "Commits laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.vorherTag ? 'https://api.github.com/repos/' + $json.repo + '/compare/' + encodeURIComponent($json.vorherTag) + '...' + encodeURIComponent($json.tag) : 'https://api.github.com/repos/' + $json.repo + '/commits?per_page=30&sha=' + encodeURIComponent($json.tag) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      }
+    },
+    {
+      "id": "4b43b0ef-f5ba-5084-a1f2-cf919eeb6d07",
+      "name": "PRs bestimmen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const releases = $('Neue Releases').all().map((item) => item.json);\nconst antworten = $input.all().map((item) => item.json.data);\nconst ergebnis = [];\nreleases.forEach((release, index) => {\n  let daten;\n  try {\n    daten = JSON.parse(antworten[index]);\n  } catch (fehler) {\n    throw new Error('Commits von ' + release.repo + ' ' + release.tag + ' nicht lesbar');\n  }\n  const commits = Array.isArray(daten) ? daten : (daten.commits || []);\n  if (!Array.isArray(commits) || (daten && daten.message && !daten.commits)) {\n    throw new Error('Commits von ' + release.repo + ' ' + release.tag + ': ' + String(daten.message || '').slice(0, 200));\n  }\n  const nachSha = new Map(commits.map((commit) => [commit.sha, commit]));\n  const eltern = new Set(commits.flatMap((commit) => (commit.parents || []).map((elter) => elter.sha)));\n  let kopf = commits.find((commit) => !eltern.has(commit.sha));\n  const hauptlinie = new Set();\n  while (kopf && !hauptlinie.has(kopf.sha)) {\n    hauptlinie.add(kopf.sha);\n    kopf = nachSha.get(((kopf.parents || [])[0] || {}).sha);\n  }\n  const nummern = [];\n  const ohnePr = [];\n  for (const commit of commits) {\n    const zeile = String((commit.commit && commit.commit.message) || '').split('\\n')[0];\n    const treffer = zeile.match(/^Merge pull request #(\\d+)\\b/) || zeile.match(/\\(#(\\d+)\\)\\s*$/);\n    if (treffer) {\n      if (!nummern.includes(Number(treffer[1]))) nummern.push(Number(treffer[1]));\n    } else if (hauptlinie.has(commit.sha) && !/^Merge /.test(zeile) && !/^chore\\(release\\)/.test(zeile)) {\n      ohnePr.push({ sha: String(commit.sha || '').slice(0, 7), zeile, url: commit.html_url || '' });\n    }\n  }\n  const schluessel = release.repo + '@' + release.tag;\n  if (nummern.length === 0) {\n    ergebnis.push({ json: { schluessel, repo: release.repo, nummer: 0, ohnePr } });\n    return;\n  }\n  nummern.sort((a, b) => a - b).forEach((nummer, position) => {\n    ergebnis.push({ json: { schluessel, repo: release.repo, nummer, ohnePr: position === 0 ? ohnePr : [] } });\n  });\n});\nreturn ergebnis;"
+      }
+    },
+    {
+      "id": "0dab9cdd-cf1b-5fe1-ab8b-07b862fcbffe",
+      "name": "PR laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.nummer ? 'https://api.github.com/repos/' + $json.repo + '/pulls/' + $json.nummer : 'https://api.github.com/rate_limit' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      }
+    },
+    {
+      "id": "08b77614-9933-5600-9bf5-d9ec469e7cb2",
+      "name": "PR aufbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const prs = $('PRs bestimmen').all().map((item) => item.json);\nconst antworten = $input.all().map((item) => item.json.data);\nreturn prs.map((eintrag, index) => {\n  if (!eintrag.nummer) return { json: { ...eintrag, pr: null } };\n  let pr;\n  try {\n    pr = JSON.parse(antworten[index]);\n  } catch (fehler) {\n    throw new Error('PR ' + eintrag.repo + '#' + eintrag.nummer + ' nicht lesbar');\n  }\n  if (!pr || !pr.number) throw new Error('PR ' + eintrag.repo + '#' + eintrag.nummer + ': ' + String((pr && pr.message) || '').slice(0, 200));\n  const autor = (pr.user && pr.user.login) || '';\n  return {\n    json: {\n      ...eintrag,\n      pr: {\n        nummer: pr.number,\n        titel: pr.title || '',\n        url: pr.html_url,\n        autor,\n        bot: (pr.user && pr.user.type === 'Bot') || /\\[bot\\]$|^renovate/i.test(autor),\n        gemergt: pr.merged_at || '',\n        body: pr.body || '',\n      },\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "a1824dec-afaa-51bd-b7fe-8c3a5b19f7b6",
+      "name": "PR-Text rendern",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/markdown",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.pr && !$json.pr.bot ? $json.pr.body : '', mode: 'gfm', context: $json.repo }) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      }
+    },
+    {
+      "id": "8b286eac-c848-5911-aac6-dc40c788b872",
+      "name": "Mails bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const releases = $('Neue Releases').all().map((item) => item.json);\nconst eintraege = $('PR aufbereiten').all().map((item) => item.json);\nconst gerendert = $input.all().map((item) => (item.json && typeof item.json.data === 'string' ? item.json.data : ''));\nconst html = (wert) => String(wert === undefined || wert === null ? '' : wert).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst datum = (wert) => {\n  const zeit = new Date(wert);\n  return isNaN(zeit) ? '' : zeit.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });\n};\nconst stile = (inhalt) => String(inhalt || '')\n  .replace(/<pre\\b[^>]*>/g, '<pre style=\"background:#f6f8fa;border:1px solid #e1e4e8;border-radius:4px;padding:8px;font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-word\">')\n  .replace(/<code\\b[^>]*>/g, '<code style=\"background:#f6f8fa;border-radius:3px;padding:1px 4px;font-size:12px\">')\n  .replace(/<table\\b[^>]*>/g, '<table style=\"border-collapse:collapse;font-size:12px;margin:8px 0\">')\n  .replace(/<th\\b[^>]*>/g, '<th style=\"border:1px solid #dddddd;padding:4px 6px;background:#f6f8fa;text-align:left\">')\n  .replace(/<td\\b[^>]*>/g, '<td style=\"border:1px solid #dddddd;padding:4px 6px;vertical-align:top\">')\n  .replace(/<h([1-6])\\b[^>]*>/g, '<h$1 style=\"font-size:14px;margin:12px 0 4px\">')\n  .replace(/<blockquote\\b[^>]*>/g, '<blockquote style=\"margin:8px 0;padding:0 8px;border-left:3px solid #dddddd;color:#555555\">')\n  .replace(/<img\\b/g, '<img style=\"max-width:100%\"');\nconst notizen = (text) => {\n  const punkte = [];\n  let abschnitt = '';\n  for (const zeile of String(text || '').split('\\n')) {\n    const ueberschrift = zeile.match(/^#{2,3}\\s+(.+?)\\s*$/);\n    if (ueberschrift) {\n      abschnitt = { Features: 'Neu', 'Bug Fixes': 'Behoben', 'BREAKING CHANGES': 'Breaking', 'Performance Improvements': 'Performance', Reverts: 'Zurückgenommen' }[ueberschrift[1]] || '';\n      continue;\n    }\n    const punkt = zeile.match(/^\\*\\s+(.*)$/);\n    if (punkt && abschnitt) {\n      const sauber = punkt[1].replace(/\\s*\\(\\[[0-9a-f]{7,}\\]\\([^)]*\\)\\)(,\\s*closes[^\\n]*)?\\s*$/i, '').replace(/\\*\\*([^*]+):\\*\\*\\s*/, '$1: ').trim();\n      if (sauber) punkte.push('<li><b>' + abschnitt + ':</b> ' + html(sauber) + '</li>');\n    }\n  }\n  return punkte.length ? '<ul style=\"margin:0 0 12px;padding-left:20px\">' + punkte.join('') + '</ul>' : '';\n};\n\nconst proRelease = {};\neintraege.forEach((eintrag, index) => {\n  const liste = proRelease[eintrag.schluessel] || (proRelease[eintrag.schluessel] = { prs: [], ohnePr: [] });\n  liste.ohnePr.push(...(eintrag.ohnePr || []));\n  if (eintrag.pr) liste.prs.push({ ...eintrag.pr, html: gerendert[index] });\n});\n\nreturn releases.map((release) => {\n  const schluessel = release.repo + '@' + release.tag;\n  const daten = proRelease[schluessel] || { prs: [], ohnePr: [] };\n  const repoName = release.repo.split('/')[1];\n  const inhaltlich = daten.prs.filter((pr) => !pr.bot);\n  const bots = daten.prs.filter((pr) => pr.bot);\n  const karte = (pr) => '<div style=\"border:1px solid #dddddd;border-radius:6px;margin:0 0 16px\">'\n    + '<div style=\"background:#f6f8fa;padding:8px 12px;border-bottom:1px solid #dddddd;border-radius:6px 6px 0 0\">'\n    + '<a href=\"' + html(pr.url) + '\" style=\"color:#1565c0;text-decoration:none\"><b>#' + pr.nummer + ' ' + html(pr.titel) + '</b></a>'\n    + '<div style=\"font-size:12px;color:#666666\">' + html(pr.autor) + (pr.gemergt ? ' · gemergt ' + html(datum(pr.gemergt)) : '') + '</div></div>'\n    + '<div style=\"padding:8px 12px;font-size:13px;line-height:1.5\">' + (pr.html ? stile(pr.html) : '<i>(keine Beschreibung)</i>') + '</div></div>';\n  const mailHtml = '<p style=\"margin:0 0 8px\"><a href=\"' + html(release.url) + '\"><b>' + html(repoName + ' ' + release.tag) + '</b></a> · ' + html(datum(release.datum)) + '</p>'\n    + notizen(release.notes)\n    + (inhaltlich.length ? '<p style=\"margin:16px 0 8px\"><b>Pull Requests</b></p>' + inhaltlich.map(karte).join('') : '')\n    + (bots.length ? '<p style=\"margin:16px 0 4px\"><b>Abhängigkeiten</b></p><ul style=\"margin:0 0 12px;padding-left:20px\">'\n      + bots.map((pr) => '<li><a href=\"' + html(pr.url) + '\">#' + pr.nummer + '</a> ' + html(pr.titel) + '</li>').join('') + '</ul>' : '')\n    + (daten.ohnePr.length ? '<p style=\"margin:16px 0 4px\"><b>Commits ohne Pull Request</b></p><ul style=\"margin:0 0 12px;padding-left:20px\">'\n      + daten.ohnePr.map((commit) => '<li><a href=\"' + html(commit.url) + '\"><code>' + html(commit.sha) + '</code></a> ' + html(commit.zeile) + '</li>').join('') + '</ul>' : '');\n  const text = repoName + ' ' + release.tag + '\\n' + release.url + '\\n\\n'\n    + daten.prs.map((pr) => '#' + pr.nummer + ' ' + pr.titel + '\\n' + pr.url + (pr.bot ? '' : '\\n\\n' + pr.body)).join('\\n\\n----\\n\\n');\n  return {\n    json: {\n      schluessel,\n      quelle: 'GitHub-Release',\n      status: 'info',\n      titel: repoName + ' ' + release.tag + ' veröffentlicht',\n      text,\n      mailHtml,\n      mattermost: false,\n      ntfy: false,\n    },\n  };\n});"
+      }
+    },
+    {
+      "id": "20917e33-225a-59cd-ba13-f6da56bef0d3",
+      "name": "Mail senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "67a96986-340f-55b3-8120-89127950a00b",
+      "name": "Als gesehen merken",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const zustand = $getWorkflowStaticData('global');\nzustand.gesehen = zustand.gesehen || {};\nfor (const release of $('Neue Releases').all().map((item) => item.json)) {\n  const liste = zustand.gesehen[release.repo] || [];\n  if (!liste.includes(release.tag)) liste.push(release.tag);\n  zustand.gesehen[release.repo] = liste.slice(-30);\n}\nreturn [{ json: { gemerkt: $('Neue Releases').all().length } }];"
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Stuendlich": {
+      "main": [
+        [
+          {
+            "node": "Projektliste laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Projektliste laden": {
+      "main": [
+        [
+          {
+            "node": "Repos bestimmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repos bestimmen": {
+      "main": [
+        [
+          {
+            "node": "Releases laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Releases laden": {
+      "main": [
+        [
+          {
+            "node": "Neue Releases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neue Releases": {
+      "main": [
+        [
+          {
+            "node": "Commits laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commits laden": {
+      "main": [
+        [
+          {
+            "node": "PRs bestimmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PRs bestimmen": {
+      "main": [
+        [
+          {
+            "node": "PR laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PR laden": {
+      "main": [
+        [
+          {
+            "node": "PR aufbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PR aufbereiten": {
+      "main": [
+        [
+          {
+            "node": "PR-Text rendern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PR-Text rendern": {
+      "main": [
+        [
+          {
+            "node": "Mails bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mails bauen": {
+      "main": [
+        [
+          {
+            "node": "Mail senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail senden": {
+      "main": [
+        [
+          {
+            "node": "Als gesehen merken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
