@@ -1,0 +1,127 @@
+{
+  "name": "ELWIS: Sperrungen -> Meldung",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Vor dem Aktivieren\n\n1. **ELWIS-Abo** (https://www.elwis.de/DE/Service/ELWIS-Abo/ELWIS-Abo-node) fuer die Nachrichten fuer die Binnenschifffahrt (NfB) auf die Wasserstrasse Rhein abschliessen, Empfaenger n9n@pkr-service.de.\n2. Im Postfach `Netcup Automation` den Ordner `ELWIS` anlegen und eine serverseitige Regel, die die ELWIS-Mails dorthin verschiebt.\n3. Gebiet, ntfy-Thema und Mattermost-Kanal stehen oben im Node **Mails auswerten** (GEBIET_VON/GEBIET_BIS in Rhein-km, NTFY_THEMA, MM_KANAL). Das ntfy-Thema `elwis-sperrungen` in der ntfy-App abonnieren.\n4. Das Format der ELWIS-Mails war beim Bau unbekannt: Mails ohne erkennbare Strecke werden mit dem Hinweis 'Strecke nicht erkannt' weitergereicht, nichts wird still verworfen, ausser es steht eindeutig eine andere Strecke oder Wasserstrasse drin. Nach den ersten echten Mails Erkennung nachziehen.\n5. Workflow aktivieren (Import allein reicht nicht).",
+        "height": 340,
+        "width": 520
+      },
+      "id": "5b0a3f7e-1c2d-5e41-9a6b-2f8d4c1e7a01",
+      "name": "Hinweise",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "mailbox": "ELWIS",
+        "postProcessAction": "read",
+        "format": "simple",
+        "downloadAttachments": false,
+        "options": {
+          "customEmailConfig": "[\"UNSEEN\"]",
+          "forceReconnect": 60,
+          "trackLastMessageId": true
+        }
+      },
+      "id": "5b0a3f7e-1c2d-5e41-9a6b-2f8d4c1e7a02",
+      "name": "E-Mail aus Ordner ELWIS",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "imap": {
+          "id": "pWlRjzswA4IeR0IW",
+          "name": "Netcup Automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const GEBIET_VON = 595;\nconst GEBIET_BIS = 635;\nconst MAX_TEXT = 1500;\nconst NTFY_THEMA = 'elwis-sperrungen';\nconst MM_KANAL = 'Berichte';\n\nfunction decodeWords(s) {\n  return String(s || '')\n    .replace(/(\\?=)\\s+(=\\?)/g, '$1$2')\n    .replace(/=\\?([^?]+)\\?([bBqQ])\\?([^?]*)\\?=/g, (whole, charset, enc, txt) => {\n      try {\n        const buf = enc.toUpperCase() === 'B'\n          ? Buffer.from(txt, 'base64')\n          : Buffer.from(txt.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16))), 'latin1');\n        return buf.toString(/^utf-?8$/i.test(charset) ? 'utf8' : 'latin1');\n      } catch (e) {\n        return whole;\n      }\n    })\n    .trim();\n}\n\nfunction repairMojibake(s) {\n  const str = String(s || '');\n  if (!/[\\u0080-ÿ]/.test(str) || /[^\\u0000-ÿ]/.test(str)) return str;\n  const fixed = Buffer.from(str, 'latin1').toString('utf8');\n  return fixed.includes('�') ? str : fixed;\n}\n\nfunction htmlToText(html) {\n  return String(html || '')\n    .replace(/<(style|script)[\\s\\S]*?<\\/\\1>/gi, '')\n    .replace(/<br\\s*\\/?>|<\\/(p|div|tr|li|h[1-6])>/gi, '\\n')\n    .replace(/<[^>]+>/g, '')\n    .replace(/&nbsp;/g, ' ')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#39;/g, \"'\")\n    .replace(/&amp;/g, '&');\n}\n\nfunction koerper(json) {\n  const plain = repairMojibake(json.textPlain);\n  const raw = plain.trim() ? plain : htmlToText(repairMojibake(json.textHtml));\n  return raw.replace(/\\r/g, '').replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim();\n}\n\nfunction zahl(s) {\n  return parseFloat(String(s).replace(',', '.'));\n}\n\nfunction kilometer(text) {\n  const bereiche = [];\n  const bereich = /km\\s*(\\d{1,3}(?:[.,]\\d{1,3})?)\\s*(?:-|–|—|bis)\\s*(?:km\\s*)?(\\d{1,3}(?:[.,]\\d{1,3})?)/gi;\n  let treffer;\n  while ((treffer = bereich.exec(text)) !== null) {\n    const a = zahl(treffer[1]);\n    const b = zahl(treffer[2]);\n    bereiche.push([Math.min(a, b), Math.max(a, b)]);\n  }\n  const einzeln = /km\\s*(\\d{1,3}(?:[.,]\\d{1,3})?)/gi;\n  while ((treffer = einzeln.exec(text)) !== null) {\n    const a = zahl(treffer[1]);\n    if (!bereiche.some(([von, bis]) => a >= von && a <= bis)) bereiche.push([a, a]);\n  }\n  const gesehen = new Set();\n  return bereiche.filter(([von, bis]) => {\n    const schluessel = von + '-' + bis;\n    if (gesehen.has(schluessel)) return false;\n    gesehen.add(schluessel);\n    return true;\n  });\n}\n\nfunction art(betreff, text) {\n  const gesamt = betreff + '\\n' + text;\n  const aufgehoben = /(aufgehoben|aufhebung|wieder\\s+(befahrbar|freigegeben)|verkehrsfreigabe|freigegeben)/i.test(gesamt) || /freigabe/i.test(betreff);\n  if (aufgehoben) return 'freigabe';\n  if (/(vollsperrung|teilsperrung|betriebssperre|sperrung|gesperrt|sperre\\b|sperrzeit)/i.test(gesamt)) return 'sperrung';\n  if (/(einschr[aä]nk|behinderung|anordnung|verf[uü]gung)/i.test(gesamt)) return 'einschraenkung';\n  return 'info';\n}\n\nconst eintraege = $input.all();\nconst ergebnis = [];\nfor (const eintrag of eintraege) {\n  const json = eintrag.json || {};\n  const betreff = decodeWords(json.subject) || '(kein Betreff)';\n  const text = koerper(json);\n  const gesamt = betreff + '\\n' + text;\n  const ohneKanaele = gesamt.replace(/Rhein[- ](Herne|Main|Neckar|Hafen)[\\w-]*/gi, '');\n  const rheinBezug = /\\bRhein\\b/i.test(ohneKanaele);\n  const nenntAndernach = /Andernach/i.test(gesamt);\n  const bereiche = rheinBezug ? kilometer(gesamt) : [];\n  const ueberlappt = bereiche.some(([von, bis]) => von <= GEBIET_BIS && bis >= GEBIET_VON);\n\n  let gebiet = 'unklar';\n  if (nenntAndernach || ueberlappt) gebiet = 'ja';\n  else if (rheinBezug && bereiche.length) gebiet = 'nein';\n  else if (!rheinBezug && /(Mosel|Lahn|\\bMain\\b|Neckar|Saar|Ruhr|Elbe|Weser|Donau|\\bEms\\b|Oder|Havel|Spree|kanal)/i.test(gesamt)) gebiet = 'nein';\n  if (gebiet === 'nein') continue;\n\n  const nfb = (gesamt.match(/\\b(\\d{4}\\/\\d{2,5})\\b/) || [])[1] || '';\n  const kategorie = art(betreff, text);\n  const streckenText = bereiche.length\n    ? 'Rhein-km ' + bereiche.map(([von, bis]) => (von === bis ? String(von) : von + ' – ' + bis)).join(', ')\n    : 'Strecke nicht erkannt';\n  const bezeichnung = { sperrung: 'Sperrung', freigabe: 'Freigabe', einschraenkung: 'Einschränkung', info: 'Meldung' }[kategorie];\n  const status = kategorie === 'sperrung' ? 'warning' : kategorie === 'freigabe' ? 'success' : 'info';\n  const dringend = kategorie === 'sperrung' && gebiet === 'ja';\n  const auszug = Array.from(text);\n  const kurz = auszug.length > MAX_TEXT ? auszug.slice(0, MAX_TEXT).join('').trimEnd() + '…' : text;\n\n  ergebnis.push({\n    json: {\n      quelle: 'ELWIS-Abo (Nachrichten für die Binnenschifffahrt)',\n      status,\n      titel: bezeichnung + ': ' + betreff,\n      text: streckenText + '\\nBetrifft Einsatzgebiet Andernach: ' + (gebiet === 'ja' ? 'ja' : 'unklar') + (nfb ? '\\nNfB ' + nfb : '') + '\\n\\n' + kurz,\n      prioritaet: dringend ? 'high' : 'default',\n      tags: kategorie === 'sperrung' ? 'warning,ship' : kategorie === 'freigabe' ? 'white_check_mark,ship' : 'information_source,ship',\n      thema: NTFY_THEMA,\n      kanal: MM_KANAL,\n      klick: 'https://www.elwis.de/DE/dynamisch/Nfb/',\n      kategorie,\n      gebiet,\n    },\n  });\n}\nreturn ergebnis;"
+      },
+      "id": "5b0a3f7e-1c2d-5e41-9a6b-2f8d4c1e7a03",
+      "name": "Mails auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "5b0a3f7e-1c2d-5e41-9a6b-2f8d4c1e7a04",
+      "name": "Meldung senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "E-Mail aus Ordner ELWIS": {
+      "main": [
+        [
+          {
+            "node": "Mails auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mails auswerten": {
+      "main": [
+        [
+          {
+            "node": "Meldung senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "meta": {
+    "description": "Neue Mail im IMAP-Ordner 'ELWIS' (Postfach Netcup Automation, Credential 'Netcup Automation') aus dem ELWIS-Abo der Nachrichten fuer die Binnenschifffahrt (NfB). 'Mails auswerten' dekodiert Betreff und Text, erkennt Rhein-km-Angaben und ordnet jede Mail als Sperrung, Freigabe, Einschraenkung oder Meldung ein. Mails, die eindeutig eine andere Strecke (Rhein-km ausserhalb GEBIET_VON bis GEBIET_BIS) oder eine andere Wasserstrasse betreffen, werden verworfen; alles andere geht an den zentralen Workflow 'Publish: Benachrichtigung' (Mattermost, ntfy, HTML-Mail). Sperrungen im Einsatzgebiet Andernach (km 595 bis 635 oder Ortsname Andernach) kommen mit Prioritaet high. Die Mail ist nach dem Abruf im Postfach als gelesen markiert; ein Fehler geht ueber den Fehler-Workflow 'Publish: Fehler-Handler' raus. NACH DEM IMPORT: (1) ELWIS-Abo und Postfachordner anlegen, (2) ntfy-Thema elwis-sperrungen abonnieren, (3) Workflow aktivieren."
+  },
+  "tags": []
+}
