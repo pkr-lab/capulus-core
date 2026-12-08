@@ -26,3 +26,4 @@ data:
             - "https://opendata.dwd.de"
             - "https://warnung.bund.de"
             - "https://api.open-meteo.com"
+            - "http://n8n.n8n.svc.cluster.local"

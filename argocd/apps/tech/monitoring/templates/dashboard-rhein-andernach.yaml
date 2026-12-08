@@ -102,6 +102,28 @@ data:
                     ]
                   }
                 ]
+              },
+              {
+                "matcher": {"id": "byName", "options": "ELWIS"},
+                "properties": [
+                  {"id": "displayName", "value": "ELWIS Rhein-km 595–635"},
+                  {"id": "noValue", "value": "ELWIS-Lage nicht abrufbar"},
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {"text": "Keine Meldung", "color": "#44a016", "index": 0},
+                          "1": {"text": "Einschränkung", "color": "#f3e600", "index": 1},
+                          "2": {"text": "Teilsperrung", "color": "#f8ae64", "index": 2},
+                          "3": {"text": "Gesperrt", "color": "#de0a14", "index": 3}
+                        }
+                      }
+                    ]
+                  },
+                  {"id": "links", "value": [{"title": "ELWIS-Meldungen", "url": "https://www.elwis.de/DE/dynamisch/Nfb/", "targetBlank": true}]}
+                ]
               }
             ]
           },
@@ -146,11 +168,96 @@ data:
                 {"selector": "Schifffahrt", "type": "string", "text": "Schifffahrt"}
               ],
               "format": "table"
+            },
+            {
+              "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "infinity"},
+              "refId": "C",
+              "type": "json",
+              "source": "url",
+              "url": "http://n8n.n8n.svc.cluster.local/webhook/elwis-meldungen",
+              "url_options": {"method": "GET", "data": ""},
+              "parser": "backend",
+              "root_selector": "( [{'ELWIS':stufe}] )",
+              "columns": [
+                {"selector": "ELWIS", "type": "number", "text": "ELWIS"}
+              ],
+              "format": "table"
             }
           ],
-          "transformations": [{"id": "organize", "options": {"indexByName": {"Wasserstufe": 0, "Schifffahrt": 1}}}],
+          "transformations": [{"id": "organize", "options": {"indexByName": {"Wasserstufe": 0, "Schifffahrt": 1, "ELWIS": 2}}}],
           "title": "",
           "type": "stat"
+        },
+        {
+          "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "infinity"},
+          "description": "Aktuelle und angekündigte Nachrichten für die Binnenschifffahrt (ELWIS-Abo) für Rhein-km 595–635 oder mit Nennung von Andernach. Quelle ist der n8n-Workflow ELWIS: Sperrungen -> Meldung, zurückgezogene und abgelaufene Nachrichten fallen raus.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {"align": "left", "cellOptions": {"type": "auto", "wrapText": true}, "inspect": true},
+              "noValue": "Keine ELWIS-Meldungen für Rhein-km 595–635"
+            },
+            "overrides": [
+              {
+                "matcher": {"id": "byName", "options": "Durchfahrt"},
+                "properties": [
+                  {"id": "custom.width", "value": 260},
+                  {"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "basic"}},
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {"type": "regex", "options": {"pattern": "^ab .*", "result": {"color": "#5a6b7d", "index": 0}}},
+                      {"type": "regex", "options": {"pattern": ".*gesperrt.*", "result": {"color": "#de0a14", "index": 1}}},
+                      {"type": "regex", "options": {"pattern": ".*eingeschränkt.*", "result": {"color": "#f8ae64", "index": 2}}},
+                      {"type": "regex", "options": {"pattern": ".*frei.*", "result": {"color": "#44a016", "index": 3}}},
+                      {"type": "regex", "options": {"pattern": ".*möglich.*", "result": {"color": "#f3e600", "index": 4}}}
+                    ]
+                  }
+                ]
+              },
+              {"matcher": {"id": "byName", "options": "Strecke"}, "properties": [{"id": "custom.width", "value": 260}]},
+              {"matcher": {"id": "byName", "options": "Einschränkung"}, "properties": [{"id": "custom.width", "value": 220}]},
+              {"matcher": {"id": "byName", "options": "Grund"}, "properties": [{"id": "custom.width", "value": 140}]},
+              {"matcher": {"id": "byName", "options": "Gültig ab"}, "properties": [{"id": "custom.width", "value": 130}]},
+              {"matcher": {"id": "byName", "options": "Gültig bis"}, "properties": [{"id": "custom.width", "value": 130}]},
+              {
+                "matcher": {"id": "byName", "options": "NfB"},
+                "properties": [
+                  {"id": "custom.width", "value": 100},
+                  {"id": "links", "value": [{"title": "Nachricht in ELWIS öffnen", "url": "${__data.fields.Link}", "targetBlank": true}]}
+                ]
+              }
+            ]
+          },
+          "gridPos": {"h": 6, "w": 24, "x": 0, "y": 4},
+          "id": 30,
+          "options": {"cellHeight": "sm", "showHeader": true, "footer": {"show": false}},
+          "targets": [
+            {
+              "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "infinity"},
+              "refId": "A",
+              "type": "json",
+              "source": "url",
+              "url": "http://n8n.n8n.svc.cluster.local/webhook/elwis-meldungen",
+              "url_options": {"method": "GET", "data": ""},
+              "parser": "backend",
+              "root_selector": "meldungen",
+              "columns": [
+                {"selector": "Durchfahrt", "type": "string", "text": "Durchfahrt"},
+                {"selector": "Strecke", "type": "string", "text": "Strecke"},
+                {"selector": "Einschränkung", "type": "string", "text": "Einschränkung"},
+                {"selector": "Grund", "type": "string", "text": "Grund"},
+                {"selector": "Gültig ab", "type": "string", "text": "Gültig ab"},
+                {"selector": "Gültig bis", "type": "string", "text": "Gültig bis"},
+                {"selector": "Hinweis", "type": "string", "text": "Hinweis"},
+                {"selector": "NfB", "type": "string", "text": "NfB"},
+                {"selector": "Link", "type": "string", "text": "Link"}
+              ],
+              "format": "table"
+            }
+          ],
+          "transformations": [{"id": "organize", "options": {"excludeByName": {"Link": true}, "indexByName": {"Durchfahrt": 0, "Strecke": 1, "Einschränkung": 2, "Grund": 3, "Gültig ab": 4, "Gültig bis": 5, "Hinweis": 6, "NfB": 7, "Link": 8}}}],
+          "title": "ELWIS — Schifffahrtsmeldungen Rhein-km 595–635",
+          "type": "table"
         },
         {
           "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "infinity"},
@@ -163,7 +270,7 @@ data:
               "min": 0
             }
           },
-          "gridPos": {"h": 10, "w": 6, "x": 0, "y": 4},
+          "gridPos": {"h": 10, "w": 6, "x": 0, "y": 10},
           "id": 1,
           "options": {
             "colorMode": "value",
@@ -261,7 +368,7 @@ data:
               }
             ]
           },
-          "gridPos": {"h": 10, "w": 18, "x": 6, "y": 4},
+          "gridPos": {"h": 10, "w": 18, "x": 6, "y": 10},
           "id": 2,
           "options": {
             "legend": {"calcs": ["lastNotNull", "min", "max"], "displayMode": "table", "placement": "bottom"},
@@ -364,7 +471,7 @@ data:
               }
             ]
           },
-          "gridPos": {"h": 10, "w": 12, "x": 0, "y": 14},
+          "gridPos": {"h": 10, "w": 12, "x": 0, "y": 20},
           "id": 21,
           "options": {
             "basemap": {"type": "default", "name": "Karte", "config": {}},
@@ -446,7 +553,7 @@ data:
               }
             ]
           },
-          "gridPos": {"h": 10, "w": 12, "x": 12, "y": 14},
+          "gridPos": {"h": 10, "w": 12, "x": 12, "y": 20},
           "id": 22,
           "options": {
             "basemap": {"type": "default", "name": "Karte", "config": {}},
@@ -579,7 +686,7 @@ data:
               }
             ]
           },
-          "gridPos": {"h": 9, "w": 12, "x": 0, "y": 24},
+          "gridPos": {"h": 9, "w": 12, "x": 0, "y": 30},
           "id": 23,
           "options": {
             "basemap": {"type": "default", "name": "Karte", "config": {}},
@@ -713,7 +820,7 @@ data:
               }
             ]
           },
-          "gridPos": {"h": 9, "w": 12, "x": 12, "y": 24},
+          "gridPos": {"h": 9, "w": 12, "x": 12, "y": 30},
           "id": 16,
           "options": {"footer": {"show": false}, "showHeader": true},
           "targets": [
@@ -763,7 +870,7 @@ data:
               {"matcher": {"id": "byName", "options": "Nachbar B"}, "properties": [{"id": "displayName", "value": "${nachbar_b_quelle:text}"}]}
             ]
           },
-          "gridPos": {"h": 9, "w": 24, "x": 0, "y": 33},
+          "gridPos": {"h": 9, "w": 24, "x": 0, "y": 39},
           "id": 15,
           "options": {
             "legend": {"calcs": ["lastNotNull", "min", "max"], "displayMode": "table", "placement": "bottom"},
