@@ -876,15 +876,15 @@
   kind: api-token
   stored_in:
     - "n8n-Credential: n8n API (Watchdog)"
-  issued: "2026-12-08"
-  expires: "2027-01-01"
-  max_age_days: 30
+  issued: "2026-12-09"
+  expires: null
+  max_age_days: 365
   rotation:
     mode: manual
     runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30070-n8n.md#n8n-api-key
     overlap: true
   owner: peter
-  blast_radius: "Schluessel der n8n Public API (Header X-N8N-API-KEY): voller Lese- und Schreibzugriff auf Workflows, Ausfuehrungen und Credentials der n8n-Instanz. Liegt im n8n-Credential n8n API (Watchdog), das der Workflow-Watchdog alle 5 Minuten nutzt; nach Ablauf kann er Workflows nicht mehr pruefen und neu veroeffentlichen. Wird auch fuer Deployments per API verwendet."
+  blast_radius: "Schluessel der n8n Public API (Header X-N8N-API-KEY) ohne Ablaufdatum: voller Lese- und Schreibzugriff auf Workflows, Ausfuehrungen und Credentials der n8n-Instanz. Liegt nur im n8n-Credential n8n API (Watchdog), das der Workflow-Watchdog alle 5 Minuten nutzt; wird der Schluessel in n8n geloescht, scheitert der Watchdog mit 401 und veroeffentlicht abgeschaltete Workflows nicht mehr. Deployments per API nutzen eigene, befristete Schluessel, die nicht gespeichert werden."
 
 - id: ticket-gate-hmac-secret
   service: ticket-gate
