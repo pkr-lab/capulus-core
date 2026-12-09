@@ -45,6 +45,7 @@ spec:
                   sqlite3 -readonly /source/database.sqlite ".backup '/stage/database.sqlite'"
                   sqlite3 /stage/database.sqlite "pragma integrity_check" | grep -qx ok
                   restic cat config >/dev/null 2>&1 || restic init
+                  restic unlock
                   restic backup /stage /source --host n8n --tag n8n \
                     --exclude '/source/database.sqlite*' --exclude '/source/binaryData' \
                     --exclude '/source/n8nEventLog*' --exclude '/source/crash.journal' \
