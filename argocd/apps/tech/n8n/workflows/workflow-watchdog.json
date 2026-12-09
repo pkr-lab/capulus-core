@@ -275,7 +275,8 @@
   "settings": {
     "executionOrder": "v1",
     "timezone": "Europe/Berlin",
-    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY",
+    "saveDataSuccessExecution": "none"
   },
   "meta": {
     "description": "Veroeffentlicht Workflows wieder, die zuvor veroeffentlicht waren und es nicht mehr sind. Laeuft alle 5 Minuten, liest die Workflow-Liste ueber die n8n-API (localhost) und meldet per Publish: Benachrichtigung."
