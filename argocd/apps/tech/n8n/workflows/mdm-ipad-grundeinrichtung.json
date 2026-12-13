@@ -5,7 +5,7 @@
       "parameters": {
         "authentication": "basicAuth",
         "formTitle": "iPad Grundeinrichtung",
-        "formDescription": "Installiert DLRG Trainer, ntfy und Bitwarden, entfernt alle anderen Apps der Liste, blendet alle uebrigen Apps aus und setzt den Hintergrund samt Sperrbildschirm-Text.",
+        "formDescription": "Richtet iPads nach ihrer Konfiguration ein: Standard-Apps installieren, uebrige Katalog-Apps entfernen, Profile und Hintergrund senden (Ausbildung-Schwimmtraining: DLRG Trainer, ntfy, Bitwarden, Mattermost, Erlaubt-Liste, Hintergrund, Sperrbildschirm-Text). iPads ohne Konfiguration werden nicht eingerichtet.",
         "formFields": {
           "values": [
             {
@@ -122,7 +122,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const input = $input.first().json;\nconst cfg = {\n  nanomdmUrl: 'http://mdm-nanomdm.mdm.svc.cluster.local:9000',\n  depserverUrl: 'http://mdm-depserver.mdm.svc.cluster.local:9001',\n  scepUrl: 'http://mdm-scep.mdm.svc.cluster.local:8080',\n  publicHost: 'mdm-prod.pkr-lab.de',\n  depName: 'capulus',\n  ntfyUrl: 'http://ntfy.ntfy.svc.cluster.local',\n  ntfyTopic: 'Home-Lab-MDM',\n  vmUrl: 'http://vmsingle-monitoring-victoria-metrics-k8s-stack.monitoring.svc.cluster.local:8428',\n  n8nUrl: 'https://n8n-tech.pkr-lab.de',\n  mode: input.mode,\n  serial: input.serial,\n  standardBundleIds: ['app.dlrg.trainer', 'io.heckel.ntfy', 'com.8bit.bitwarden', 'com.mattermost.rnbeta'],\n  lockScreenText: 'DLRG OG Andernach | Admin bei Fragen Peter Kretzer'\n};\nreturn [{ json: cfg }];\n"
+        "jsCode": "const input = $input.first().json;\nconst cfg = {\n  nanomdmUrl: 'http://mdm-nanomdm.mdm.svc.cluster.local:9000',\n  depserverUrl: 'http://mdm-depserver.mdm.svc.cluster.local:9001',\n  scepUrl: 'http://mdm-scep.mdm.svc.cluster.local:8080',\n  publicHost: 'mdm-prod.pkr-lab.de',\n  depName: 'capulus',\n  ntfyUrl: 'http://ntfy.ntfy.svc.cluster.local',\n  ntfyTopic: 'Home-Lab-MDM',\n  vmUrl: 'http://vmsingle-monitoring-victoria-metrics-k8s-stack.monitoring.svc.cluster.local:8428',\n  n8nUrl: 'https://n8n-tech.pkr-lab.de',\n  mode: input.mode,\n  serial: input.serial,\n  lockScreenText: 'DLRG OG Andernach | Admin bei Fragen Peter Kretzer'\n};\nreturn [{ json: cfg }];\n"
       },
       "id": "bfe11d7c-575f-5320-847f-b5865658f2a6",
       "name": "Konfiguration",
@@ -136,7 +136,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT e.id AS enrollment_id, d.serial_number FROM public.enrollments e JOIN public.devices d ON d.id = e.device_id WHERE e.type = 'Device' AND e.enabled AND ($1::text = '' OR d.serial_number = $1::text) AND ($2::text = 'manual' OR NOT EXISTS (SELECT 1 FROM automation.setting s WHERE s.key = 'grundeinrichtung:' || e.id)) ORDER BY d.serial_number",
+        "query": "WITH dev AS (\n  SELECT e.id AS enrollment_id, d.serial_number, ec.config_key, ec.config_name\n  FROM public.enrollments e\n  JOIN public.devices d ON d.id = e.device_id\n  LEFT JOIN automation.enrollment_config ec ON ec.enrollment_id = e.id\n  WHERE e.type = 'Device' AND e.enabled\n    AND ($1::text = '' OR d.serial_number = $1::text)\n    AND ($2::text = 'manual' OR NOT EXISTS (SELECT 1 FROM automation.setting s WHERE s.key = 'grundeinrichtung:' || e.id))\n), noted AS (\n  INSERT INTO automation.setting (key, value)\n  SELECT 'ohne-konfig:' || enrollment_id, now()::text FROM dev WHERE config_key IS NULL\n  ON CONFLICT (key) DO NOTHING\n  RETURNING key\n)\nSELECT dev.enrollment_id, dev.serial_number, dev.config_key, dev.config_name,\n       (SELECT count(*)::int FROM automation.config_profile cp WHERE cp.config_key = dev.config_key) AS profile_count,\n       EXISTS (SELECT 1 FROM noted WHERE noted.key = 'ohne-konfig:' || dev.enrollment_id) AS first_notice\nFROM dev\nORDER BY dev.serial_number",
         "options": {
           "queryReplacement": "={{ [$('Konfiguration').first().json.serial, $('Konfiguration').first().json.mode] }}"
         }
@@ -160,7 +160,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const devices = $input.all().map((item) => item.json).filter((row) => row.enrollment_id);\nif (devices.length === 0) return [{ json: { skip: true } }];\nreturn [{ json: { skip: false, serials: devices.map((row) => row.serial_number).filter(Boolean), enrollmentIds: devices.map((row) => row.enrollment_id) } }];\n"
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst rows = $input.all().map((item) => item.json).filter((row) => row.enrollment_id);\nconst devices = rows.filter((row) => row.config_key);\nconst withoutConfig = rows.filter((row) => !row.config_key && (cfg.mode === 'manual' || row.first_notice === true));\nif (devices.length === 0) return [{ json: { skip: true, withoutConfig } }];\nreturn [{ json: { skip: false, devices, withoutConfig, serials: devices.map((row) => row.serial_number).filter(Boolean), enrollmentIds: devices.map((row) => row.enrollment_id) } }];\n"
       },
       "id": "b3300057-f1f5-5a76-8a28-fe19f8219ee6",
       "name": "Lizenzdaten bauen",
@@ -209,7 +209,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst message = cfg.serial ? 'Es gibt kein angemeldetes iPad mit der Seriennummer ' + cfg.serial + '.' : 'Es ist noch kein iPad angemeldet.';\nreturn [{ json: { silent: cfg.mode === 'auto', title: 'Nichts eingerichtet', message } }];\n"
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst withoutConfig = $input.first().json.withoutConfig || [];\nif (withoutConfig.length > 0) {\n  const serials = withoutConfig.map((row) => row.serial_number || row.enrollment_id).join(', ');\n  return [{ json: { silent: false, title: 'iPad ohne Konfiguration', message: 'Nicht eingerichtet, weil diese iPads keiner Konfiguration zugeordnet sind: ' + serials + '. In automation.ipad mit einer Gruppe eintragen, deren Konfiguration passt. Danach richtet der Zeitplan sie automatisch ein.' } }];\n}\nconst message = cfg.serial ? 'Es gibt kein angemeldetes iPad mit der Seriennummer ' + cfg.serial + '.' : 'Es ist noch kein iPad angemeldet.';\nreturn [{ json: { silent: cfg.mode === 'auto', title: 'Nichts eingerichtet', message } }];\n"
       },
       "id": "20bb9bcb-0854-5ae1-854a-b82f9cc944aa",
       "name": "Keine Geraete",
@@ -223,7 +223,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO automation.setting (key, value)\nSELECT 'grundeinrichtung:' || id, now()::text FROM unnest(string_to_array($1, ',')) AS id\nON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()\nRETURNING key",
+        "query": "WITH cleared AS (\n  DELETE FROM automation.setting\n  WHERE key IN (SELECT 'ohne-konfig:' || id FROM unnest(string_to_array($1, ',')) AS id)\n  RETURNING key\n)\nINSERT INTO automation.setting (key, value)\nSELECT 'grundeinrichtung:' || id, now()::text FROM unnest(string_to_array($1, ',')) AS id\nON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()\nRETURNING key",
         "options": {
           "queryReplacement": "={{ [$('Lizenzdaten bauen').first().json.enrollmentIds.join(',')] }}"
         }
@@ -247,10 +247,8 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE automation.app_catalog\nSET enabled = (bundle_id = ANY (string_to_array($1, ',')))\nRETURNING adam_id, name, bundle_id, config, enabled",
-        "options": {
-          "queryReplacement": "={{ [$('Konfiguration').first().json.standardBundleIds.join(',')] }}"
-        }
+        "query": "UPDATE automation.app_catalog a\nSET enabled = EXISTS (\n  SELECT 1 FROM automation.config_app ca\n  JOIN automation.config_profile cp ON cp.config_key = ca.config_key AND cp.profile_name = 'app-allowlist'\n  WHERE ca.adam_id = a.adam_id\n)\nRETURNING a.adam_id, a.name, a.bundle_id, a.config, a.enabled,\n  (SELECT coalesce(jsonb_agg(ca.config_key ORDER BY ca.config_key), '[]'::jsonb) FROM automation.config_app ca WHERE ca.adam_id = a.adam_id) AS configs",
+        "options": {}
       },
       "id": "c5efc75c-a8f3-535a-8005-eae57677f3a9",
       "name": "Katalog auf Standard setzen",
@@ -272,7 +270,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst rows = [...new Map($input.all().map((item) => item.json).filter((row) => row.adam_id).map((row) => [row.adam_id, row])).values()];\nconst parse = (config) => (typeof config === 'string' ? JSON.parse(config) : (config || {}));\nconst apps = rows.filter((row) => row.enabled).map((row) => ({ adamId: row.adam_id, name: row.name, bundleId: row.bundle_id, config: parse(row.config) }));\nconst remove = rows.filter((row) => !row.enabled).map((row) => ({ name: row.name, bundleId: row.bundle_id }));\nconst missing = cfg.standardBundleIds.filter((id) => !apps.some((app) => app.bundleId === id));\nif (missing.length > 0) {\n  return [{ json: { ok: false, title: 'Nichts eingerichtet', message: 'Diese Standard-App fehlt im Katalog: ' + missing.join(', ') + '. Bitte zuerst ueber App auf iPads installieren (Andere App) aufnehmen und die Grundeinrichtung erneut starten.' } }];\n}\nreturn [{ json: { ok: true, apps, remove } }];\n"
+        "jsCode": "const devices = $('Lizenzdaten bauen').first().json.devices;\nconst rows = [...new Map($input.all().map((item) => item.json).filter((row) => row.adam_id).map((row) => [row.adam_id, row])).values()];\nconst parse = (value, fallback) => (typeof value === 'string' ? JSON.parse(value) : (value || fallback));\nconst catalog = rows.map((row) => ({ adamId: row.adam_id, name: row.name, bundleId: row.bundle_id, config: parse(row.config, {}), configs: parse(row.configs, []) }));\nconst perConfig = {};\nfor (const key of [...new Set(devices.map((device) => device.config_key))]) {\n  const install = catalog.filter((app) => app.configs.includes(key)).map((app) => ({ adamId: app.adamId, name: app.name, bundleId: app.bundleId, config: app.config }));\n  const remove = install.length === 0 ? [] : catalog.filter((app) => !app.configs.includes(key)).map((app) => ({ name: app.name, bundleId: app.bundleId }));\n  perConfig[key] = { install, remove };\n}\nconst apps = [...new Map(Object.values(perConfig).flatMap((entry) => entry.install).map((app) => [app.adamId, app])).values()];\nreturn [{ json: { ok: true, apps, perConfig } }];\n"
       },
       "id": "3e1ec4c7-80f7-5d18-9b09-fe7dc51428e6",
       "name": "Katalog auswerten",
@@ -294,7 +292,7 @@
           },
           "conditions": [
             {
-              "leftValue": "={{ $json.ok }}",
+              "leftValue": "={{ $json.apps.length > 0 }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -310,7 +308,7 @@
         "options": {}
       },
       "id": "6a913402-7a05-516e-92ac-00086515868e",
-      "name": "Katalog gueltig?",
+      "name": "Apps noetig?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
@@ -351,7 +349,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const apps = $('Katalog auswerten').first().json.apps;\nconst serials = $('Lizenzdaten bauen').first().json.serials;\nconst res = $input.first().json;\nconst body = typeof res.body === 'string' ? JSON.parse(res.body || '{}') : (res.body || {});\nconst known = new Set((body.assets || []).map((asset) => String(asset.adamId)));\nif (res.statusCode !== 200) {\n  return [{ json: { skip: true, title: 'Nichts eingerichtet', message: 'Die Lizenzliste bei Apple ist nicht abrufbar (HTTP ' + (res.statusCode || res.error || 'keine Antwort') + (body.errorMessage ? ', ' + body.errorMessage : '') + '). Ist das Credential Apple Apps Token gueltig?' } }];\n}\nconst licensed = apps.filter((app) => known.has(app.adamId));\nconst missing = apps.filter((app) => !known.has(app.adamId));\nif (licensed.length === 0) {\n  return [{ json: { skip: true, title: 'Nichts eingerichtet', message: 'Diese Apps sind in Apple Business nicht fuer den Standort abgerufen: ' + missing.map((app) => app.name + ' (ID ' + app.adamId + ')').join(', ') + '. Unter Apps und Buecher abrufen, dann die Grundeinrichtung erneut starten.' } }];\n}\nreturn [{ json: { skip: false, licensed, missing, body: JSON.stringify({ assets: licensed.map((app) => ({ adamId: app.adamId, pricingParam: 'STDQ' })), serialNumbers: serials }) } }];\n"
+        "jsCode": "const catalog = $('Katalog auswerten').first().json;\nconst devices = $('Lizenzdaten bauen').first().json.devices;\nconst res = $input.first().json;\nconst body = typeof res.body === 'string' ? JSON.parse(res.body || '{}') : (res.body || {});\nconst known = new Set((body.assets || []).map((asset) => String(asset.adamId)));\nif (res.statusCode !== 200) {\n  return [{ json: { skip: true, title: 'Nichts eingerichtet', message: 'Die Lizenzliste bei Apple ist nicht abrufbar (HTTP ' + (res.statusCode || res.error || 'keine Antwort') + (body.errorMessage ? ', ' + body.errorMessage : '') + '). Ist das Credential Apple Apps Token gueltig?' } }];\n}\nconst missing = new Map();\nconst out = [];\nfor (const [key, entry] of Object.entries(catalog.perConfig)) {\n  if (entry.install.length === 0) continue;\n  const members = devices.filter((device) => device.config_key === key);\n  const serials = members.map((device) => device.serial_number).filter(Boolean);\n  const licensed = entry.install.filter((app) => known.has(app.adamId));\n  entry.install.filter((app) => !known.has(app.adamId)).forEach((app) => missing.set(app.adamId, app));\n  if (licensed.length === 0 || serials.length === 0) continue;\n  out.push({ config_key: key, config_name: members[0].config_name, licensed, body: JSON.stringify({ assets: licensed.map((app) => ({ adamId: app.adamId, pricingParam: 'STDQ' })), serialNumbers: serials }) });\n}\nconst missingList = [...missing.values()];\nif (out.length === 0) {\n  return [{ json: { skip: true, title: 'Nichts eingerichtet', message: 'Diese Apps sind in Apple Business nicht fuer den Standort abgerufen: ' + missingList.map((app) => app.name + ' (ID ' + app.adamId + ')').join(', ') + '. Unter Apps und Buecher abrufen, dann die Grundeinrichtung erneut starten.' } }];\n}\nreturn out.map((entry) => ({ json: { skip: false, ...entry, missing: missingList } }));\n"
       },
       "id": "b29f3c8f-7d48-512b-87fe-d2c68dfb3f7a",
       "name": "Lizenzen pruefen",
@@ -448,7 +446,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const crypto = require('crypto');\nconst apps = $('Lizenzen pruefen').first().json.licensed;\nconst remove = $('Katalog auswerten').first().json.remove;\nconst devices = $('Geraete suchen').all().map((item) => item.json).filter((row) => row.enrollment_id);\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nconst configXml = (config) => {\n  const keys = Object.keys(config || {});\n  if (keys.length === 0) return '';\n  let xml = '\\t\\t<key>Configuration</key>\\n\\t\\t<dict>\\n';\n  for (const key of keys) {\n    const value = config[key];\n    xml += '\\t\\t\\t<key>' + escapeXml(key) + '</key>\\n';\n    if (typeof value === 'boolean') xml += '\\t\\t\\t' + (value ? '<true/>' : '<false/>') + '\\n';\n    else if (typeof value === 'number') xml += '\\t\\t\\t<integer>' + value + '</integer>\\n';\n    else xml += '\\t\\t\\t<string>' + escapeXml(value) + '</string>\\n';\n  }\n  return xml + '\\t\\t</dict>\\n';\n};\nconst head = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n  + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n  + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n';\nconst tail = (commandUuid) => '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + commandUuid + '</string>\\n</dict>\\n</plist>\\n';\nconst out = [];\nfor (const device of devices) {\n  for (const app of apps) {\n    const commandUuid = crypto.randomUUID();\n    const plist = head\n      + configXml(app.config)\n      + '\\t\\t<key>ChangeManagementState</key>\\n\\t\\t<string>Managed</string>\\n'\n      + '\\t\\t<key>Options</key>\\n\\t\\t<dict>\\n\\t\\t\\t<key>PurchaseMethod</key>\\n\\t\\t\\t<integer>1</integer>\\n\\t\\t</dict>\\n'\n      + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstallApplication</string>\\n'\n      + '\\t\\t<key>iTunesStoreID</key>\\n\\t\\t<integer>' + Number(app.adamId) + '</integer>\\n'\n      + tail(commandUuid);\n    out.push({ json: { enrollment_id: device.enrollment_id, serial_number: device.serial_number, app: app.name, action: 'install', command_uuid: commandUuid, plist } });\n  }\n  for (const app of remove) {\n    const commandUuid = crypto.randomUUID();\n    const plist = head\n      + '\\t\\t<key>Identifier</key>\\n\\t\\t<string>' + escapeXml(app.bundleId) + '</string>\\n'\n      + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>RemoveApplication</string>\\n'\n      + tail(commandUuid);\n    out.push({ json: { enrollment_id: device.enrollment_id, serial_number: device.serial_number, app: app.name, action: 'remove', command_uuid: commandUuid, plist } });\n  }\n}\nreturn out;\n"
+        "jsCode": "const crypto = require('crypto');\nconst checks = $('Lizenzen pruefen').all().map((item) => item.json).filter((row) => !row.skip);\nconst perConfig = $('Katalog auswerten').first().json.perConfig;\nconst devices = $('Lizenzdaten bauen').first().json.devices;\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nconst configXml = (config) => {\n  const keys = Object.keys(config || {});\n  if (keys.length === 0) return '';\n  let xml = '\\t\\t<key>Configuration</key>\\n\\t\\t<dict>\\n';\n  for (const key of keys) {\n    const value = config[key];\n    xml += '\\t\\t\\t<key>' + escapeXml(key) + '</key>\\n';\n    if (typeof value === 'boolean') xml += '\\t\\t\\t' + (value ? '<true/>' : '<false/>') + '\\n';\n    else if (typeof value === 'number') xml += '\\t\\t\\t<integer>' + value + '</integer>\\n';\n    else xml += '\\t\\t\\t<string>' + escapeXml(value) + '</string>\\n';\n  }\n  return xml + '\\t\\t</dict>\\n';\n};\nconst head = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n  + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n  + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n';\nconst tail = (commandUuid) => '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + commandUuid + '</string>\\n</dict>\\n</plist>\\n';\nconst out = [];\nfor (const device of devices) {\n  const check = checks.find((entry) => entry.config_key === device.config_key);\n  if (!check) continue;\n  const apps = check.licensed;\n  const remove = perConfig[device.config_key].remove;\n  for (const app of apps) {\n    const commandUuid = crypto.randomUUID();\n    const plist = head\n      + configXml(app.config)\n      + '\\t\\t<key>ChangeManagementState</key>\\n\\t\\t<string>Managed</string>\\n'\n      + '\\t\\t<key>Options</key>\\n\\t\\t<dict>\\n\\t\\t\\t<key>PurchaseMethod</key>\\n\\t\\t\\t<integer>1</integer>\\n\\t\\t</dict>\\n'\n      + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstallApplication</string>\\n'\n      + '\\t\\t<key>iTunesStoreID</key>\\n\\t\\t<integer>' + Number(app.adamId) + '</integer>\\n'\n      + tail(commandUuid);\n    out.push({ json: { enrollment_id: device.enrollment_id, serial_number: device.serial_number, app: app.name, action: 'install', command_uuid: commandUuid, plist } });\n  }\n  for (const app of remove) {\n    const commandUuid = crypto.randomUUID();\n    const plist = head\n      + '\\t\\t<key>Identifier</key>\\n\\t\\t<string>' + escapeXml(app.bundleId) + '</string>\\n'\n      + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>RemoveApplication</string>\\n'\n      + tail(commandUuid);\n    out.push({ json: { enrollment_id: device.enrollment_id, serial_number: device.serial_number, app: app.name, action: 'remove', command_uuid: commandUuid, plist } });\n  }\n}\nreturn out;\n"
       },
       "id": "a41a6f83-2125-5099-a9b6-5aa787d5ca99",
       "name": "App-Befehle bauen",
@@ -496,7 +494,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const license = $('Lizenz zuweisen').first().json;\nconst check = $('Lizenzen pruefen').first().json;\nconst sent = $('App-Befehle bauen').all().map((item) => item.json);\nconst results = $input.all().map((response, index) => {\n  const source = sent[index];\n  const body = response.json.body || {};\n  const queued = body.command_uuid === source.command_uuid;\n  return { serial: source.serial_number || source.enrollment_id, app: source.app, action: source.action, queued, detail: queued ? '' : String(response.json.statusCode || response.json.error || 'keine Antwort') };\n});\nconst failed = results.filter((row) => !row.queued);\nconst unique = (action) => [...new Set(results.filter((row) => row.action === action).map((row) => row.app))];\nconst lines = [];\nconst licenseBody = license.body || {};\nif (license.statusCode === 200) {\n  lines.push('Lizenz zugewiesen fuer ' + check.licensed.map((app) => app.name).join(', ') + '.');\n} else {\n  lines.push('ACHTUNG: Die Lizenzzuweisung bei Apple schlug fehl (HTTP ' + (license.statusCode || license.error || 'keine Antwort') + (licenseBody.errorMessage ? ', ' + licenseBody.errorMessage : '') + '). Ohne Lizenz kann ein iPad ohne Apple-ID die App nicht installieren.');\n}\nlines.push((results.length - failed.length) + ' von ' + results.length + ' App-Befehl(en) eingereiht. Installieren: ' + (unique('install').join(', ') || 'nichts') + '. Entfernen: ' + (unique('remove').join(', ') || 'nichts') + '.');\nif (check.missing.length > 0) lines.push('Nicht in Apple Business abgerufen und uebersprungen: ' + check.missing.map((app) => app.name).join(', ') + '.');\nif (failed.length > 0) lines.push('Nicht eingereiht: ' + failed.map((row) => row.serial + '/' + row.app + ' (' + row.detail + ')').join(', ') + '.');\nconst good = license.statusCode === 200 && failed.length === 0 && check.missing.length === 0;\nreturn [{ json: { good, text: lines.join(' ') } }];\n"
+        "jsCode": "const licenses = $('Lizenz zuweisen').all().map((item) => item.json);\nconst checks = $('Lizenzen pruefen').all().map((item) => item.json).filter((row) => !row.skip);\nconst sent = $('App-Befehle bauen').all().map((item) => item.json);\nconst results = $input.all().map((response, index) => {\n  const source = sent[index];\n  const body = response.json.body || {};\n  const queued = body.command_uuid === source.command_uuid;\n  return { serial: source.serial_number || source.enrollment_id, app: source.app, action: source.action, queued, detail: queued ? '' : String(response.json.statusCode || response.json.error || 'keine Antwort') };\n});\nconst failed = results.filter((row) => !row.queued);\nconst unique = (action) => [...new Set(results.filter((row) => row.action === action).map((row) => row.app))];\nconst lines = [];\nlicenses.forEach((license, index) => {\n  const check = checks[index] || { config_name: '?', licensed: [] };\n  const licenseBody = license.body || {};\n  if (license.statusCode === 200) {\n    lines.push(check.config_name + ': Lizenz zugewiesen fuer ' + check.licensed.map((app) => app.name).join(', ') + '.');\n  } else {\n    lines.push('ACHTUNG: Die Lizenzzuweisung bei Apple fuer ' + check.config_name + ' schlug fehl (HTTP ' + (license.statusCode || license.error || 'keine Antwort') + (licenseBody.errorMessage ? ', ' + licenseBody.errorMessage : '') + '). Ohne Lizenz kann ein iPad ohne Apple-ID die App nicht installieren.');\n  }\n});\nlines.push((results.length - failed.length) + ' von ' + results.length + ' App-Befehl(en) eingereiht. Installieren: ' + (unique('install').join(', ') || 'nichts') + '. Entfernen: ' + (unique('remove').join(', ') || 'nichts') + '.');\nconst missing = checks.length > 0 ? checks[0].missing : [];\nif (missing.length > 0) lines.push('Nicht in Apple Business abgerufen und uebersprungen: ' + missing.map((app) => app.name).join(', ') + '.');\nif (failed.length > 0) lines.push('Nicht eingereiht: ' + failed.map((row) => row.serial + '/' + row.app + ' (' + row.detail + ')').join(', ') + '.');\nconst good = licenses.every((license) => license.statusCode === 200) && failed.length === 0 && missing.length === 0;\nreturn [{ json: { good, text: lines.join(' ') } }];\n"
       },
       "id": "bf5d7833-ac97-568d-8f8c-4236313c7a01",
       "name": "App-Ergebnis auswerten",
@@ -532,7 +530,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT e.id, p.name, p.version, 'claimed', now()\n  FROM public.enrollments e CROSS JOIN automation.profile_state p\n  WHERE e.id = ANY (string_to_array($1, ',')) AND e.type = 'Device' AND e.enabled AND p.enabled\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version\n       OR d.state IN ('failed', 'error')\n       OR EXCLUDED.profile_name = 'wallpaper'\n       OR (d.state = 'claimed' AND d.claimed_at < now() - interval '10 minutes')\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name\nORDER BY (p.kind <> 'wallpaper'), c.profile_name",
+        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT ep.enrollment_id, p.name, p.version, 'claimed', now()\n  FROM automation.enrollment_profile ep JOIN automation.profile_state p ON p.name = ep.profile_name\n  WHERE ep.enrollment_id = ANY (string_to_array($1, ',')) AND p.enabled\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version\n       OR d.state IN ('failed', 'error')\n       OR EXCLUDED.profile_name = 'wallpaper'\n       OR (d.state = 'claimed' AND d.claimed_at < now() - interval '10 minutes')\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name\nORDER BY (p.kind <> 'wallpaper'), c.profile_name",
         "options": {
           "queryReplacement": "={{ [$('Lizenzdaten bauen').first().json.enrollmentIds.join(',')] }}"
         }
@@ -700,7 +698,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const apps = $('App-Ergebnis auswerten').first().json;\nconst serials = $('Lizenzdaten bauen').first().json.serials;\nconst cfg = $('Konfiguration').first().json;\nconst rows = $input.all().map((item) => item.json).filter((row) => row.enrollment_id);\nconst failed = rows.filter((row) => row.state === 'failed');\nconst lines = [(cfg.mode === 'auto' ? 'Automatisch fuer neu angemeldete iPads: ' : 'iPads: ') + (serials.join(', ') || 'keine Seriennummer bekannt') + '.'];\nlines.push(apps.text);\nlines.push(rows.length === 0\n  ? 'Hintergrund und Profile wurden nicht gesendet.'\n  : 'Hintergrund, Sperrbildschirm-Text (' + cfg.lockScreenText + ') und Erlaubt-Liste: ' + (rows.length - failed.length) + ' von ' + rows.length + ' Befehl(en) eingereiht' + (failed.length > 0 ? ', ' + failed.length + ' fehlgeschlagen' : '') + '.');\nlines.push('Alle Apps ausserhalb der Liste werden ausgeblendet. Das wirkt nur auf beaufsichtigten iPads.');\nconst good = apps.good && failed.length === 0 && rows.length > 0;\nreturn [{ json: { silent: true, title: good ? 'iPad Grundeinrichtung gestartet' : 'iPad Grundeinrichtung mit Problemen', message: lines.join(' '), priority: good ? 'default' : 'high' } }];\n"
+        "jsCode": "const apps = $('App-Ergebnis auswerten').isExecuted ? $('App-Ergebnis auswerten').first().json : $('Keine Apps').first().json;\nconst info = $('Lizenzdaten bauen').first().json;\nconst cfg = $('Konfiguration').first().json;\nconst rows = $input.all().map((item) => item.json).filter((row) => row.enrollment_id);\nconst failed = rows.filter((row) => row.state === 'failed');\nconst byConfig = {};\nfor (const device of info.devices) {\n  if (!byConfig[device.config_name]) byConfig[device.config_name] = [];\n  byConfig[device.config_name].push(device.serial_number || device.enrollment_id);\n}\nconst lines = [(cfg.mode === 'auto' ? 'Automatisch fuer neu angemeldete iPads: ' : 'iPads: ') + Object.entries(byConfig).map(([name, serials]) => name + ' (' + serials.join(', ') + ')').join('; ') + '.'];\nif (info.withoutConfig.length > 0) lines.push('Ohne Konfiguration und deshalb nicht eingerichtet: ' + info.withoutConfig.map((row) => row.serial_number || row.enrollment_id).join(', ') + '. In automation.ipad einer Gruppe zuordnen.');\nlines.push(apps.text);\nconst expectProfiles = info.devices.some((device) => Number(device.profile_count) > 0);\nconst names = [...new Set(rows.map((row) => row.profile_name))].sort();\nif (!expectProfiles) {\n  lines.push('Die Konfiguration enthaelt keine Profile, es wurde keins gesendet.');\n} else if (rows.length === 0) {\n  lines.push('Hintergrund und Profile wurden nicht gesendet.');\n} else {\n  lines.push('Profile (' + names.join(', ') + '): ' + (rows.length - failed.length) + ' von ' + rows.length + ' Befehl(en) eingereiht' + (failed.length > 0 ? ', ' + failed.length + ' fehlgeschlagen' : '') + '.');\n  if (names.includes('lockscreen')) lines.push('Sperrbildschirm-Text: ' + cfg.lockScreenText + '.');\n  if (names.includes('app-allowlist')) lines.push('Alle Apps ausserhalb der Erlaubt-Liste werden ausgeblendet. Das wirkt nur auf beaufsichtigten iPads.');\n}\nconst good = apps.good && failed.length === 0 && (rows.length > 0 || !expectProfiles) && info.withoutConfig.length === 0;\nreturn [{ json: { silent: true, title: good ? 'iPad Grundeinrichtung gestartet' : 'iPad Grundeinrichtung mit Problemen', message: lines.join(' '), priority: good ? 'default' : 'high' } }];\n"
       },
       "id": "ae2575f5-70f8-55fd-98e0-24af23ef017b",
       "name": "Meldung bauen",
@@ -1023,6 +1021,19 @@
           "waitForSubWorkflow": false
         }
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { good: true, text: 'Die Konfiguration hat keine Standard-Apps, an den Apps wurde nichts geaendert.' } }];\n"
+      },
+      "id": "5b552742-0410-5fd2-b1fb-fd1409ecaadc",
+      "name": "Keine Apps",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2530,
+        560
+      ]
     }
   ],
   "pinData": {},
@@ -1166,25 +1177,7 @@
       "main": [
         [
           {
-            "node": "Katalog gueltig?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Katalog gueltig?": {
-      "main": [
-        [
-          {
-            "node": "Verfuegbare Lizenzen",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Meldung",
+            "node": "Apps noetig?",
             "type": "main",
             "index": 0
           }
@@ -1486,6 +1479,35 @@
           }
         ]
       ]
+    },
+    "Apps noetig?": {
+      "main": [
+        [
+          {
+            "node": "Verfuegbare Lizenzen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Keine Apps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keine Apps": {
+      "main": [
+        [
+          {
+            "node": "Erlaubt-Liste aktualisieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -1497,6 +1519,6 @@
   },
   "versionId": "cc1c732d-2825-5366-a29b-8a015defcfdd",
   "meta": {
-    "description": "Richtet iPads mit den Standard-Apps ein: DLRG Trainer, ntfy, Bitwarden und Mattermost. Ablauf: Katalog automation.app_catalog auf genau diese vier Apps setzen (alle anderen Katalog-Apps deaktivieren), Lizenz geraetegebunden zuweisen (POST /mdm/v2/assets/associate), InstallApplication fuer die Standard-Apps und RemoveApplication fuer alle uebrigen Katalog-Apps einreihen, die Erlaubt-Liste (Profil app-allowlist) neu berechnen, den Sperrbildschirm-Text (Profil lockscreen) auf DLRG OG Andernach | Admin bei Fragen Peter Kretzer setzen, dann Hintergrund (wallpaper wird immer neu gesendet), wallpaper-lock, lockscreen und app-allowlist per automation.device_profile an die Geraete schicken. Alle Apps ausserhalb der Erlaubt-Liste werden auf beaufsichtigten iPads ausgeblendet; deinstalliert werden koennen nur verwaltete Apps. Zwei Trigger: Formular (Seriennummer leer = alle iPads, jederzeit wiederholbar) und alle 10 Minuten (nur iPads ohne Eintrag grundeinrichtung:<Enrollment-ID> in automation.setting, also jedes neue iPad genau einmal; ohne Meldung, wenn es nichts zu tun gibt). Credentials: MDM Formulare, MDM NanoMDM API, MDM Automation DB, Apple Apps Token, ntfy-publisher."
+    "description": "Richtet iPads nach ihrer Konfiguration ein (iPad -> Gruppe -> Konfiguration, Tabellen automation.ipad, ipad_group, ipad_config). Je Konfiguration stehen die Standard-Apps in automation.config_app und die Profile in automation.config_profile; Ausbildung-Schwimmtraining hat DLRG Trainer, ntfy, Bitwarden und Mattermost sowie alle Profile, Small Config ist leer. Ablauf: Katalog-Spalte enabled (Erlaubt-Liste) auf die Standard-Apps der Konfigurationen mit Erlaubt-Liste setzen, Lizenz je Konfiguration geraetegebunden zuweisen (POST /mdm/v2/assets/associate), InstallApplication fuer die Standard-Apps der Konfiguration und RemoveApplication fuer alle uebrigen Katalog-Apps einreihen (Konfigurationen ohne Standard-Apps bleiben unberuehrt), die Erlaubt-Liste (Profil app-allowlist) neu berechnen, den Sperrbildschirm-Text (Profil lockscreen) auf DLRG OG Andernach | Admin bei Fragen Peter Kretzer setzen, dann die Profile der Konfiguration per automation.device_profile an die Geraete schicken (wallpaper wird immer neu gesendet). iPads ohne Konfiguration werden nicht eingerichtet und nicht vermerkt; der Zeitplan meldet sie einmal (automation.setting ohne-konfig:<Enrollment-ID>) und richtet sie ein, sobald sie zugeordnet sind. Zwei Trigger: Formular (Seriennummer leer = alle iPads, jederzeit wiederholbar) und alle 10 Minuten (nur iPads ohne Eintrag grundeinrichtung:<Enrollment-ID> in automation.setting, also jedes neue iPad genau einmal; ohne Meldung, wenn es nichts zu tun gibt). Credentials: MDM Formulare, MDM NanoMDM API, MDM Automation DB, Apple Apps Token, ntfy-publisher."
   }
 }

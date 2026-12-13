@@ -5,7 +5,7 @@
       "parameters": {
         "authentication": "basicAuth",
         "formTitle": "Apps aufraeumen",
-        "formDescription": "Entfernt von den iPads alle Apps, die nicht auf der Erlaubt-Liste stehen. Die iPads melden zuerst ihre installierten Apps, die Entfernung folgt automatisch nach wenigen Minuten.",
+        "formDescription": "Entfernt von den iPads, deren Konfiguration eine Erlaubt-Liste hat (Ausbildung-Schwimmtraining), alle Apps, die nicht auf der Erlaubt-Liste stehen. Die iPads melden zuerst ihre installierten Apps, die Entfernung folgt automatisch nach wenigen Minuten.",
         "formFields": {
           "values": [
             {
@@ -102,7 +102,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT e.id AS enrollment_id, d.serial_number FROM public.enrollments e JOIN public.devices d ON d.id = e.device_id WHERE e.type = 'Device' AND e.enabled AND ($1::text = '' OR d.serial_number = $1::text) ORDER BY d.serial_number",
+        "query": "SELECT ep.enrollment_id, ep.serial_number FROM automation.enrollment_profile ep WHERE ep.profile_name = 'app-allowlist' AND ($1::text = '' OR ep.serial_number = $1::text) ORDER BY ep.serial_number",
         "options": {
           "queryReplacement": "={{ [$('Konfiguration').first().json.serial] }}"
         }
@@ -126,7 +126,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const crypto = require('crypto');\nconst head = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n  + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n  + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n';\nconst tail = (commandUuid) => '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + commandUuid + '</string>\\n</dict>\\n</plist>\\n';\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nconst cfg = $('Konfiguration').first().json;\nconst devices = $input.all().map((item) => item.json).filter((row) => row.enrollment_id);\nif (devices.length === 0) {\n  const message = cfg.serial\n    ? 'Es gibt kein angemeldetes iPad mit der Seriennummer ' + cfg.serial + '.'\n    : 'Es ist noch kein iPad angemeldet.';\n  return [{ json: { skip: true, message } }];\n}\nreturn devices.map((device) => {\n  const commandUuid = crypto.randomUUID();\n  const plist = head\n    + '\\t\\t<key>ManagedAppsOnly</key>\\n\\t\\t<false/>\\n'\n    + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstalledApplicationList</string>\\n'\n    + tail(commandUuid);\n  return { json: { skip: false, enrollment_id: device.enrollment_id, serial_number: device.serial_number, command_uuid: commandUuid, plist } };\n});\n"
+        "jsCode": "const crypto = require('crypto');\nconst head = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n  + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n  + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n';\nconst tail = (commandUuid) => '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + commandUuid + '</string>\\n</dict>\\n</plist>\\n';\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nconst cfg = $('Konfiguration').first().json;\nconst devices = $input.all().map((item) => item.json).filter((row) => row.enrollment_id);\nif (devices.length === 0) {\n  const message = cfg.serial\n    ? 'Es gibt kein angemeldetes iPad mit der Seriennummer ' + cfg.serial + ', dessen Konfiguration eine Erlaubt-Liste hat.'\n    : 'Kein angemeldetes iPad hat eine Konfiguration mit Erlaubt-Liste.';\n  return [{ json: { skip: true, message } }];\n}\nreturn devices.map((device) => {\n  const commandUuid = crypto.randomUUID();\n  const plist = head\n    + '\\t\\t<key>ManagedAppsOnly</key>\\n\\t\\t<false/>\\n'\n    + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstalledApplicationList</string>\\n'\n    + tail(commandUuid);\n  return { json: { skip: false, enrollment_id: device.enrollment_id, serial_number: device.serial_number, command_uuid: commandUuid, plist } };\n});\n"
       },
       "id": "3b377d54-115e-59fe-afd3-b9907bb891cd",
       "name": "Inventurbefehle bauen",
@@ -422,7 +422,7 @@
     "errorWorkflow": "Vqt2w9o5XRVvs9LY"
   },
   "meta": {
-    "description": "Das Formular fordert bei den iPads die Liste der installierten Apps an (InstalledApplicationList) und vermerkt den Befehl in automation.setting (aufraeumen:<Enrollment>). Die Auswertung und das Entfernen uebernimmt MDM: Apps aufraeumen auswerten. Credentials: MDM Formulare, MDM NanoMDM API, MDM Automation DB."
+    "description": "Das Formular fordert bei den iPads, deren Konfiguration die Erlaubt-Liste (Profil app-allowlist) enthaelt, die Liste der installierten Apps an (InstalledApplicationList) und vermerkt den Befehl in automation.setting (aufraeumen:<Enrollment>). Die Auswertung und das Entfernen uebernimmt MDM: Apps aufraeumen auswerten. Credentials: MDM Formulare, MDM NanoMDM API, MDM Automation DB."
   },
   "pinData": {},
   "active": false
