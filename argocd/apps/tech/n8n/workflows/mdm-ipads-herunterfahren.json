@@ -38,7 +38,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT e.id AS enrollment_id, d.serial_number FROM public.enrollments e JOIN public.devices d ON d.id = e.device_id WHERE e.type = 'Device' AND e.enabled ORDER BY d.serial_number",
+        "query": "SELECT ec.enrollment_id, ec.serial_number FROM automation.enrollment_config ec JOIN automation.ipad_config c ON c.key = ec.config_key WHERE c.shutdown_weekly ORDER BY ec.serial_number",
         "options": {}
       },
       "id": "bf24f7d9-7962-5a3c-9c80-9b0815c46ef1",
@@ -158,7 +158,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "return [{ json: { title: 'iPads nicht heruntergefahren', message: 'Es ist kein iPad angemeldet, deshalb wurde nichts gesendet.', priority: 'high', tags: 'x' } }];\n"
+        "jsCode": "return [{ json: { title: 'iPads nicht heruntergefahren', message: 'Kein angemeldetes iPad gehoert zu einer Konfiguration mit woechentlichem Herunterfahren (automation.ipad_config.shutdown_weekly), deshalb wurde nichts gesendet.', priority: 'high', tags: 'x' } }];\n"
       },
       "id": "74b61b7b-fbf1-5f1c-9da3-10c7d02fec23",
       "name": "Keine Geraete",
@@ -387,6 +387,6 @@
   },
   "versionId": "9d67aa0e-bd21-5c55-9825-9e6b4dede352",
   "meta": {
-    "description": "Jeden Donnerstag um 19:30 Uhr (Europe/Berlin) faehrt der Workflow alle angemeldeten iPads herunter: je Geraete-Enrollment der MDM-Befehl ShutDownDevice ueber NanoMDM (nur auf beaufsichtigten Geraeten). Ein heruntergefahrenes iPad laesst sich nicht per MDM wieder einschalten. Ist ein iPad offline oder bereits aus, bleibt der Befehl in der Warteschlange und wird beim naechsten Verbinden ausgefuehrt. Ergebnis und Probleme gehen per ntfy an Home-Lab-MDM. Credentials: MDM Automation DB, MDM NanoMDM API, ntfy-publisher."
+    "description": "Jeden Donnerstag um 19:30 Uhr (Europe/Berlin) faehrt der Workflow alle angemeldeten iPads herunter, deren Konfiguration das woechentliche Herunterfahren vorsieht (automation.ipad_config.shutdown_weekly, heute Ausbildung-Schwimmtraining): je Geraete-Enrollment der MDM-Befehl ShutDownDevice ueber NanoMDM (nur auf beaufsichtigten Geraeten). Ein heruntergefahrenes iPad laesst sich nicht per MDM wieder einschalten. Ist ein iPad offline oder bereits aus, bleibt der Befehl in der Warteschlange und wird beim naechsten Verbinden ausgefuehrt. Ergebnis und Probleme gehen per ntfy an Home-Lab-MDM. Credentials: MDM Automation DB, MDM NanoMDM API, ntfy-publisher."
   }
 }

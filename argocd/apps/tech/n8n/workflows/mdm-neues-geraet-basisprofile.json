@@ -84,7 +84,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT $1, p.name, p.version, 'claimed', now()\n  FROM automation.profile_state p\n  WHERE p.enabled\n    AND EXISTS (SELECT 1 FROM public.enrollments e WHERE e.id = $1 AND e.enabled)\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version\n       OR d.state = 'failed'\n       OR (d.state = 'claimed' AND d.claimed_at < now() - interval '10 minutes')\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name\nORDER BY (p.kind <> 'wallpaper'), c.profile_name",
+        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT ep.enrollment_id, p.name, p.version, 'claimed', now()\n  FROM automation.enrollment_profile ep JOIN automation.profile_state p ON p.name = ep.profile_name\n  WHERE ep.enrollment_id = $1 AND p.enabled\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version\n       OR d.state = 'failed'\n       OR (d.state = 'claimed' AND d.claimed_at < now() - interval '10 minutes')\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name\nORDER BY (p.kind <> 'wallpaper'), c.profile_name",
         "options": {
           "queryReplacement": "={{ [$json.enrollment_id] }}"
         }
@@ -514,6 +514,6 @@
   },
   "versionId": "0ea297d3-a181-5b54-a041-10c3007347fc",
   "meta": {
-    "description": "Empfaengt NanoMDM-Webhooks. Bei TokenUpdate eines Geraets werden alle aktiven Basisprofile aus automation.profile_state einmalig per InstallProfile eingereiht (idempotent ueber automation.device_profile). Quittungen (mdm.Connect) setzen den Status auf installed bzw. error. Der Webhook-Pfad enthaelt das Token aus dem SealedSecret mdm-secrets (Schluessel webhook-token); mdm-n8n-setup.sh ersetzt __WEBHOOK_TOKEN__ beim Import. Credentials: MDM NanoMDM API (Basic Auth, Benutzer nanomdm), MDM Automation DB (Postgres), ntfy-publisher."
+    "description": "Empfaengt NanoMDM-Webhooks. Bei TokenUpdate eines Geraets werden die aktiven Profile seiner Konfiguration (Sicht automation.enrollment_profile: iPad -> Gruppe -> Konfiguration -> automation.config_profile) einmalig per InstallProfile eingereiht (idempotent ueber automation.device_profile). Ein iPad ohne Konfiguration bekommt nichts. Quittungen (mdm.Connect) setzen den Status auf installed bzw. error. Der Webhook-Pfad enthaelt das Token aus dem SealedSecret mdm-secrets (Schluessel webhook-token); mdm-n8n-setup.sh ersetzt __WEBHOOK_TOKEN__ beim Import. Credentials: MDM NanoMDM API (Basic Auth, Benutzer nanomdm), MDM Automation DB (Postgres), ntfy-publisher."
   }
 }

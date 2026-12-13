@@ -51,10 +51,17 @@ CREATE TABLE automation.alert_state (
     detail        text
 );
 
+CREATE TABLE automation.ipad_config (
+    key             text PRIMARY KEY,
+    name            text NOT NULL UNIQUE,
+    shutdown_weekly boolean NOT NULL DEFAULT false
+);
+
 CREATE TABLE automation.ipad_group (
     key        text PRIMARY KEY,
     name       text NOT NULL UNIQUE,
-    ntfy_topic text NOT NULL DEFAULT ''
+    ntfy_topic text NOT NULL DEFAULT '',
+    config_key text REFERENCES automation.ipad_config (key) ON UPDATE CASCADE ON DELETE SET NULL
 );
 
 CREATE TABLE automation.ipad (
@@ -64,6 +71,32 @@ CREATE TABLE automation.ipad (
     enabled       boolean NOT NULL DEFAULT true,
     added_at      timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE automation.config_profile (
+    config_key   text NOT NULL REFERENCES automation.ipad_config (key) ON UPDATE CASCADE ON DELETE CASCADE,
+    profile_name text NOT NULL REFERENCES automation.profile_state (name) ON UPDATE CASCADE ON DELETE CASCADE,
+    PRIMARY KEY (config_key, profile_name)
+);
+
+CREATE TABLE automation.config_app (
+    config_key text NOT NULL REFERENCES automation.ipad_config (key) ON UPDATE CASCADE ON DELETE CASCADE,
+    adam_id    text NOT NULL REFERENCES automation.app_catalog (adam_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    PRIMARY KEY (config_key, adam_id)
+);
+
+CREATE VIEW automation.enrollment_config AS
+SELECT e.id AS enrollment_id, d.serial_number, c.key AS config_key, c.name AS config_name
+FROM public.enrollments e
+JOIN public.devices d ON d.id = e.device_id
+JOIN automation.ipad i ON i.serial_number = d.serial_number AND i.enabled
+JOIN automation.ipad_group g ON g.key = i.group_key
+JOIN automation.ipad_config c ON c.key = g.config_key
+WHERE e.type = 'Device' AND e.enabled;
+
+CREATE VIEW automation.enrollment_profile AS
+SELECT ec.enrollment_id, ec.serial_number, ec.config_key, cp.profile_name
+FROM automation.enrollment_config ec
+JOIN automation.config_profile cp ON cp.config_key = ec.config_key;
 
 GRANT USAGE ON SCHEMA automation TO mdmauto;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA automation TO mdmauto;
@@ -77,10 +110,15 @@ INSERT INTO automation.setting (key, value)
 VALUES ('dep_name', :'depname'),
        ('dep_profile_json', :'depprofile');
 
-INSERT INTO automation.ipad_group (key, name)
-VALUES ('kleines-becken', 'Kleines Becken'),
-       ('grosses-becken', 'Grosses Becken'),
-       ('vorstands-tisch', 'Vorstands-Tisch');
+INSERT INTO automation.ipad_config (key, name, shutdown_weekly)
+VALUES ('ausbildung-schwimmtraining', 'Ausbildung-Schwimmtraining', true),
+       ('small-config', 'Small Config', false);
+
+INSERT INTO automation.ipad_group (key, name, config_key)
+VALUES ('kleines-becken', 'Kleines Becken', 'ausbildung-schwimmtraining'),
+       ('grosses-becken', 'Grosses Becken', 'ausbildung-schwimmtraining'),
+       ('vorstands-tisch', 'Vorstands-Tisch', 'ausbildung-schwimmtraining'),
+       ('small-config-ipads', 'Small Config iPads', 'small-config');
 
 INSERT INTO automation.ipad (serial_number, name, group_key)
 VALUES ('FVQ99FKFPX', 'Kleines Becken Gruppe 1', 'kleines-becken'),
@@ -205,3 +243,12 @@ VALUES ('wallpaper-lock',
 
 INSERT INTO automation.profile_state (name, kind, template, params)
 VALUES ('wallpaper', 'wallpaper', '', jsonb_build_object('IMAGE_B64', :'wallpaperb64', 'WHERE', 3));
+
+INSERT INTO automation.config_app (config_key, adam_id)
+SELECT 'ausbildung-schwimmtraining', adam_id
+FROM automation.app_catalog
+WHERE adam_id IN ('1659881569', '1625396347', '1137397744', '1257222717');
+
+INSERT INTO automation.config_profile (config_key, profile_name)
+SELECT 'ausbildung-schwimmtraining', name
+FROM automation.profile_state;

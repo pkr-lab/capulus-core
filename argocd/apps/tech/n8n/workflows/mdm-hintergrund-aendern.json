@@ -5,7 +5,7 @@
       "parameters": {
         "authentication": "basicAuth",
         "formTitle": "Hintergrundbild der iPads aendern",
-        "formDescription": "Das Bild wird auf allen beaufsichtigten iPads als Sperr- und Home-Bildschirm gesetzt und kann dort nicht geaendert werden.",
+        "formDescription": "Das Bild wird auf allen beaufsichtigten iPads, deren Konfiguration den Hintergrund enthaelt (Ausbildung-Schwimmtraining), als Sperr- und Home-Bildschirm gesetzt und kann dort nicht geaendert werden.",
         "formFields": {
           "values": [
             {
@@ -127,7 +127,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT e.id, p.name, p.version, 'claimed', now()\n  FROM public.enrollments e CROSS JOIN automation.profile_state p\n  WHERE e.type = 'Device' AND e.enabled AND p.name IN ('wallpaper', 'wallpaper-lock') AND p.enabled\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version OR d.state IN ('failed', 'error')\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name",
+        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT ep.enrollment_id, p.name, p.version, 'claimed', now()\n  FROM automation.enrollment_profile ep JOIN automation.profile_state p ON p.name = ep.profile_name\n  WHERE p.name IN ('wallpaper', 'wallpaper-lock') AND p.enabled\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version OR d.state IN ('failed', 'error')\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name",
         "options": {}
       },
       "id": "7bb5e3ff-f9b5-567a-b2c4-da972b6bcb7f",
@@ -270,7 +270,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const image = $('Bild pruefen').first().json;\nconst rows = $input.all().map((item) => item.json).filter((row) => row.enrollment_id);\nconst failed = rows.filter((row) => row.state === 'failed');\nlet text = 'Neues Bild (' + image.type + ', ' + Math.round(image.bytes / 1024) + ' KB) gespeichert. ';\ntext += rows.length === 0 ? 'Es ist noch kein iPad angemeldet, neue iPads bekommen das Bild bei der Anmeldung.' : (rows.length - failed.length) + ' von ' + rows.length + ' iPad(s) haben den Befehl erhalten' + (failed.length > 0 ? ', ' + failed.length + ' fehlgeschlagen' : '') + '. Der Hintergrund wirkt nur auf beaufsichtigten iPads.';\nreturn [{ json: { title: failed.length > 0 ? 'Hintergrund mit Fehlern gesendet' : 'Hintergrund gesendet', message: text, priority: failed.length > 0 ? 'high' : 'default' } }];\n"
+        "jsCode": "const image = $('Bild pruefen').first().json;\nconst rows = $input.all().map((item) => item.json).filter((row) => row.enrollment_id);\nconst failed = rows.filter((row) => row.state === 'failed');\nlet text = 'Neues Bild (' + image.type + ', ' + Math.round(image.bytes / 1024) + ' KB) gespeichert. ';\ntext += rows.length === 0 ? 'Kein angemeldetes iPad hat den Hintergrund in seiner Konfiguration. Neue iPads einer solchen Konfiguration bekommen das Bild bei der Anmeldung.' : (rows.length - failed.length) + ' von ' + rows.length + ' iPad(s) haben den Befehl erhalten' + (failed.length > 0 ? ', ' + failed.length + ' fehlgeschlagen' : '') + '. Der Hintergrund wirkt nur auf beaufsichtigten iPads.';\nreturn [{ json: { title: failed.length > 0 ? 'Hintergrund mit Fehlern gesendet' : 'Hintergrund gesendet', message: text, priority: failed.length > 0 ? 'high' : 'default' } }];\n"
       },
       "id": "c8e2ecaf-7016-54c0-b31e-7dc61e80b3cb",
       "name": "Meldung bauen",
@@ -628,6 +628,6 @@
   },
   "versionId": "6e0ea8e6-c1f4-5df5-aeaa-c04e80f81742",
   "meta": {
-    "description": "Formular fuer das Hintergrundbild der iPads (Sperr- und Home-Bildschirm). Das Bild (PNG oder JPG, bis 4 MB, empfohlen 2048 x 2732) wird in automation.profile_state (Zeile wallpaper) gespeichert, die Version erhoeht und per MDM-Befehl Settings/Wallpaper (Where 3) an alle iPads gesendet. Neue iPads bekommen es ueber den Workflow Neues Geraet automatisch. Das Profil wallpaper-lock (allowWallpaperModification false) verhindert, dass Nutzer das Bild aendern und wird mitgesendet. Beides wirkt nur auf beaufsichtigten iPads. Credentials: MDM Formulare, MDM NanoMDM API, MDM Automation DB, ntfy-publisher."
+    "description": "Formular fuer das Hintergrundbild der iPads (Sperr- und Home-Bildschirm). Das Bild (PNG oder JPG, bis 4 MB, empfohlen 2048 x 2732) wird in automation.profile_state (Zeile wallpaper) gespeichert, die Version erhoeht und per MDM-Befehl Settings/Wallpaper (Where 3) an alle iPads gesendet, deren Konfiguration die Profile wallpaper und wallpaper-lock enthaelt (automation.config_profile). Neue iPads bekommen es ueber den Workflow Neues Geraet automatisch. Das Profil wallpaper-lock (allowWallpaperModification false) verhindert, dass Nutzer das Bild aendern und wird mitgesendet. Beides wirkt nur auf beaufsichtigten iPads. Credentials: MDM Formulare, MDM NanoMDM API, MDM Automation DB, ntfy-publisher."
   }
 }

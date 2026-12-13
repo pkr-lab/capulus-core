@@ -5,7 +5,7 @@
       "parameters": {
         "authentication": "basicAuth",
         "formTitle": "Lock-Screen-Nachricht aendern",
-        "formDescription": "Der neue Text wird sofort an alle verwalteten iPads gesendet.",
+        "formDescription": "Der neue Text wird sofort an alle verwalteten iPads gesendet, deren Konfiguration das Sperrbildschirm-Profil enthaelt (Ausbildung-Schwimmtraining).",
         "formFields": {
           "values": [
             {
@@ -126,7 +126,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT e.id, p.name, p.version, 'claimed', now()\n  FROM public.enrollments e CROSS JOIN automation.profile_state p\n  WHERE e.type = 'Device' AND e.enabled AND p.name = 'lockscreen'\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version OR d.state IN ('failed', 'error')\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name\nORDER BY (p.kind <> 'wallpaper'), c.profile_name",
+        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT ep.enrollment_id, p.name, p.version, 'claimed', now()\n  FROM automation.enrollment_profile ep JOIN automation.profile_state p ON p.name = ep.profile_name\n  WHERE p.name = 'lockscreen'\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version OR d.state IN ('failed', 'error')\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name\nORDER BY (p.kind <> 'wallpaper'), c.profile_name",
         "options": {}
       },
       "id": "2eccee5b-4300-5236-9500-169139e240d6",
@@ -269,7 +269,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT p.version,\n       count(*) FILTER (WHERE d.state = 'queued') AS queued,\n       count(*) FILTER (WHERE d.state = 'installed') AS installed,\n       count(*) FILTER (WHERE d.state IN ('failed', 'error')) AS failed,\n       (SELECT count(*) FROM public.enrollments WHERE type = 'Device' AND enabled) AS devices\nFROM automation.profile_state p\nLEFT JOIN automation.device_profile d ON d.profile_name = p.name AND d.version = p.version\nWHERE p.name = 'lockscreen'\nGROUP BY p.version",
+        "query": "SELECT p.version,\n       count(*) FILTER (WHERE d.state = 'queued') AS queued,\n       count(*) FILTER (WHERE d.state = 'installed') AS installed,\n       count(*) FILTER (WHERE d.state IN ('failed', 'error')) AS failed,\n       (SELECT count(*) FROM automation.enrollment_profile WHERE profile_name = 'lockscreen') AS devices\nFROM automation.profile_state p\nLEFT JOIN automation.device_profile d ON d.profile_name = p.name AND d.version = p.version\nWHERE p.name = 'lockscreen'\nGROUP BY p.version",
         "options": {}
       },
       "id": "3df97151-9d0e-544d-a132-3afd70b8c5bd",
@@ -292,7 +292,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const row = $input.first().json;\nconst queued = Number(row.queued || 0) + Number(row.installed || 0);\nconst failed = Number(row.failed || 0);\nconst devices = Number(row.devices || 0);\nconst message = 'Lock-Screen-Profil Version ' + row.version + ': ' + queued + ' von ' + devices + ' Geraeten eingereiht, ' + failed + ' fehlgeschlagen. Quittungen der Geraete werden automatisch vermerkt.';\nreturn [{ json: { message, failed, title: failed > 0 ? 'MDM: Lock-Screen mit Fehlern ausgerollt' : 'MDM: Lock-Screen ausgerollt' } }];\n"
+        "jsCode": "const row = $input.first().json;\nconst queued = Number(row.queued || 0) + Number(row.installed || 0);\nconst failed = Number(row.failed || 0);\nconst devices = Number(row.devices || 0);\nconst message = 'Lock-Screen-Profil Version ' + row.version + ': ' + queued + ' von ' + devices + ' iPads mit Sperrbildschirm-Profil eingereiht, ' + failed + ' fehlgeschlagen. Quittungen der Geraete werden automatisch vermerkt.';\nreturn [{ json: { message, failed, title: failed > 0 ? 'MDM: Lock-Screen mit Fehlern ausgerollt' : 'MDM: Lock-Screen ausgerollt' } }];\n"
       },
       "id": "455df883-8ac5-50e9-9018-8babd8d3b7aa",
       "name": "Meldung bauen",
@@ -653,6 +653,6 @@
   },
   "versionId": "cb86dc29-576f-5fca-a1b8-cd0549c00e61",
   "meta": {
-    "description": "Formular fuer einen neuen Sperrbildschirm-Text. Erhoeht die Profilversion in automation.profile_state, reiht das Profil fuer alle aktiven Geraete ein und meldet das Ergebnis im Formular und per ntfy. Quittungen der Geraete verarbeitet der Workflow MDM: Neues Geraet -> Basisprofile. Credentials: MDM Formulare (Basic Auth fuer das Formular), MDM NanoMDM API, MDM Automation DB, ntfy-publisher."
+    "description": "Formular fuer einen neuen Sperrbildschirm-Text. Erhoeht die Profilversion in automation.profile_state, reiht das Profil fuer alle aktiven Geraete ein, deren Konfiguration das Profil lockscreen enthaelt (automation.config_profile) und meldet das Ergebnis im Formular und per ntfy. Quittungen der Geraete verarbeitet der Workflow MDM: Neues Geraet -> Basisprofile. Credentials: MDM Formulare (Basic Auth fuer das Formular), MDM NanoMDM API, MDM Automation DB, ntfy-publisher."
   }
 }
