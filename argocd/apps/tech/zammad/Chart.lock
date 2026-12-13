@@ -1,6 +1,6 @@
 dependencies:
 - name: zammad
   repository: oci://ghcr.io/zammad/charts
-  version: 22.2.2
-digest: sha256:e1edc05681e9bce5bf0ecf373e09c3d7946bd00a7b9389bef2aed982718d2058
-generated: "2026-12-08T13:20:20.872682269+01:00"
+  version: 22.3.0
+digest: sha256:1ae1f9359d8b08e45e22018d8d367af031d85e7941351347623d745fd9627533
+generated: "2026-12-13T17:37:56.487285404Z"
