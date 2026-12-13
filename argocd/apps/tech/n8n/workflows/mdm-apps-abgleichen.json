@@ -1,0 +1,1678 @@
+{
+  "name": "MDM: Apps abgleichen",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 18 * * *"
+            }
+          ]
+        }
+      },
+      "id": "98981783-3cc9-5686-bdd3-7b9f31497378",
+      "name": "Taeglich 18:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "Apps der iPads abgleichen",
+        "formDescription": "Liest von den iPads, welche Apps installiert sind, und vergleicht das mit der Soll-Liste (Standard-Apps der Konfiguration plus Apps einzelner iPads). Fehlende Apps werden installiert, die Erlaubt-Liste wird aktualisiert. iPads ohne Konfiguration werden nicht abgeglichen; zusaetzliche Apps meldet und entfernt der Abgleich nur bei Konfigurationen, die das vorsehen (Ausbildung-Schwimmtraining). Das Ergebnis kommt per ntfy (Home-Lab-MDM). Der Ablauf dauert etwa 5 Minuten.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Modus",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Nur melden"
+                  },
+                  {
+                    "option": "Installieren"
+                  },
+                  {
+                    "option": "Installieren und Entfernen"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Seriennummer (leer = alle iPads)",
+              "fieldType": "text",
+              "requiredField": false
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "mdm-apps-abgleichen"
+        }
+      },
+      "id": "0e68cdbf-f022-5a9d-86eb-edcca9d1ce0c",
+      "name": "Formular Abgleich",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        600
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Formulare"
+        }
+      },
+      "webhookId": "2a55f76b-bf0c-5fa1-a931-6e25ce991888"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "542902f6-d384-5f8b-937d-c7e269e35a33",
+      "name": "Aufruf durch Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const first = $input.first().json;\nconst fromForm = first.submittedAt !== undefined;\nconst serial = String(first['Seriennummer (leer = alle iPads)'] || first.serial || '').trim();\nif (serial.length > 40 || !/^[A-Za-z0-9]*$/.test(serial)) {\n  throw new Error('Die Seriennummer darf nur Buchstaben und Ziffern enthalten.');\n}\nconst choice = String(first['Modus'] || '');\nlet modus = String(first.modus || '');\nif (choice === 'Nur melden') modus = 'melden';\nelse if (choice === 'Installieren') modus = 'installieren';\nelse if (choice === 'Installieren und Entfernen') modus = 'entfernen';\nif (!['', 'melden', 'installieren', 'entfernen'].includes(modus)) {\n  throw new Error('Unbekannter Modus: ' + modus);\n}\nreturn [{ json: {\n  nanomdmUrl: 'http://mdm-nanomdm.mdm.svc.cluster.local:9000',\n  ntfyUrl: 'http://ntfy.ntfy.svc.cluster.local',\n  ntfyTopic: 'Home-Lab-MDM',\n  serial,\n  manual: fromForm || first.manual === true,\n  modus,\n  wartenAntwort: 4,\n  started: new Date().toISOString()\n} }];\n"
+      },
+      "id": "1ba3a0fe-ce79-5c0f-b372-296cdeb9a60c",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT value FROM automation.setting WHERE key = 'abgleich_entfernen'",
+        "options": {}
+      },
+      "id": "e054a47e-aad9-5959-b197-348b0c4799a5",
+      "name": "Einstellung lesen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        470,
+        400
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT e.id AS enrollment_id, d.serial_number, coalesce(nullif(i.name, ''), d.serial_number) AS label, ec.config_key, coalesce(c.remove_extra_apps, false) AS remove_extra_apps FROM public.enrollments e JOIN public.devices d ON d.id = e.device_id LEFT JOIN automation.ipad i ON i.serial_number = d.serial_number LEFT JOIN automation.enrollment_config ec ON ec.enrollment_id = e.id LEFT JOIN automation.ipad_config c ON c.key = ec.config_key WHERE e.type = 'Device' AND e.enabled AND ($1::text = '' OR d.serial_number = $1::text) ORDER BY d.serial_number",
+        "options": {
+          "queryReplacement": "={{ [$('Konfiguration').first().json.serial] }}"
+        }
+      },
+      "id": "ed88bbe0-d091-5591-be2d-44f32d4f37fe",
+      "name": "Geraete suchen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        700,
+        400
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto = require('crypto');\nconst head = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n  + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n  + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n';\nconst tail = (commandUuid) => '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + commandUuid + '</string>\\n</dict>\\n</plist>\\n';\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nconst unescapeXml = (value) => String(value).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&apos;/g, \"'\").replace(/&amp;/g, '&');\nconst known = $input.all().map((item) => item.json).filter((row) => row.enrollment_id);\nconst devices = known.filter((row) => row.config_key);\nif (devices.length === 0) {\n  const cfg = $('Konfiguration').first().json;\n  let message = cfg.serial\n    ? 'Es gibt kein angemeldetes iPad mit der Seriennummer ' + cfg.serial + '.'\n    : 'Es ist noch kein iPad angemeldet.';\n  if (known.length > 0) {\n    message = cfg.serial\n      ? 'Das iPad ' + cfg.serial + ' ist keiner Konfiguration zugeordnet (automation.ipad) und wird nicht abgeglichen.'\n      : 'Kein angemeldetes iPad ist einer Konfiguration zugeordnet (automation.ipad).';\n  }\n  return [{ json: { skip: true, message } }];\n}\nreturn devices.map((device) => {\n  const commandUuid = crypto.randomUUID();\n  const plist = head\n    + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstalledApplicationList</string>\\n'\n    + tail(commandUuid);\n  return { json: { skip: false, enrollment_id: device.enrollment_id, serial_number: device.serial_number, label: device.label, config_key: device.config_key, remove_extra_apps: device.remove_extra_apps === true, command_uuid: commandUuid, plist } };\n});\n"
+      },
+      "id": "c54036f7-c538-5fed-8bc7-ec81973833aa",
+      "name": "Inventur bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        930,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.skip !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "b583afb4-44d6-51c8-a55f-9aedf775dff9"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "de786e9f-9cbf-51a5-8ea3-c9e6b4b0b45c",
+      "name": "Geraete gefunden?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Konfiguration').first().json.nanomdmUrl }}/v1/enqueue/{{ $json.enrollment_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/xml",
+        "body": "={{ $json.plist }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "944d2f67-945b-59bd-8faf-e50ede541bcd",
+      "name": "Inventur einreihen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1390,
+        260
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM NanoMDM API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Konfiguration').first().json.wartenAntwort }}",
+        "unit": "minutes"
+      },
+      "id": "084a4895-102b-528e-8d8b-1b90b14be6d0",
+      "name": "Warten Antwort",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        260
+      ],
+      "webhookId": "b4ed770d-dd8a-5e2b-8d66-5c0c515f2a6a"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id AS enrollment_id, command_uuid, status, result FROM public.command_results WHERE command_uuid = ANY(string_to_array($1, ',')) AND status IN ('Acknowledged', 'Error', 'CommandFormatError', 'NotNow')",
+        "options": {
+          "queryReplacement": "={{ [$('Inventur bauen').all().filter((item) => !item.json.skip).map((item) => item.json.command_uuid).join(',')] }}"
+        }
+      },
+      "id": "4bb1f552-bbf5-5d6e-9ebd-4ed8ded60050",
+      "name": "Inventur lesen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1850,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const unescapeXml = (value) => String(value).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&apos;/g, \"'\").replace(/&amp;/g, '&');\nconst sources = $('Inventur bauen').all().map((item) => item.json).filter((row) => !row.skip);\nconst responses = $('Inventur einreihen').all();\nconst results = new Map($input.all().map((item) => item.json).filter((row) => row.command_uuid).map((row) => [row.command_uuid, row]));\nconst parseApps = (plist) => {\n  const apps = [];\n  const dicts = String(plist).match(/<dict>(?:(?!<dict>)[\\s\\S])*?<\\/dict>/g) || [];\n  for (const dict of dicts) {\n    const id = dict.match(/<key>Identifier<\\/key>\\s*<string>([^<]+)<\\/string>/);\n    if (!id) continue;\n    const name = dict.match(/<key>Name<\\/key>\\s*<string>([^<]*)<\\/string>/);\n    const version = dict.match(/<key>ShortVersion<\\/key>\\s*<string>([^<]*)<\\/string>/) || dict.match(/<key>Version<\\/key>\\s*<string>([^<]*)<\\/string>/);\n    apps.push({ bundle_id: unescapeXml(id[1]), name: name ? unescapeXml(name[1]) : unescapeXml(id[1]), version: version ? unescapeXml(version[1]) : '' });\n  }\n  return apps;\n};\nconst devices = sources.map((source, index) => {\n  const base = { enrollment_id: source.enrollment_id, serial_number: source.serial_number, label: source.label, config_key: source.config_key, remove_extra_apps: source.remove_extra_apps === true, apps: [] };\n  const body = (responses[index] && responses[index].json.body) || {};\n  if (body.command_uuid !== source.command_uuid) return { ...base, state: 'nicht eingereiht' };\n  const row = results.get(source.command_uuid);\n  if (!row) return { ...base, state: 'keine Antwort' };\n  if (row.status === 'NotNow') return { ...base, state: 'gesperrt (NotNow)' };\n  if (row.status !== 'Acknowledged') return { ...base, state: 'Fehler (' + row.status + ')' };\n  const apps = parseApps(row.result);\n  if (apps.length === 0) return { ...base, state: 'leere App-Liste' };\n  return { ...base, state: 'ok', apps };\n});\nconst ok = devices.filter((device) => device.state === 'ok');\nconst rows = ok.flatMap((device) => device.apps.map((app) => ({ enrollment_id: device.enrollment_id, bundle_id: app.bundle_id, name: app.name, version: app.version })));\nreturn [{ json: { devices, enrollmentsJson: JSON.stringify(ok.map((device) => device.enrollment_id)), rowsJson: JSON.stringify(rows) } }];\n"
+      },
+      "id": "029d7cc5-05d5-5cc9-b06a-66873dc150a7",
+      "name": "Ist auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH up AS (INSERT INTO automation.ipad_app_ist (enrollment_id, bundle_id, name, version, seen_at) SELECT x.enrollment_id, x.bundle_id, x.name, x.version, now() FROM jsonb_to_recordset($1::jsonb) AS x(enrollment_id text, bundle_id text, name text, version text) ON CONFLICT (enrollment_id, bundle_id) DO UPDATE SET name = EXCLUDED.name, version = EXCLUDED.version, seen_at = now() RETURNING 1) SELECT count(*) AS gespeichert FROM up",
+        "options": {
+          "queryReplacement": "={{ [$json.rowsJson] }}"
+        }
+      },
+      "id": "eb769b9b-dd1d-5aac-9c89-9ee59c770825",
+      "name": "Ist speichern",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2310,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH del AS (DELETE FROM automation.ipad_app_ist WHERE enrollment_id IN (SELECT jsonb_array_elements_text($1::jsonb)) AND seen_at < $2::timestamptz RETURNING 1) SELECT count(*) AS entfernt FROM del",
+        "options": {
+          "queryReplacement": "={{ [$('Ist auswerten').first().json.enrollmentsJson, $('Konfiguration').first().json.started] }}"
+        }
+      },
+      "id": "58be669e-2b4d-564a-b6d0-8ed828c61bb8",
+      "name": "Ist bereinigen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2540,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT c.adam_id, c.name, c.bundle_id, c.config, coalesce((SELECT jsonb_agg(ca.config_key) FROM automation.config_app ca WHERE ca.adam_id = c.adam_id), '[]'::jsonb) AS configs, coalesce((SELECT jsonb_agg(i.serial_number) FROM automation.ipad_app i WHERE i.adam_id = c.adam_id), '[]'::jsonb) AS serials FROM automation.app_catalog c WHERE EXISTS (SELECT 1 FROM automation.config_app ca WHERE ca.adam_id = c.adam_id) OR EXISTS (SELECT 1 FROM automation.ipad_app i WHERE i.adam_id = c.adam_id) ORDER BY c.name",
+        "options": {}
+      },
+      "id": "d4dfdf04-a913-508e-bdca-6080ac30f473",
+      "name": "Soll lesen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2770,
+        260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst setting = $('Einstellung lesen').first().json;\nconst ist = $('Ist auswerten').first().json.devices;\nconst soll = $input.all().map((item) => item.json).filter((row) => row.adam_id).map((row) => ({\n  adamId: row.adam_id,\n  name: row.name,\n  bundleId: row.bundle_id,\n  configs: typeof row.configs === 'string' ? JSON.parse(row.configs) : (row.configs || []),\n  serials: typeof row.serials === 'string' ? JSON.parse(row.serials) : (row.serials || []),\n  config: typeof row.config === 'string' ? JSON.parse(row.config) : (row.config || {})\n}));\nconst modus = cfg.modus || (setting && setting.value === 'ja' ? 'entfernen' : 'installieren');\nconst devices = ist.map((device) => {\n  const wanted = soll.filter((app) => app.configs.includes(device.config_key) || app.serials.includes(device.serial_number));\n  if (device.state !== 'ok') return { ...device, soll: wanted.map((app) => app.name), missing: [], extra: [] };\n  const installed = new Map(device.apps.map((app) => [app.bundle_id, app]));\n  const wantedIds = new Set(wanted.map((app) => app.bundleId));\n  const missing = wanted.filter((app) => !installed.has(app.bundleId));\n  const extra = device.remove_extra_apps ? device.apps.filter((app) => !app.bundle_id.startsWith('com.apple.') && !wantedIds.has(app.bundle_id)) : [];\n  return { ...device, soll: wanted.map((app) => app.name), missing, extra };\n});\nconst needInstall = devices.some((device) => device.missing.length > 0);\nconst needRemove = devices.some((device) => device.extra.length > 0);\nreturn [{ json: { modus, devices, needInstall, needRemove, sollApps: soll.map((app) => app.name) } }];\n"
+      },
+      "id": "5cc39ac2-afef-534d-bf07-bc27d65c1e15",
+      "name": "Abgleich planen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.modus !== 'melden' && $json.needInstall === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "87a0cf97-a81d-565f-8812-84656c263926"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "bc3e4617-0409-573d-99b6-05ef3d2164b0",
+      "name": "Installieren noetig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3230,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://vpp.itunes.apple.com/mdm/v2/assets",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "e27176ae-ff80-5f34-903a-7044a2a3e46f",
+      "name": "Verfuegbare Lizenzen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3460,
+        120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "Apple Apps Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const plan = $('Abgleich planen').first().json;\nconst res = $input.first().json;\nconst body = typeof res.body === 'string' ? JSON.parse(res.body || '{}') : (res.body || {});\nif (res.statusCode !== 200) {\n  return [{ json: { skip: true, problem: 'Die Lizenzliste bei Apple ist nicht abrufbar (HTTP ' + (res.statusCode || res.error || 'keine Antwort') + (body.errorMessage ? ', ' + body.errorMessage : '') + '). Ist das Credential Apple Apps Token gueltig?' } }];\n}\nconst known = new Set((body.assets || []).map((asset) => String(asset.adamId)));\nconst byApp = new Map();\nfor (const device of plan.devices) {\n  for (const app of device.missing) {\n    if (!byApp.has(app.adamId)) byApp.set(app.adamId, { adamId: app.adamId, name: app.name, serials: [] });\n    byApp.get(app.adamId).serials.push(device.serial_number);\n  }\n}\nconst apps = [...byApp.values()];\nconst licensed = apps.filter((app) => known.has(app.adamId));\nconst unlicensed = apps.filter((app) => !known.has(app.adamId)).map((app) => app.name + ' (ID ' + app.adamId + ')');\nif (licensed.length === 0) {\n  return [{ json: { skip: true, problem: 'Diese Apps sind in Apple Business nicht fuer den Standort abgerufen: ' + unlicensed.join(', ') + '. Unter Apps und Buecher abrufen, dann erneut versuchen.' } }];\n}\nreturn licensed.map((app, index) => ({ json: {\n  skip: false,\n  adamId: app.adamId,\n  name: app.name,\n  serials: app.serials,\n  unlicensed: index === 0 ? unlicensed : [],\n  body: JSON.stringify({ assets: [{ adamId: app.adamId, pricingParam: 'STDQ' }], serialNumbers: app.serials })\n} }));\n"
+      },
+      "id": "b1232024-ef07-595e-8d97-20058bcb73e4",
+      "name": "Lizenzen pruefen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3690,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.skip !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "691e34c5-a51d-531e-98fd-1d0c1c800521"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "8f212628-4443-5f42-8b25-64a5ab1d8894",
+      "name": "Lizenziert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3920,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://vpp.itunes.apple.com/mdm/v2/assets/associate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a318f1bf-f4e6-5e18-a635-a68d0cab2084",
+      "name": "Lizenz zuweisen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4150,
+        -20
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "Apple Apps Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto = require('crypto');\nconst head = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n  + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n  + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n';\nconst tail = (commandUuid) => '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + commandUuid + '</string>\\n</dict>\\n</plist>\\n';\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nconst unescapeXml = (value) => String(value).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&apos;/g, \"'\").replace(/&amp;/g, '&');\nconst plan = $('Abgleich planen').first().json;\nconst lic = $('Lizenzen pruefen').all().map((item) => item.json).filter((row) => !row.skip);\nconst responses = $input.all();\nconst soll = $('Soll lesen').all().map((item) => item.json).filter((row) => row.adam_id);\nconst configs = new Map(soll.map((row) => [row.adam_id, typeof row.config === 'string' ? JSON.parse(row.config) : (row.config || {})]));\nconst problems = [];\nconst okApps = new Set();\nlic.forEach((app, index) => {\n  const status = responses[index] && responses[index].json.statusCode;\n  if (status >= 200 && status < 300) okApps.add(app.adamId);\n  else problems.push('Lizenz ' + app.name + ' (HTTP ' + (status || (responses[index] && responses[index].json.error) || 'keine Antwort') + ')');\n});\nfor (const app of lic) if (app.unlicensed && app.unlicensed.length > 0) problems.push('Nicht in Apple Business abgerufen: ' + app.unlicensed.join(', '));\nconst configXml = (config) => {\n  const keys = Object.keys(config || {});\n  if (keys.length === 0) return '';\n  let xml = '\\t\\t<key>Configuration</key>\\n\\t\\t<dict>\\n';\n  for (const key of keys) {\n    const value = config[key];\n    xml += '\\t\\t\\t<key>' + escapeXml(key) + '</key>\\n';\n    if (typeof value === 'boolean') xml += '\\t\\t\\t' + (value ? '<true/>' : '<false/>') + '\\n';\n    else if (typeof value === 'number') xml += '\\t\\t\\t<integer>' + value + '</integer>\\n';\n    else xml += '\\t\\t\\t<string>' + escapeXml(value) + '</string>\\n';\n  }\n  return xml + '\\t\\t</dict>\\n';\n};\nconst out = [];\nfor (const device of plan.devices) {\n  for (const app of device.missing) {\n    if (!okApps.has(app.adamId)) continue;\n    const commandUuid = crypto.randomUUID();\n    const plist = head\n      + configXml(configs.get(app.adamId))\n      + '\\t\\t<key>ChangeManagementState</key>\\n\\t\\t<string>Managed</string>\\n'\n      + '\\t\\t<key>Options</key>\\n\\t\\t<dict>\\n\\t\\t\\t<key>PurchaseMethod</key>\\n\\t\\t\\t<integer>1</integer>\\n\\t\\t</dict>\\n'\n      + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstallApplication</string>\\n'\n      + '\\t\\t<key>iTunesStoreID</key>\\n\\t\\t<integer>' + Number(app.adamId) + '</integer>\\n'\n      + tail(commandUuid);\n    out.push({ json: { skip: false, enrollment_id: device.enrollment_id, serial_number: device.serial_number, label: device.label, app: app.name, command_uuid: commandUuid, plist, problems } });\n  }\n}\nif (out.length === 0) return [{ json: { skip: true, problems } }];\nreturn out;\n"
+      },
+      "id": "b0607bd2-c39b-5df8-bb38-6caf05935964",
+      "name": "Install bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4380,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.skip !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "bb827d86-f9a0-50b2-be55-58beb4e8d5e1"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a084edac-1cc6-5593-afd8-65aa07f15225",
+      "name": "Install Befehle?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4610,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Konfiguration').first().json.nanomdmUrl }}/v1/enqueue/{{ $json.enrollment_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/xml",
+        "body": "={{ $json.plist }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "936ce67c-d70e-5e2b-8b8e-b18c57a79ca5",
+      "name": "Install einreihen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4840,
+        -160
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM NanoMDM API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const built = $('Install bauen').all().map((item) => item.json);\nconst problems = built[0].problems || [];\nconst results = $input.all().map((response, index) => {\n  const source = built[index];\n  const body = response.json.body || {};\n  const queued = body.command_uuid === source.command_uuid;\n  return { label: source.label, app: source.app, queued, detail: queued ? '' : String(response.json.statusCode || response.json.error || 'keine Antwort') };\n});\nreturn [{ json: {\n  installiert: results.filter((row) => row.queued).map((row) => row.label + ': ' + row.app),\n  fehler: results.filter((row) => !row.queued).map((row) => row.label + ': ' + row.app + ' (' + row.detail + ')'),\n  probleme: problems\n} }];\n"
+      },
+      "id": "697c949f-3cc3-5a8d-bc35-baa9f760758d",
+      "name": "Install auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5070,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const built = $('Install bauen').first().json;\nreturn [{ json: { installiert: [], fehler: [], probleme: built.problems || [] } }];\n"
+      },
+      "id": "58f6f2c2-8088-517f-bfd4-9bd548612b12",
+      "name": "Install ohne Befehl",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const first = $('Lizenzen pruefen').first().json;\nreturn [{ json: { installiert: [], fehler: [], probleme: [first.problem || 'Die Lizenzen konnten nicht geprueft werden.'] } }];\n"
+      },
+      "id": "5dde3d82-e62b-5aae-9cd8-0851d99a7fa4",
+      "name": "Keine Lizenz",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4150,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto = require('crypto');\nconst head = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n  + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n  + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n';\nconst tail = (commandUuid) => '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + commandUuid + '</string>\\n</dict>\\n</plist>\\n';\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nconst unescapeXml = (value) => String(value).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&apos;/g, \"'\").replace(/&amp;/g, '&');\nconst plan = $('Abgleich planen').first().json;\nif (plan.modus !== 'entfernen') return [{ json: { skip: true } }];\nconst notRemovable = new Set(['com.apple.camera', 'com.apple.mobilephone', 'com.apple.MobileSMS']);\nconst out = [];\nfor (const device of plan.devices) {\n  for (const app of device.extra) {\n    if (notRemovable.has(app.bundle_id)) continue;\n    const commandUuid = crypto.randomUUID();\n    const plist = head\n      + '\\t\\t<key>Identifier</key>\\n\\t\\t<string>' + escapeXml(app.bundle_id) + '</string>\\n'\n      + '\\t\\t<key>RequestType</key>\\n\\t\\t<string>RemoveApplication</string>\\n'\n      + tail(commandUuid);\n    out.push({ json: { skip: false, enrollment_id: device.enrollment_id, serial_number: device.serial_number, label: device.label, app: app.name, command_uuid: commandUuid, plist } });\n  }\n}\nif (out.length === 0) return [{ json: { skip: true } }];\nreturn out;\n"
+      },
+      "id": "7d637d06-da71-5e0c-997f-3c722f77df2d",
+      "name": "Entfernen bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5300,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.skip !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "4b1299cf-bda8-56f4-a80e-993036909511"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "9186f870-3b66-56ea-8ae7-3690685b7de5",
+      "name": "Entfernen noetig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5530,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Konfiguration').first().json.nanomdmUrl }}/v1/enqueue/{{ $json.enrollment_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/xml",
+        "body": "={{ $json.plist }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "38887981-7b4b-5890-9ad6-addeb17add21",
+      "name": "Entfernen einreihen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5760,
+        120
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM NanoMDM API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const built = $('Entfernen bauen').all().map((item) => item.json);\nconst results = $input.all().map((response, index) => {\n  const source = built[index];\n  const body = response.json.body || {};\n  const queued = body.command_uuid === source.command_uuid;\n  return { label: source.label, app: source.app, queued, detail: queued ? '' : String(response.json.statusCode || response.json.error || 'keine Antwort') };\n});\nreturn [{ json: {\n  entfernt: results.filter((row) => row.queued).map((row) => row.label + ': ' + row.app),\n  fehler: results.filter((row) => !row.queued).map((row) => row.label + ': ' + row.app + ' (' + row.detail + ')')\n} }];\n"
+      },
+      "id": "4350afa1-067a-5def-a66a-8f5d6ae572db",
+      "name": "Entfernen auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5990,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Abgleich planen').first().json.modus !== 'melden' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "8bf7b02d-ae59-51a8-b00a-13e97be52d3b"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "2f18014c-f16c-52a6-90ee-42a649bb6754",
+      "name": "Aenderungen erlaubt?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6220,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE automation.app_catalog c SET enabled = (c.adam_id IN (SELECT adam_id FROM automation.allowlist_app)) WHERE c.enabled IS DISTINCT FROM (c.adam_id IN (SELECT adam_id FROM automation.allowlist_app)) RETURNING c.adam_id",
+        "options": {}
+      },
+      "id": "3bd66f64-4da7-51cc-b52c-1c096f637ee0",
+      "name": "Katalog-Freigabe abgleichen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        6450,
+        120
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE automation.profile_state p\nSET params = jsonb_set(p.params, '{ALLOWED_APPS}', n.list), version = p.version + 1, updated_at = now()\nFROM (\n  SELECT coalesce(jsonb_agg(b ORDER BY b), '[]'::jsonb) AS list\n  FROM (\n    SELECT jsonb_array_elements_text(params->'SYSTEM_APPS') AS b FROM automation.profile_state WHERE name = 'app-allowlist'\n    UNION\n    SELECT bundle_id FROM automation.app_catalog WHERE enabled\n  ) u\n) n\nWHERE p.name = 'app-allowlist' AND p.params->'ALLOWED_APPS' IS DISTINCT FROM n.list\nRETURNING p.version",
+        "options": {}
+      },
+      "id": "e58a4fe3-fb9f-51fe-8703-62f822ffb87c",
+      "name": "Erlaubt-Liste aktualisieren",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        6680,
+        120
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH claimed AS (\n  INSERT INTO automation.device_profile AS d (enrollment_id, profile_name, version, state, claimed_at)\n  SELECT ep.enrollment_id, p.name, p.version, 'claimed', now()\n  FROM automation.enrollment_profile ep JOIN automation.profile_state p ON p.name = ep.profile_name\n  WHERE p.name = 'app-allowlist' AND p.enabled\n  ON CONFLICT (enrollment_id, profile_name) DO UPDATE\n    SET version = EXCLUDED.version, state = 'claimed', claimed_at = now(), command_uuid = NULL, sent_at = NULL\n    WHERE d.version < EXCLUDED.version OR d.state = 'failed'\n  RETURNING d.enrollment_id, d.profile_name, d.version\n)\nSELECT c.enrollment_id, c.profile_name, c.version, p.kind, p.template, p.params\nFROM claimed c JOIN automation.profile_state p ON p.name = c.profile_name\nORDER BY (p.kind <> 'wallpaper'), c.profile_name",
+        "options": {}
+      },
+      "id": "f7aa23aa-579d-5b4c-8143-a1293712ae35",
+      "name": "Liste beanspruchen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        6910,
+        120
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto = require('crypto');\nconst claimed = $input.all().map((item) => item.json).filter((row) => row.profile_name);\nif (claimed.length === 0) return [{ json: { skip: true } }];\nconst escapeXml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\nreturn claimed.map((row) => {\n  const params = typeof row.params === 'string' ? JSON.parse(row.params) : row.params;\n  let profile = row.template;\n  for (const [key, value] of Object.entries(params)) {\n    const text = Array.isArray(value)\n      ? value.map((item) => '\\t\\t\\t\\t<string>' + escapeXml(item) + '</string>').join('\\n')\n      : escapeXml(value);\n    profile = profile.split('__' + key + '__').join(text);\n  }\n  profile = profile.split('__VERSION__').join(String(row.version));\n  const commandUuid = crypto.randomUUID();\n  if (row.kind === 'wallpaper') {\n    const settings = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n      + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n      + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n\\t\\t<key>RequestType</key>\\n\\t\\t<string>Settings</string>\\n'\n      + '\\t\\t<key>Settings</key>\\n\\t\\t<array>\\n\\t\\t\\t<dict>\\n\\t\\t\\t\\t<key>Image</key>\\n\\t\\t\\t\\t<data>' + params.IMAGE_B64 + '</data>\\n'\n      + '\\t\\t\\t\\t<key>Item</key>\\n\\t\\t\\t\\t<string>Wallpaper</string>\\n'\n      + '\\t\\t\\t\\t<key>Where</key>\\n\\t\\t\\t\\t<integer>' + Number(params.WHERE || 3) + '</integer>\\n\\t\\t\\t</dict>\\n\\t\\t</array>\\n'\n      + '\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>' + commandUuid + '</string>\\n</dict>\\n</plist>\\n';\n    return { json: { skip: false, enrollment_id: row.enrollment_id, profile_name: row.profile_name, version: row.version, command_uuid: commandUuid, plist: settings } };\n  }\n  const plist = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n    + '<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\\n'\n    + '<plist version=\"1.0\">\\n<dict>\\n\\t<key>Command</key>\\n\\t<dict>\\n\\t\\t<key>Payload</key>\\n\\t\\t<data>'\n    + Buffer.from(profile, 'utf8').toString('base64')\n    + '</data>\\n\\t\\t<key>RequestType</key>\\n\\t\\t<string>InstallProfile</string>\\n\\t</dict>\\n\\t<key>CommandUUID</key>\\n\\t<string>'\n    + commandUuid + '</string>\\n</dict>\\n</plist>\\n';\n  return { json: { skip: false, enrollment_id: row.enrollment_id, profile_name: row.profile_name, version: row.version, command_uuid: commandUuid, plist } };\n});\n"
+      },
+      "id": "fbf6613f-05a9-5c2c-acc9-58bbf1ff08d4",
+      "name": "Liste Befehle bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7140,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.skip !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "8b784e41-db00-58de-9264-797ecaee7137"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "5af0d75b-a7db-524b-ac28-93c62dcdd944",
+      "name": "Liste zu senden?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7370,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Konfiguration').first().json.nanomdmUrl }}/v1/enqueue/{{ $json.enrollment_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/xml",
+        "body": "={{ $json.plist }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "de2a0b8a-237d-52c3-b0f0-7ea8bef6dbdb",
+      "name": "Liste einreihen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7600,
+        -20
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM NanoMDM API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const sent = $('Liste Befehle bauen').all().map((item) => item.json).filter((row) => !row.skip);\nreturn $input.all().map((response, index) => {\n  const source = sent[index];\n  const body = response.json.body || {};\n  const queued = body.command_uuid === source.command_uuid;\n  const results = Object.values(body.status || {});\n  const pushError = results.map((entry) => entry.push_error).filter(Boolean).join('; ');\n  const detail = queued ? pushError : String(response.json.statusCode || response.json.error || 'keine Antwort');\n  return { json: { enrollment_id: source.enrollment_id, profile_name: source.profile_name, command_uuid: source.command_uuid, ok: queued ? 'yes' : 'no', detail } };\n});\n"
+      },
+      "id": "ef1dc118-18c4-5bdf-91b5-dbcd12f0bae6",
+      "name": "Liste auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7830,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE automation.device_profile\nSET state = CASE WHEN $4 = 'yes' THEN 'queued' ELSE 'failed' END,\n    command_uuid = CASE WHEN $4 = 'yes' THEN $3 ELSE NULL END,\n    sent_at = now()\nWHERE enrollment_id = $1 AND profile_name = $2\nRETURNING enrollment_id, profile_name, state, $5::text AS detail",
+        "options": {
+          "queryReplacement": "={{ [$json.enrollment_id, $json.profile_name, $json.command_uuid, $json.ok, $json.detail] }}"
+        }
+      },
+      "id": "12c12fbe-d142-5045-9e94-77fc0ccbfc87",
+      "name": "Liste vermerken",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        8060,
+        -20
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Automation DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst plan = $('Abgleich planen').first().json;\nconst maybe = (name) => {\n  try {\n    return $(name).all().map((item) => item.json);\n  } catch (error) {\n    return [];\n  }\n};\nconst install = maybe('Install auswerten')[0] || maybe('Keine Lizenz')[0] || maybe('Install ohne Befehl')[0] || { installiert: [], fehler: [], probleme: [] };\nconst removal = maybe('Entfernen auswerten')[0] || { entfernt: [], fehler: [] };\nconst listRows = maybe('Liste vermerken').filter((row) => row.enrollment_id);\nconst lines = [];\nconst unreachable = plan.devices.filter((device) => device.state !== 'ok');\nif (unreachable.length > 0) lines.push('Nicht geprueft: ' + unreachable.map((device) => device.label + ' (' + device.state + ')').join(', ') + '.');\nconst drift = plan.devices.filter((device) => device.missing.length > 0 || device.extra.length > 0);\nfor (const device of drift) {\n  const parts = [];\n  if (device.missing.length > 0) parts.push('fehlt ' + device.missing.map((app) => app.name).join(', '));\n  if (device.extra.length > 0) parts.push('zusaetzlich ' + device.extra.map((app) => app.name).join(', '));\n  lines.push(device.label + ': ' + parts.join('; ') + '.');\n}\nif (plan.modus === 'melden') {\n  if (drift.length > 0) lines.push('Modus Nur melden: nichts wurde geaendert.');\n} else {\n  if (install.installiert.length > 0) lines.push('Installation eingereiht: ' + install.installiert.join(', ') + '.');\n  if (plan.modus === 'entfernen' && removal.entfernt.length > 0) lines.push('Entfernen eingereiht: ' + removal.entfernt.join(', ') + '.');\n  if (plan.modus !== 'entfernen' && plan.devices.some((device) => device.extra.length > 0)) lines.push('Zusaetzliche Apps werden nicht entfernt (Einstellung abgleich_entfernen ist nein).');\n}\nconst problems = [].concat(install.fehler || [], install.probleme || [], removal.fehler || []);\nif (problems.length > 0) lines.push('Probleme: ' + problems.join('; ') + '.');\nif (listRows.length > 0) {\n  const failed = listRows.filter((row) => row.state === 'failed');\n  lines.push('Erlaubt-Liste an ' + (listRows.length - failed.length) + ' von ' + listRows.length + ' iPad(s) gesendet' + (failed.length > 0 ? ', ' + failed.length + ' fehlgeschlagen' : '') + '.');\n}\nconst checked = plan.devices.filter((device) => device.state === 'ok').length;\nconst changed = drift.length > 0 || unreachable.length > 0 || problems.length > 0 || listRows.length > 0;\nconst strict = plan.devices.filter((device) => device.state === 'ok').every((device) => device.remove_extra_apps);\nif (lines.length === 0) lines.push('Alle ' + checked + ' geprueften iPads haben ' + (strict ? 'genau die Apps der Soll-Liste.' : 'die Apps ihrer Soll-Liste.'));\nconst loose = plan.devices.filter((device) => !device.remove_extra_apps);\nif (plan.modus === 'entfernen' && loose.length > 0) lines.push('Bei ' + loose.map((device) => device.label).join(', ') + ' werden zusaetzliche Apps nicht entfernt, weil ihre Konfiguration das nicht vorsieht (remove_extra_apps).');\nconst ohne = $('Geraete suchen').all().map((item) => item.json).filter((row) => row.enrollment_id && !row.config_key);\nif (cfg.manual && ohne.length > 0) lines.push('Ohne Konfiguration und deshalb nicht abgeglichen: ' + ohne.map((row) => row.label).join(', ') + '.');\nconst bad = problems.length > 0;\nreturn [{ json: {\n  silent: !cfg.manual && !changed,\n  title: bad ? 'App-Abgleich mit Problemen' : (drift.length > 0 ? 'App-Abgleich: Abweichungen' : 'App-Abgleich'),\n  message: lines.join(' '),\n  priority: bad ? 'high' : 'default',\n  tags: bad ? 'warning' : 'iphone'\n} }];\n"
+      },
+      "id": "45f9c8a5-552e-571f-820c-63379bdef998",
+      "name": "Meldung bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8290,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const first = $input.first().json;\nreturn [{ json: { silent: false, title: 'App-Abgleich nicht gestartet', message: first.message || 'Es ist kein iPad angemeldet.', priority: 'high', tags: 'x' } }];\n"
+      },
+      "id": "94cc4589-1743-5234-8cfc-57d9bfdc575d",
+      "name": "Keine Geraete",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1390,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.silent !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "df1cce40-eb53-5fbe-9a0e-b8f0e31fec33"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "eab86f12-cf97-59c9-8076-cab7e506a774",
+      "name": "Melden?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8520,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "698022a4-6e4e-56ff-b524-daac2c8b5db8",
+              "name": "quelle",
+              "value": "MDM: Apps abgleichen",
+              "type": "string"
+            },
+            {
+              "id": "651d5c44-b24a-5d17-b941-1e8028268625",
+              "name": "thema",
+              "value": "={{ $('Konfiguration').first().json.ntfyTopic }}",
+              "type": "string"
+            },
+            {
+              "id": "04377828-abd3-5e79-a8b3-96af16c171be",
+              "name": "titel",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "2e54f4d0-2afe-58bb-9292-6a896a541da5",
+              "name": "prioritaet",
+              "value": "={{ $json.priority || 'default' }}",
+              "type": "string"
+            },
+            {
+              "id": "637338ca-b950-56e1-bd66-b0155b982dee",
+              "name": "tags",
+              "value": "={{ $json.tags }}",
+              "type": "string"
+            },
+            {
+              "id": "3e474b2f-a10e-534f-bab7-2c30f9d00d5c",
+              "name": "text",
+              "value": "={{ $json.message }}",
+              "type": "string"
+            },
+            {
+              "id": "1c0f5a87-181f-5495-8ae8-bd01a53086f1",
+              "name": "kanal",
+              "value": "MDM-Verwaltung",
+              "type": "string"
+            },
+            {
+              "id": "5b53c13c-7cb2-5cd8-b065-70eab37df96f",
+              "name": "mail",
+              "value": "false",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "fa946750-8ded-5e55-a38b-00c9596b627c",
+      "name": "Protokoll melden vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        8750,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "e89eb66e-1564-5574-905b-599cde22f6a3",
+      "name": "Protokoll melden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        8980,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Taeglich 18:00": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formular Abgleich": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aufruf durch Workflow": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Einstellung lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Einstellung lesen": {
+      "main": [
+        [
+          {
+            "node": "Geraete suchen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Geraete suchen": {
+      "main": [
+        [
+          {
+            "node": "Inventur bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventur bauen": {
+      "main": [
+        [
+          {
+            "node": "Geraete gefunden?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Geraete gefunden?": {
+      "main": [
+        [
+          {
+            "node": "Inventur einreihen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Keine Geraete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventur einreihen": {
+      "main": [
+        [
+          {
+            "node": "Warten Antwort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warten Antwort": {
+      "main": [
+        [
+          {
+            "node": "Inventur lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventur lesen": {
+      "main": [
+        [
+          {
+            "node": "Ist auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ist auswerten": {
+      "main": [
+        [
+          {
+            "node": "Ist speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ist speichern": {
+      "main": [
+        [
+          {
+            "node": "Ist bereinigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ist bereinigen": {
+      "main": [
+        [
+          {
+            "node": "Soll lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Soll lesen": {
+      "main": [
+        [
+          {
+            "node": "Abgleich planen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abgleich planen": {
+      "main": [
+        [
+          {
+            "node": "Installieren noetig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Installieren noetig?": {
+      "main": [
+        [
+          {
+            "node": "Verfuegbare Lizenzen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Entfernen bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verfuegbare Lizenzen": {
+      "main": [
+        [
+          {
+            "node": "Lizenzen pruefen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lizenzen pruefen": {
+      "main": [
+        [
+          {
+            "node": "Lizenziert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lizenziert?": {
+      "main": [
+        [
+          {
+            "node": "Lizenz zuweisen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Keine Lizenz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lizenz zuweisen": {
+      "main": [
+        [
+          {
+            "node": "Install bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Install bauen": {
+      "main": [
+        [
+          {
+            "node": "Install Befehle?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Install Befehle?": {
+      "main": [
+        [
+          {
+            "node": "Install einreihen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Install ohne Befehl",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Install einreihen": {
+      "main": [
+        [
+          {
+            "node": "Install auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Install auswerten": {
+      "main": [
+        [
+          {
+            "node": "Entfernen bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Install ohne Befehl": {
+      "main": [
+        [
+          {
+            "node": "Entfernen bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keine Lizenz": {
+      "main": [
+        [
+          {
+            "node": "Entfernen bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entfernen bauen": {
+      "main": [
+        [
+          {
+            "node": "Entfernen noetig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entfernen noetig?": {
+      "main": [
+        [
+          {
+            "node": "Entfernen einreihen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aenderungen erlaubt?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entfernen einreihen": {
+      "main": [
+        [
+          {
+            "node": "Entfernen auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entfernen auswerten": {
+      "main": [
+        [
+          {
+            "node": "Aenderungen erlaubt?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aenderungen erlaubt?": {
+      "main": [
+        [
+          {
+            "node": "Katalog-Freigabe abgleichen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Meldung bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Katalog-Freigabe abgleichen": {
+      "main": [
+        [
+          {
+            "node": "Erlaubt-Liste aktualisieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Erlaubt-Liste aktualisieren": {
+      "main": [
+        [
+          {
+            "node": "Liste beanspruchen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liste beanspruchen": {
+      "main": [
+        [
+          {
+            "node": "Liste Befehle bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liste Befehle bauen": {
+      "main": [
+        [
+          {
+            "node": "Liste zu senden?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liste zu senden?": {
+      "main": [
+        [
+          {
+            "node": "Liste einreihen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Meldung bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liste einreihen": {
+      "main": [
+        [
+          {
+            "node": "Liste auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liste auswerten": {
+      "main": [
+        [
+          {
+            "node": "Liste vermerken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liste vermerken": {
+      "main": [
+        [
+          {
+            "node": "Meldung bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meldung bauen": {
+      "main": [
+        [
+          {
+            "node": "Melden?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keine Geraete": {
+      "main": [
+        [
+          {
+            "node": "Protokoll melden vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Melden?": {
+      "main": [
+        [
+          {
+            "node": "Protokoll melden vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Protokoll melden vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Protokoll melden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "versionId": "71e461d6-c201-5ea8-b534-e89a71c121f8",
+  "meta": {
+    "description": "Gleicht die Apps auf den iPads mit der Soll-Liste ab. Soll = Standard-Apps der Konfiguration des iPads (automation.config_app, Konfiguration ueber automation.ipad -> ipad_group -> ipad_config, Sicht automation.enrollment_config) plus Apps einzelner iPads (automation.ipad_app). iPads ohne Konfiguration werden nicht abgeglichen. Zusaetzliche Apps meldet und entfernt der Abgleich nur bei Konfigurationen mit remove_extra_apps (heute Ausbildung-Schwimmtraining, nicht Small Config). Die Erlaubt-Liste (Sicht automation.allowlist_app) geht nur an iPads, deren Konfiguration das Profil app-allowlist enthaelt. Trigger: taeglich 18:00, Formular unter /form/mdm-apps-abgleichen (Modus Nur melden, Installieren, Installieren und Entfernen; Seriennummer leer = alle iPads) und Aufruf durch andere Workflows (Eingabe modus und serial optional). Ablauf: InstalledApplicationList an alle iPads, 4 Minuten warten, Antworten aus public.command_results lesen und in automation.ipad_app_ist speichern, Soll gegen Ist vergleichen. Fehlende Apps: Lizenz geraetegebunden zuweisen (POST /mdm/v2/assets/associate) und InstallApplication einreihen. Zusaetzliche Apps (nicht com.apple.*, nicht im Soll des iPads) werden gemeldet und nur im Modus Installieren und Entfernen oder bei automation.setting abgleich_entfernen = ja per RemoveApplication entfernt. Danach wird automation.app_catalog.enabled aus dem Soll abgeleitet und die Erlaubt-Liste (Profil app-allowlist, global fuer alle iPads) neu berechnet und bei Aenderung an alle iPads gesendet. Ein gesperrtes iPad (NotNow) oder ein iPad ohne Antwort wird als nicht geprueft gemeldet, nie als fehlend gewertet. Der Zeitplan meldet nur bei Abweichungen oder Problemen, das Formular immer. Credentials: MDM Formulare, MDM NanoMDM API, MDM Automation DB, Apple Apps Token, ntfy-publisher."
+  }
+}
