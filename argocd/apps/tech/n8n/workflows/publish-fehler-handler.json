@@ -11,7 +11,7 @@
         -300
       ],
       "parameters": {
-        "content": "## Fehler-Handler\n\nIst bei allen Workflows als **Fehler-Workflow** eingetragen (Einstellungen, Error Workflow). Greift bei jedem unbehandelten Fehler und ruft nur `Publish: Benachrichtigung` auf. Das ntfy-Thema wird aus dem Workflow-Namen abgeleitet (MDM, Zammad/Nightly, WhatsApp), sonst Home-Lab-MDM.",
+        "content": "## Fehler-Handler\n\nIst bei allen Workflows als **Fehler-Workflow** eingetragen (Einstellungen, Error Workflow). Greift bei jedem unbehandelten Fehler und ruft nur `Publish: Benachrichtigung` auf. Das ntfy-Thema wird aus dem Workflow-Namen abgeleitet (MDM, Zammad/Nightly, WhatsApp), sonst Home-Lab-MDM.\n\nFaellt ein Trigger zur Laufzeit aus (zum Beispiel IMAP), merkt sich **Meldung bauen** den Workflow in `triggerAusfaelle` (statische Daten). Der Workflow-Watchdog liest das und veroeffentlicht den Workflow erneut.",
         "height": 200,
         "width": 620
       }
@@ -38,7 +38,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const eingabe = $input.first().json;\nconst workflow = eingabe.workflow || {};\nconst lauf = eingabe.execution || {};\nconst fehler = lauf.error || {};\nconst name = workflow.name || 'Unbekannter Workflow';\nconst speicher = $getWorkflowStaticData('global');\nconst jetzt = Date.now();\nconst frueher = speicher[name] || { zeit: 0, unterdrueckt: 0 };\nif (jetzt - frueher.zeit < 600000) {\n  speicher[name] = { zeit: frueher.zeit, unterdrueckt: frueher.unterdrueckt + 1 };\n  return [];\n}\nconst unterdrueckt = frueher.unterdrueckt;\nspeicher[name] = { zeit: jetzt, unterdrueckt: 0 };\nconst THEMEN = [[/^MDM/, 'Home-Lab-MDM'], [/Zammad|Nightly/, 'zammad'], [/WhatsApp/, 'whatsapp-relay']];\nconst treffer = THEMEN.find(([muster]) => muster.test(name));\nconst zeilen = [];\nif (lauf.lastNodeExecuted) zeilen.push('Node: ' + lauf.lastNodeExecuted);\nzeilen.push('Fehler: ' + String(fehler.message || 'unbekannt').slice(0, 600));\nif (lauf.url) zeilen.push('Lauf: ' + lauf.url);\nif (unterdrueckt > 0) zeilen.push(unterdrueckt + ' weitere Fehler dieses Workflows in den letzten 10 Minuten unterdrueckt.');\nreturn [{\n  json: {\n    quelle: name,\n    status: 'error',\n    titel: 'Workflow fehlgeschlagen: ' + name,\n    text: zeilen.join('\\n'),\n    prioritaet: 'high',\n    tags: 'rotating_light',\n    thema: treffer ? treffer[1] : 'Home-Lab-MDM',\n    mail: /^MDM/.test(name) ? 'false' : 'true',\n    kanal: /^MDM/.test(name) ? 'MDM-Verwaltung' : 'Berichte',\n  },\n}];"
+        "jsCode": "const eingabe = $input.first().json;\nconst workflow = eingabe.workflow || {};\nconst lauf = eingabe.execution || {};\nconst ausloeser = eingabe.trigger || null;\nconst fehler = (ausloeser ? ausloeser.error : lauf.error) || {};\nconst name = workflow.name || 'Unbekannter Workflow';\nconst speicher = $getWorkflowStaticData('global');\nconst jetzt = Date.now();\nif (ausloeser && workflow.id) {\n  const ausfaelle = speicher.triggerAusfaelle || {};\n  for (const [id, eintrag] of Object.entries(ausfaelle)) {\n    if (jetzt - eintrag.zeit > 7 * 24 * 60 * 60 * 1000) delete ausfaelle[id];\n  }\n  ausfaelle[workflow.id] = { name, zeit: jetzt };\n  speicher.triggerAusfaelle = ausfaelle;\n}\nconst frueher = speicher[name] || { zeit: 0, unterdrueckt: 0 };\nif (jetzt - frueher.zeit < 600000) {\n  speicher[name] = { zeit: frueher.zeit, unterdrueckt: frueher.unterdrueckt + 1 };\n  return [];\n}\nconst unterdrueckt = frueher.unterdrueckt;\nspeicher[name] = { zeit: jetzt, unterdrueckt: 0 };\nconst THEMEN = [[/^MDM/, 'Home-Lab-MDM'], [/Zammad|Nightly/, 'zammad'], [/WhatsApp/, 'whatsapp-relay']];\nconst treffer = THEMEN.find(([muster]) => muster.test(name));\nconst zeilen = [];\nif (lauf.lastNodeExecuted) zeilen.push('Node: ' + lauf.lastNodeExecuted);\nzeilen.push('Fehler: ' + String(fehler.message || 'unbekannt').slice(0, 600));\nif (ausloeser && fehler.cause && fehler.cause.message) zeilen.push('Ursache: ' + String(fehler.cause.message).slice(0, 600));\nif (ausloeser) zeilen.push('Der Workflow bleibt veroeffentlicht, der Trigger laeuft aber nicht mehr. Der Workflow-Watchdog veroeffentlicht ihn ab 2 Minuten nach dem Ausfall erneut, 12 Stunden lang.');\nif (lauf.url) zeilen.push('Lauf: ' + lauf.url);\nif (unterdrueckt > 0) zeilen.push(unterdrueckt + ' weitere Fehler dieses Workflows in den letzten 10 Minuten unterdrueckt.');\nreturn [{\n  json: {\n    quelle: name,\n    status: 'error',\n    titel: (ausloeser ? 'Trigger ausgefallen: ' : 'Workflow fehlgeschlagen: ') + name,\n    text: zeilen.join('\\n'),\n    prioritaet: 'high',\n    tags: 'rotating_light',\n    thema: treffer ? treffer[1] : 'Home-Lab-MDM',\n    mail: /^MDM/.test(name) ? 'false' : 'true',\n    kanal: /^MDM/.test(name) ? 'MDM-Verwaltung' : 'Berichte',\n  },\n}];"
       }
     },
     {
@@ -104,7 +104,7 @@
     "executionOrder": "v1"
   },
   "meta": {
-    "description": "Fehler-Workflow fuer alle n8n-Workflows. Reicht Workflow-Name, letzten Node, Fehlermeldung und Lauf-Link an 'Publish: Benachrichtigung' weiter."
+    "description": "Fehler-Workflow fuer alle n8n-Workflows. Reicht Workflow-Name, letzten Node, Fehlermeldung und Lauf-Link an 'Publish: Benachrichtigung' weiter. Merkt sich Trigger-Ausfaelle fuer den Workflow-Watchdog."
   },
   "tags": [],
   "id": "Vqt2w9o5XRVvs9LY"

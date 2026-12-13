@@ -11,8 +11,8 @@
         -300
       ],
       "parameters": {
-        "content": "## Workflow-Watchdog\n\nPrueft alle 5 Minuten ueber die n8n-API, ob ein Workflow, der zuvor veroeffentlicht war, nicht mehr veroeffentlicht ist (zum Beispiel nach einem IMAP-Verbindungsabbruch oder einem Neustart), und veroeffentlicht ihn wieder. Das Ergebnis geht per `Publish: Benachrichtigung` raus.\n\nWorkflows, die absichtlich unveroeffentlicht bleiben sollen, stehen in `AUSNAHMEN` im Node **Abweichungen finden**.\n\nBraucht das Credential `n8n API (Watchdog)` (Header Auth, Name `X-N8N-API-KEY`, Wert = API-Key ohne Ablaufdatum).",
-        "height": 300,
+        "content": "## Workflow-Watchdog\n\nPrueft alle 5 Minuten ueber die n8n-API zwei Faelle und veroeffentlicht den Workflow dann mit seiner live geschalteten Version erneut (`POST /workflows/<id>/publish` mit `versionId`):\n\n1. Ein Workflow, der zuvor veroeffentlicht war, ist es nicht mehr.\n2. Ein veroeffentlichter Workflow hat einen ausgefallenen Trigger. Das meldet der Fehler-Handler (`triggerAusfaelle`), nach einem Neustart von n8n gilt es fuer alle Workflows mit IMAP-Trigger. n8n zeigt den Workflow dann weiter als veroeffentlicht an und startet den Trigger nicht mehr von selbst. Der Watchdog versucht es 12 Stunden lang (nach einem Neustart 30 Minuten), erst alle 10 Minuten, nach einer Stunde stuendlich.\n\nDas Ergebnis geht per `Publish: Benachrichtigung` raus. Workflows, die absichtlich unveroeffentlicht bleiben sollen, stehen in `AUSNAHMEN` im Node **Abweichungen finden**.\n\nBraucht das Credential `n8n API (Watchdog)` (Header Auth, Name `X-N8N-API-KEY`, Wert = API-Key ohne Ablaufdatum).",
+        "height": 420,
         "width": 620
       }
     },
@@ -70,7 +70,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const AUSNAHMEN = [];\n\nconst antwort = $input.first().json;\nconst liste = Array.isArray(antwort.data) ? antwort.data : [];\nif (!liste.length) {\n  throw new Error('Workflow-Liste der n8n-API ist leer oder nicht lesbar.');\n}\nconst speicher = $getWorkflowStaticData('global');\nconst bekannt = new Set(speicher.aktiv || []);\nconst vorhanden = new Set();\nconst fehlen = [];\nfor (const w of liste) {\n  if (w.isArchived) continue;\n  vorhanden.add(w.id);\n  if (AUSNAHMEN.includes(w.name)) {\n    bekannt.delete(w.id);\n    continue;\n  }\n  if (w.active) bekannt.add(w.id);\n  else if (bekannt.has(w.id)) fehlen.push({ json: { id: w.id, name: w.name } });\n}\nfor (const id of [...bekannt]) {\n  if (!vorhanden.has(id)) bekannt.delete(id);\n}\nspeicher.aktiv = [...bekannt];\nreturn fehlen;"
+        "jsCode": "const AUSNAHMEN = [];\nconst VERBINDUNGS_TRIGGER = ['n8n-nodes-base.emailReadImap'];\nconst MINUTE = 60 * 1000;\nconst WARTEZEIT = 2 * MINUTE;\nconst FENSTER_AUSFALL = 12 * 60 * MINUTE;\nconst FENSTER_NEUSTART = 30 * MINUTE;\n\nconst antwort = $input.first().json;\nconst liste = Array.isArray(antwort.data) ? antwort.data : [];\nif (!liste.length) {\n  throw new Error('Workflow-Liste der n8n-API ist leer oder nicht lesbar.');\n}\nconst speicher = $getWorkflowStaticData('global');\nconst jetzt = Date.now();\nconst bekannt = new Set(speicher.aktiv || []);\nconst versionen = speicher.versionen || {};\nconst versuche = speicher.versuche || {};\nconst vorhanden = new Set();\nconst ziele = [];\n\nfunction startKennung() {\n  try {\n    const fs = require('fs');\n    const stat = fs.readFileSync('/proc/1/stat', 'utf8');\n    const felder = stat.slice(stat.lastIndexOf(')') + 2).split(' ');\n    return fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim() + ':' + felder[19];\n  } catch (e) {\n    return null;\n  }\n}\nconst kennung = startKennung();\nif (kennung && speicher.start !== kennung) {\n  speicher.start = kennung;\n  speicher.neustart = jetzt;\n}\n\nconst eigener = liste.find((w) => w.id === $workflow.id);\nconst handlerId = eigener && eigener.settings ? eigener.settings.errorWorkflow : null;\nconst handler = liste.find((w) => w.id === handlerId);\nconst handlerDaten = handler && handler.staticData && handler.staticData.global;\nconst ausfaelle = (handlerDaten && handlerDaten.triggerAusfaelle) || {};\n\nfor (const w of liste) {\n  if (w.isArchived) continue;\n  vorhanden.add(w.id);\n  if (AUSNAHMEN.includes(w.name)) {\n    bekannt.delete(w.id);\n    continue;\n  }\n  if (!w.active) {\n    if (bekannt.has(w.id)) {\n      ziele.push({ json: { id: w.id, name: w.name, art: 'unveroeffentlicht', versionId: versionen[w.id] || null } });\n    }\n    continue;\n  }\n  bekannt.add(w.id);\n  if (!w.activeVersionId) continue;\n  versionen[w.id] = w.activeVersionId;\n\n  const faelle = [];\n  const ausfall = ausfaelle[w.id];\n  if (ausfall && jetzt - ausfall.zeit < FENSTER_AUSFALL) {\n    faelle.push({ art: 'trigger', seit: ausfall.zeit, bis: ausfall.zeit + FENSTER_AUSFALL });\n  }\n  const knoten = (w.activeVersion && w.activeVersion.nodes) || w.nodes || [];\n  const verbindung = knoten.some((n) => !n.disabled && VERBINDUNGS_TRIGGER.includes(n.type));\n  if (verbindung && speicher.neustart && jetzt - speicher.neustart < FENSTER_NEUSTART) {\n    faelle.push({ art: 'neustart', seit: speicher.neustart, bis: speicher.neustart + FENSTER_NEUSTART });\n  }\n  if (!faelle.length) continue;\n  const fall = faelle.sort((a, b) => b.seit - a.seit)[0];\n  const alter = jetzt - fall.seit;\n  if (alter < WARTEZEIT) continue;\n  const letzter = versuche[w.id] || 0;\n  const erster = letzter < fall.seit;\n  const takt = alter < 60 * MINUTE ? 10 * MINUTE : 60 * MINUTE;\n  if (!erster && jetzt - letzter < takt - MINUTE) continue;\n  versuche[w.id] = jetzt;\n  ziele.push({\n    json: {\n      id: w.id,\n      name: w.name,\n      art: fall.art,\n      versionId: w.activeVersionId,\n      erster,\n      seit: fall.seit,\n      bis: fall.bis,\n    },\n  });\n}\n\nfor (const id of [...bekannt]) {\n  if (!vorhanden.has(id)) bekannt.delete(id);\n}\nfor (const id of Object.keys(versionen)) {\n  if (!bekannt.has(id)) delete versionen[id];\n}\nfor (const [id, zeit] of Object.entries(versuche)) {\n  if (jetzt - zeit > FENSTER_AUSFALL) delete versuche[id];\n}\nspeicher.aktiv = [...bekannt];\nspeicher.versionen = versionen;\nspeicher.versuche = versuche;\nreturn ziele;"
       }
     },
     {
@@ -84,9 +84,12 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "=http://localhost:5678/api/v1/workflows/{{ $json.id }}/activate",
+        "url": "=http://localhost:5678/api/v1/workflows/{{ $json.id }}/publish",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.versionId ? { versionId: $json.versionId } : {}) }}",
         "options": {
           "response": {
             "response": {
@@ -114,7 +117,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const ziele = $('Abweichungen finden').all().map((i) => i.json);\nconst antworten = $input.all();\nconst speicher = $getWorkflowStaticData('global');\nconst gemeldet = speicher.gemeldet || {};\nconst jetzt = Date.now();\nconst SPERRE_MS = 6 * 60 * 60 * 1000;\nconst zeilen = [];\nlet fehler = false;\nantworten.forEach((a, i) => {\n  const ziel = ziele[i] || {};\n  const ok = a.json.statusCode >= 200 && a.json.statusCode < 300;\n  if (ok) {\n    delete gemeldet[ziel.id];\n    zeilen.push('Wieder veroeffentlicht: ' + ziel.name);\n    return;\n  }\n  if (gemeldet[ziel.id] && jetzt - gemeldet[ziel.id] < SPERRE_MS) return;\n  gemeldet[ziel.id] = jetzt;\n  fehler = true;\n  const grund = a.json.body && a.json.body.message ? ' - ' + a.json.body.message : '';\n  zeilen.push('NICHT veroeffentlichbar (HTTP ' + a.json.statusCode + grund + '): ' + ziel.name);\n});\nspeicher.gemeldet = gemeldet;\nif (!zeilen.length) return [];\nreturn [{ json: { text: zeilen.join('\\n'), fehler } }];"
+        "jsCode": "const ziele = $('Abweichungen finden').all().map((i) => i.json);\nconst antworten = $input.all();\nconst speicher = $getWorkflowStaticData('global');\nconst gemeldet = speicher.gemeldet || {};\nconst jetzt = Date.now();\nconst SPERRE_MS = 6 * 60 * 60 * 1000;\nconst uhrzeit = (ms) => DateTime.fromMillis(ms).setZone('Europe/Berlin').toFormat('dd.MM. HH:mm');\nconst zeilen = [];\nlet fehler = false;\nlet unveroeffentlicht = false;\nantworten.forEach((a, i) => {\n  const ziel = ziele[i] || {};\n  const ok = a.json.statusCode >= 200 && a.json.statusCode < 300;\n  if (ok) {\n    delete gemeldet[ziel.id];\n    if (ziel.art === 'unveroeffentlicht') {\n      unveroeffentlicht = true;\n      zeilen.push('Wieder veroeffentlicht: ' + ziel.name);\n    } else if (ziel.art === 'trigger' && ziel.erster) {\n      zeilen.push('Trigger seit ' + uhrzeit(ziel.seit) + ' ausgefallen, neu veroeffentlicht (Wiederholung bis ' + uhrzeit(ziel.bis) + '): ' + ziel.name);\n    }\n    return;\n  }\n  if (gemeldet[ziel.id] && jetzt - gemeldet[ziel.id] < SPERRE_MS) return;\n  gemeldet[ziel.id] = jetzt;\n  fehler = true;\n  const grund = a.json.body && a.json.body.message ? ' - ' + a.json.body.message : '';\n  zeilen.push('NICHT veroeffentlichbar (HTTP ' + a.json.statusCode + grund + '): ' + ziel.name);\n});\nspeicher.gemeldet = gemeldet;\nif (!zeilen.length) return [];\nlet titel = 'Workflow nach Trigger-Ausfall neu veroeffentlicht';\nif (unveroeffentlicht) titel = 'Workflow war unveroeffentlicht';\nif (fehler) titel = 'Workflow konnte nicht veroeffentlicht werden';\nreturn [{ json: { text: zeilen.join('\\n'), fehler, titel } }];"
       }
     },
     {
@@ -144,7 +147,7 @@
             {
               "id": "d2e0c0d2-a738-5076-9c51-1ca415e58df8",
               "name": "titel",
-              "value": "={{ $json.fehler ? 'Workflow konnte nicht wieder veroeffentlicht werden' : 'Workflow war unveroeffentlicht' }}",
+              "value": "={{ $json.titel }}",
               "type": "string"
             },
             {
@@ -279,7 +282,7 @@
     "saveDataSuccessExecution": "none"
   },
   "meta": {
-    "description": "Veroeffentlicht Workflows wieder, die zuvor veroeffentlicht waren und es nicht mehr sind. Laeuft alle 5 Minuten, liest die Workflow-Liste ueber die n8n-API (localhost) und meldet per Publish: Benachrichtigung."
+    "description": "Veroeffentlicht Workflows erneut, die nicht mehr veroeffentlicht sind oder deren Trigger ausgefallen ist. Laeuft alle 5 Minuten, liest die Workflow-Liste ueber die n8n-API (localhost) und meldet per Publish: Benachrichtigung."
   },
   "tags": []
 }
