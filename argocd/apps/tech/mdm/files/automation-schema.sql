@@ -36,6 +36,22 @@ CREATE TABLE automation.app_catalog (
     added_at  timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE automation.ipad_app (
+    serial_number text NOT NULL,
+    adam_id       text NOT NULL REFERENCES automation.app_catalog (adam_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    added_at      timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (serial_number, adam_id)
+);
+
+CREATE TABLE automation.ipad_app_ist (
+    enrollment_id text NOT NULL,
+    bundle_id     text NOT NULL,
+    name          text NOT NULL,
+    version       text,
+    seen_at       timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (enrollment_id, bundle_id)
+);
+
 CREATE TABLE automation.expiry_notice (
     item      text NOT NULL,
     expiry    date NOT NULL,
@@ -52,9 +68,10 @@ CREATE TABLE automation.alert_state (
 );
 
 CREATE TABLE automation.ipad_config (
-    key             text PRIMARY KEY,
-    name            text NOT NULL UNIQUE,
-    shutdown_weekly boolean NOT NULL DEFAULT false
+    key               text PRIMARY KEY,
+    name              text NOT NULL UNIQUE,
+    shutdown_weekly   boolean NOT NULL DEFAULT false,
+    remove_extra_apps boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE automation.ipad_group (
@@ -98,6 +115,17 @@ SELECT ec.enrollment_id, ec.serial_number, ec.config_key, cp.profile_name
 FROM automation.enrollment_config ec
 JOIN automation.config_profile cp ON cp.config_key = ec.config_key;
 
+CREATE VIEW automation.allowlist_app AS
+SELECT ca.adam_id
+FROM automation.config_app ca
+JOIN automation.config_profile cp ON cp.config_key = ca.config_key AND cp.profile_name = 'app-allowlist'
+UNION
+SELECT ia.adam_id
+FROM automation.ipad_app ia
+JOIN automation.ipad i ON i.serial_number = ia.serial_number AND i.enabled
+JOIN automation.ipad_group g ON g.key = i.group_key
+JOIN automation.config_profile cp ON cp.config_key = g.config_key AND cp.profile_name = 'app-allowlist';
+
 GRANT USAGE ON SCHEMA automation TO mdmauto;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA automation TO mdmauto;
 GRANT USAGE ON SCHEMA public TO mdmauto;
@@ -110,9 +138,9 @@ INSERT INTO automation.setting (key, value)
 VALUES ('dep_name', :'depname'),
        ('dep_profile_json', :'depprofile');
 
-INSERT INTO automation.ipad_config (key, name, shutdown_weekly)
-VALUES ('ausbildung-schwimmtraining', 'Ausbildung-Schwimmtraining', true),
-       ('small-config', 'Small Config', false);
+INSERT INTO automation.ipad_config (key, name, shutdown_weekly, remove_extra_apps)
+VALUES ('ausbildung-schwimmtraining', 'Ausbildung-Schwimmtraining', true, true),
+       ('small-config', 'Small Config', false, false);
 
 INSERT INTO automation.ipad_group (key, name, config_key)
 VALUES ('kleines-becken', 'Kleines Becken', 'ausbildung-schwimmtraining'),
@@ -146,7 +174,9 @@ VALUES ('1625396347', 'ntfy', 'io.heckel.ntfy', '{}'::jsonb),
        ('1659881569', 'DLRG Trainer', 'app.dlrg.trainer', '{}'::jsonb),
        ('1113153706', 'Microsoft Teams', 'com.microsoft.skype.teams', '{}'::jsonb),
        ('1137397744', 'Bitwarden Passwortmanager', 'com.8bit.bitwarden', jsonb_build_object('baseEnvironmentUrl', 'https://vault-tech.pkr-lab.de')),
-       ('1257222717', 'Mattermost', 'com.mattermost.rnbeta', '{}'::jsonb);
+       ('1257222717', 'Mattermost', 'com.mattermost.rn', '{}'::jsonb);
+
+INSERT INTO automation.setting (key, value) VALUES ('abgleich_entfernen', 'nein');
 
 INSERT INTO automation.profile_state (name, template, params)
 SELECT 'app-allowlist',
