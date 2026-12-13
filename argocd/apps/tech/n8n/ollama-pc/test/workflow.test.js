@@ -138,8 +138,21 @@ test('Entwurf: Leerzeile nach Anrede und Dank, ohne Grußformel und Signatur, di
   assert.ok(e.entwurfHtml.endsWith('</p>'));
 });
 
+test('Entwurf: zwischen den Absätzen steht im HTML eine leere Zeile, weil Zammad Absätzen im Editor und in der Mail keinen Abstand gibt', () => {
+  const e = extrahieren();
+  assert.equal(
+    e.entwurfHtml,
+    '<p>Guten Tag Lena Fischer,</p><p><br></p><p>vielen Dank für Ihre Nachricht.</p><p><br></p><p>Den Upload-Link finden Sie hier:<br>[KURSLINK: CrashKurs]</p>',
+  );
+  assert.equal(e.notizHtml, e.entwurfHtml);
+  const einAbsatz = extrahieren('Guten Tag,\nkurze Antwort.');
+  assert.ok(!einAbsatz.entwurfHtml.startsWith('<p><br></p>'), einAbsatz.entwurfHtml);
+  assert.ok(!einAbsatz.entwurfHtml.endsWith('<p><br></p>'), einAbsatz.entwurfHtml);
+});
+
 test('Entwurf: ist die Signatur eingeschaltet, steht sie zeilenweise mit dem Namen der Ausbildung darunter', () => {
   const e = mitSignatur();
+  assert.ok(e.entwurfHtml.includes('[KURSLINK: CrashKurs]</p><p><br></p><p><br></p><div>'), e.entwurfHtml);
   assert.ok(e.entwurfHtml.includes('<div>Mit freundlichen Grüßen</div><div><br></div><div>Daniela Saxer</div>'));
   assert.ok(!e.entwurfHtml.includes('DLRG OG Andernach e.V.</div><div><br></div><div>--'));
   const andere = mitSignatur(ANTWORT, { ...ticket, group_id: 5 });
