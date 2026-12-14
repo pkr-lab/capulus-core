@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/alert-caller
-  tag: "sha-ee8efe4b"
+  tag: "sha-8e8584c1"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
