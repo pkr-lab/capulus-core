@@ -17,10 +17,10 @@
     "lauf": "npm run build && node dist/isc-rechnungs-bot/scripts/lauf.js"
   },
   "dependencies": {
-    "playwright": "1.65.2"
+    "playwright": "1.66.0"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2"
   }
 }
