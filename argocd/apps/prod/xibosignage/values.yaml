@@ -51,7 +51,7 @@ memcached:
   image:
     repository: memcached
     pullPolicy: IfNotPresent
-    tag: "alpine@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d"
+    tag: "alpine@sha256:9924dbe5afe16c70bec5e61ff080891a2d7717c4b8ff0326982d0c3639dfd673"
   args: ["-m", "15"]
 
   resources:
