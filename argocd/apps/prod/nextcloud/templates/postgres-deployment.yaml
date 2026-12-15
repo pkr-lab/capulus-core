@@ -69,7 +69,7 @@ spec:
                   name: {{ .Values.secrets.name }}
                   key: db-password
             - name: PGDATA
-              value: /var/lib/postgresql/data/pgdata_pg18
+              value: /var/lib/postgresql/data/pgdata_pg19
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
