@@ -110,7 +110,7 @@ enroll:
 postgres:
   image:
     repository: postgres
-    tag: "17-alpine3.24@sha256:df4939fd88f9ee26401fafed5288c170bd5898da6bf640aa904192aed8f18c1c"
+    tag: "19-alpine3.24@sha256:49d9f0e13889c07cc04f112a627f3a8804eaf61a01048f646de94e54eca54a04"
   port: 5432
   resources:
     requests:
