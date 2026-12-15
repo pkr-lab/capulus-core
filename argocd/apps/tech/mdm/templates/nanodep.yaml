@@ -6,7 +6,7 @@ metadata:
   labels:
     {{- include "mdm.labels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicaCount.depserver }}
   selector:
     matchLabels:
       {{- include "mdm.selectorLabels" (dict "ctx" . "component" "depserver") | nindent 6 }}
@@ -86,7 +86,7 @@ metadata:
   labels:
     {{- include "mdm.labels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicaCount.depsyncer }}
   strategy:
     type: Recreate
   selector:
