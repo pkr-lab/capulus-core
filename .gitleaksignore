@@ -4,19 +4,24 @@
 # Format: <commit>:<datei>:<regel>:<zeile>   (docs/f-cicd-automatisierung/f0070-ci-lint.md)
 
 # --- Platzhalter in Doku-Beispielen (`curl -u publisher:<Passwort>`, Header-Beispiel) ---
-38755ee438a741c8f80a8fd45db150c0e830c965:docs/10-gotify.md:curl-auth-header:118
-49620da0ccb228d6ed5913896388887f5845fa43:docs/11-ntfy.md:curl-auth-user:142
-3e04f03a064024050ed6a4f59dd1a1a324dc3e87:docs/15-ntfy.md:curl-auth-user:141
-f041c5e75e659508197138d21e4943523d82a298:docs/1-benachrichtigungen/10010-ntfy.md:curl-auth-user:166
+4f7d752fecec257130caf9bbfa765e414540399b:docs/10-gotify.md:curl-auth-header:118
+f4993a621cac900912feb25c8e3f2d0df91c0a21:docs/11-ntfy.md:curl-auth-user:142
+cd334b473f71f777fbdc35b7fbb2d1bc79b0fa9d:docs/15-ntfy.md:curl-auth-user:141
+2da8552d78aee5e90c37f4d87459e0a21f69b1c5:docs/1-benachrichtigungen/10010-ntfy.md:curl-auth-user:166
 
 # --- Kein Geheimnis: oeffentliche `verification_key` (UUID) im PWA-Manifest von pacman ---
-8cefa6cebb098d435051c33950eef0db2c907ede:argocd/apps/workloads/pacman/src/web-app-manifest.json:generic-api-key:2
+ffc3f687aab7e640aa041fd0f7b65c291f77af3c:argocd/apps/workloads/pacman/src/web-app-manifest.json:generic-api-key:2
 
 # --- ECHTE ALTFUNDE, nur noch in der Git-Historie (im aktuellen Stand entfernt) ---
 # ACHTUNG: Sie liegen im oeffentlichen Repo und muessen als kompromittiert gelten, auch wenn sie
 # hier nicht mehr gemeldet werden. Zugehoerige Zugangsdaten rotieren, sofern noch in Benutzung.
 # OpenSSH-Private-Key der Banana Pi (Commit 2026-08-10, entfernt in 8625d54): Schluessel aus den
 # authorized_keys der Pis entfernen bzw. Paar neu erzeugen.
-9dea3e368f074e1d4ecfbdea1be7171f547e0b42:BananaPi:private-key:1
+2ba04e432c8bf5faaceaf3687753b2767160ac8e:BananaPi:private-key:1
 # MinIO-OIDC clientSecret in einer alten values.yaml (Klartext): Client in Authentik neu erzeugen.
-6626b2b1806320d6cb27c5a335774f7b17f041f0:argocd/apps/minio/values.yaml:generic-api-key:61
+1572eb868dfff289b635d53f55e0b3b1c18bc7b6:argocd/apps/minio/values.yaml:generic-api-key:61
+
+# --- Öffentliche Schlüssel-Fingerprints (GPG) in den Ansible-Defaults und Doku-Text dazu ---
+743c1b166b26e4219c38f2ba60398f52c6b2314c:ansible/roles/crowdsec/defaults/main.yml:generic-api-key:2
+743c1b166b26e4219c38f2ba60398f52c6b2314c:ansible/roles/tailscale/defaults/main.yml:generic-api-key:6
+0d39773de948232159a6e5209701249324626b69:docs/7-security-incidents/017-ansible-installer-ohne-integritaetspruefung.md:generic-api-key:58
