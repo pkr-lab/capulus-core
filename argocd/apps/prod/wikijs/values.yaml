@@ -107,6 +107,24 @@ postgresql:
 
   affinity: {}
 
+backup:
+  enabled: true
+  schedule: "30 3 * * *"
+  timezone: "Europe/Berlin"
+  suspend: false
+  storageClassName: nas
+  size: 20Gi
+  keep: 4
+  activeDeadlineSeconds: 3600
+  failedJobsHistoryLimit: 3
+  successfulJobsHistoryLimit: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
 networkPolicy:
   enabled: true
   extraIngressNamespaces:
