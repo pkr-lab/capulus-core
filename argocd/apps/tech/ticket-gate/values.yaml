@@ -4,7 +4,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/ticket-gate
-  tag: "sha-6836e245"
+  tag: "sha-e7e1247b"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
