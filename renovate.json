@@ -80,12 +80,13 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "Postgres-Major-Updates (alle Apps) kommen als Entwurfs-PR mit Warnhinweis: ein Major braucht pg_upgrade oder Dump/Restore, ein bloesser Tag-Wechsel laesst den Pod mit 'database files are incompatible with server' in den CrashLoop laufen. Der PR dient als Erinnerung, gemergt wird erst zusammen mit der Migration.",
+      "description": "Postgres-Major-Updates (alle Apps) entstehen erst nach Freigabe im Dependency Dashboard und dann als Entwurfs-PR mit Warnhinweis: ein Major braucht pg_upgrade oder Dump/Restore, ein bloesser Tag-Wechsel laesst den Pod mit 'database files are incompatible with server' in den CrashLoop laufen. Der PR dient als Erinnerung, gemergt wird erst zusammen mit der Migration.",
       "matchPackageNames": ["postgres", "ghcr.io/immich-app/postgres"],
       "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
       "draftPR": true,
       "addLabels": ["manuelle-migration"],
-      "prBodyNotes": ["⚠️ **Nicht einfach mergen.** Postgres-Major: vorher Dump/Restore oder pg_upgrade für diese App, sonst CrashLoop mit `database files are incompatible with server`."]
+      "prBodyNotes": ["⚠️ **Nicht einfach mergen.** Postgres-Major: vorher Dump/Restore oder pg_upgrade für diese App, sonst CrashLoop mit `database files are incompatible with server`. Vorgehen: https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/2-betrieb-hardware/20080-postgres-major-upgrade.md"]
     },
     {
       "description": "Group all Helm chart + image tag bumps for a single app into one PR instead of one PR per field.",
@@ -131,10 +132,11 @@
       "groupName": "argocd/apps/cloudflared"
     },
     {
-      "description": "Nextcloud app image paused: all_squash on the NFS 'nas' StorageClass breaks the container's chown-based upgrade rsync on every version mismatch between image and PVC (CrashLoopBackOff, see argocd/apps/prod/nextcloud/values.yaml and https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/3-apps-workloads/300b0-nextcloud.md#datenbank-major-upgrade-postgres-16--18). Updates kommen deshalb nur als Entwurfs-PR mit Warnhinweis.",
+      "description": "Nextcloud app image paused: all_squash on the NFS 'nas' StorageClass breaks the container's chown-based upgrade rsync on every version mismatch between image and PVC (CrashLoopBackOff, see argocd/apps/prod/nextcloud/values.yaml and https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/3-apps-workloads/300b0-nextcloud.md#datenbank-major-upgrade-postgres-16--18). Updates entstehen deshalb erst nach Freigabe im Dependency Dashboard und dann als Entwurfs-PR mit Warnhinweis.",
       "matchFileNames": ["argocd/apps/prod/nextcloud/values.yaml"],
       "matchPackageNames": ["nextcloud"],
       "groupName": "nextcloud-app-image",
+      "dependencyDashboardApproval": true,
       "draftPR": true,
       "addLabels": ["manuelle-migration"],
       "prBodyNotes": ["⚠️ **Nicht einfach mergen.** Nextcloud-Upgrades scheitern mit all_squash auf der NFS-StorageClass `nas` (chown im Upgrade-rsync, CrashLoopBackOff). Vorgehen siehe 300b0-nextcloud.md in pkr-lab-docs."]
