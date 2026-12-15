@@ -62,7 +62,7 @@ spec:
                 - -c
                 - |
                   set -eu
-                  apk add --no-cache postgresql17-client restic >/dev/null
+                  apk add --no-cache postgresql19-client restic >/dev/null
                   pg_dump -U postgres -Fc nanomdm > /stage/nanomdm.dump
                   pg_dump -U postgres -Fc nanodep > /stage/nanodep.dump
                   test -s /stage/nanomdm.dump
