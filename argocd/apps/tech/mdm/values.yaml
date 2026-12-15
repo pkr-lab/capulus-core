@@ -3,9 +3,9 @@ publicHost: mdm-prod.pkr-lab.de
 internalHost: mdm.prod.homeserver
 
 replicaCount:
-  nanomdm: 0
-  depserver: 0
-  depsyncer: 0
+  nanomdm: 1
+  depserver: 1
+  depsyncer: 1
 
 image:
   repository: ghcr.io/pkr-lab/mdm-scep
