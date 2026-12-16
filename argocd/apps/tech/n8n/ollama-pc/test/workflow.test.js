@@ -269,7 +269,7 @@ test('Notiz speichern: scheitert das Ticket-Update, legt ein Rückfall-Node die 
 
 test('Ticket-Suche: Zammad-Aussetzer werden wiederholt', () => {
   assert.equal(nodes['Offene Tickets suchen'].retryOnFail, true);
-  assert.equal(nodes['Offene Tickets suchen'].maxTries, 3);
+  assert.equal(nodes['Offene Tickets suchen'].maxTries, 5);
 });
 
 test('Workflow: alle Verbindungen zeigen auf vorhandene Nodes', () => {

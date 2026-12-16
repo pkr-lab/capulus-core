@@ -17,26 +17,55 @@
     {
       "id": "6e0648c8-5981-4e4a-aac2-c116f44d0e5c",
       "name": "Offene Tickets suchen",
-      "type": "n8n-nodes-base.zammad",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         7888,
         1232
       ],
       "parameters": {
-        "authentication": "basicAuth",
-        "resource": "ticket",
-        "operation": "getAll",
-        "returnAll": true
+        "url": "https://ticket.emue365.de/api/v1/tickets",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.length === 0 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 200
+            }
+          }
+        }
       },
       "credentials": {
-        "zammadBasicAuthApi": {
-          "id": "0M2CPfsvNq5Xdzfc",
-          "name": "Zammad ticket.emue365"
+        "httpHeaderAuth": {
+          "id": "DYSeqKzcJFVzUL04",
+          "name": "Zammad ticket.emue365 API-Token"
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
+      "maxTries": 5,
       "waitBetweenTries": 5000
     },
     {
