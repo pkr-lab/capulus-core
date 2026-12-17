@@ -72,6 +72,7 @@ Die CI (`.github/workflows/ci.yml`) hat fünf Pflicht-Jobs. Lokal verfügbar sin
 pip install -q pyyaml && python3 scripts/check-token-register.py    # ops/token-register.yaml
 (cd argocd/apps/tech/carplay-api/src && go build ./... && go vet ./... && go test ./... && go mod tidy -diff)
 (cd argocd/apps/tech/isc-news-bot && npm ci && npm test)
+(cd argocd/apps/tech/isc-abzeichen-bot && npm ci && npm test)
 (cd argocd/apps/tech/isc-manager-bot && npm ci && npm test)
 ```
 

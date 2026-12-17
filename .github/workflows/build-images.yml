@@ -40,6 +40,13 @@ on:
       - "argocd/apps/tech/isc-rechnungs-bot/src/**"
       - "argocd/apps/tech/isc-rechnungs-bot/test/**"
       - "argocd/apps/tech/isc-rechnungs-bot/scripts/**"
+      - "argocd/apps/tech/isc-abzeichen-bot/Dockerfile"
+      - "argocd/apps/tech/isc-abzeichen-bot/Dockerfile.dockerignore"
+      - "argocd/apps/tech/isc-abzeichen-bot/package.json"
+      - "argocd/apps/tech/isc-abzeichen-bot/package-lock.json"
+      - "argocd/apps/tech/isc-abzeichen-bot/tsconfig.json"
+      - "argocd/apps/tech/isc-abzeichen-bot/src/**"
+      - "argocd/apps/tech/isc-abzeichen-bot/test/**"
   pull_request:
     branches: [main]
     paths:
@@ -79,12 +86,19 @@ on:
       - "argocd/apps/tech/isc-rechnungs-bot/src/**"
       - "argocd/apps/tech/isc-rechnungs-bot/test/**"
       - "argocd/apps/tech/isc-rechnungs-bot/scripts/**"
+      - "argocd/apps/tech/isc-abzeichen-bot/Dockerfile"
+      - "argocd/apps/tech/isc-abzeichen-bot/Dockerfile.dockerignore"
+      - "argocd/apps/tech/isc-abzeichen-bot/package.json"
+      - "argocd/apps/tech/isc-abzeichen-bot/package-lock.json"
+      - "argocd/apps/tech/isc-abzeichen-bot/tsconfig.json"
+      - "argocd/apps/tech/isc-abzeichen-bot/src/**"
+      - "argocd/apps/tech/isc-abzeichen-bot/test/**"
   workflow_dispatch:
     inputs:
       app:
         description: "App neu bauen (all = alle drei, z.B. nach einem reinen Base-Image-Update ohne Dateiänderung)"
         type: choice
-        options: [all, carplay-api, ticket-gate, n8n, isc-news-bot, isc-manager-bot, isc-rechnungs-bot, alert-caller]
+        options: [all, carplay-api, ticket-gate, n8n, isc-news-bot, isc-manager-bot, isc-rechnungs-bot, isc-abzeichen-bot, alert-caller]
         default: all
 
 permissions:
@@ -139,6 +153,13 @@ jobs:
             values: argocd/apps/tech/isc-rechnungs-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-rechnungs-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-rechnungs-bot
+          - app: isc-abzeichen-bot
+            path: argocd/apps/tech/isc-abzeichen-bot
+            context: argocd/apps/tech
+            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test
+            values: argocd/apps/tech/isc-abzeichen-bot/values.yaml
+            dockerfile: argocd/apps/tech/isc-abzeichen-bot/Dockerfile
+            image: ghcr.io/pkr-lab/isc-abzeichen-bot
           - app: alert-caller
             path: argocd/apps/tech/alert-caller
             values: argocd/apps/tech/alert-caller/values.yaml

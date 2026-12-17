@@ -1,0 +1,25 @@
+{
+  "name": "isc-abzeichen-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HTTP-API, die die an einem Tag abgenommenen Abzeichen aus der Urkunden-App des DLRG ISC per headless Chromium (Playwright) liest",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test --test-concurrency=1 dist/isc-abzeichen-bot/test/unit/*.test.js dist/isc-abzeichen-bot/test/e2e/*.test.js",
+    "test:unit": "npm run build && node --test dist/isc-abzeichen-bot/test/unit/*.test.js",
+    "test:e2e": "npm run build && node --test --test-concurrency=1 dist/isc-abzeichen-bot/test/e2e/*.test.js",
+    "start": "node dist/isc-abzeichen-bot/src/main.js"
+  },
+  "dependencies": {
+    "playwright": "1.66.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  }
+}

@@ -749,6 +749,36 @@
   owner: peter
   blast_radius: "Bearer-Token der API isc-rechnungs-bot: wer es hat, kann ueber den Dienst Rechnungen, Zahlungserinnerungen und Mahnungen in freigegebenen Seminaren ausloesen. Nur n8n kennt es (Header-Auth-Credential)."
 
+- id: isc-abzeichen-bot-isc-login
+  service: isc-abzeichen-bot
+  kind: password
+  stored_in:
+    - argocd/apps/tech/isc-abzeichen-bot/templates/sealedsecret.yaml
+  issued: "2026-12-17"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300z0-isc-abzeichen-bot.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Zugang zum ISC-Account der OG Andernach: liest Urkunden mit Namen und Geburtsdaten. Konto mit Leserechten fuer die Urkunden-App verwenden."
+
+- id: isc-abzeichen-bot-api-token
+  service: isc-abzeichen-bot
+  kind: api-token
+  stored_in:
+    - argocd/apps/tech/isc-abzeichen-bot/templates/sealedsecret.yaml
+  issued: "2026-12-17"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300z0-isc-abzeichen-bot.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Bearer-Token der API isc-abzeichen-bot: wer es hat, kann ueber den Dienst die Abnahmen eines Tages mit Namen und Geburtsdaten lesen. Nur n8n kennt es (Header-Auth-Credential)."
+
 - id: alert-caller-sip-password
   service: alert-caller
   kind: password

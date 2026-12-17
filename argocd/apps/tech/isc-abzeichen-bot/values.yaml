@@ -1,0 +1,86 @@
+---
+replicaCount: 0
+
+image:
+  repository: ghcr.io/pkr-lab/isc-abzeichen-bot
+  tag: "sha-0000000"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: ghcr-pull
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 8080
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1536Mi
+
+tmpSizeLimit: 512Mi
+
+livenessProbe:
+  initialDelaySeconds: 10
+  periodSeconds: 30
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+readinessProbe:
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+config:
+  iscBaseUrl: "https://dlrg.net"
+  gliederungEdv: "1002011"
+  laufTimeoutMs: "150000"
+  stepTimeoutMs: "30000"
+  lockWaitMs: "60000"
+
+n8nNamespace: n8n
+n8nPodName: n8n
+uptimeKumaNamespace: uptime-kuma
+uptimeKumaPodName: uptime-kuma
+
+secrets:
+  enabled: false
+  name: isc-abzeichen-bot-secrets
+  encryptedData:
+    ISC_USERNAME: ""
+    ISC_PASSWORD: ""
+    API_TOKEN: ""
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

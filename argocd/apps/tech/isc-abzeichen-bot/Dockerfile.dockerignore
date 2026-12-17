@@ -1,0 +1,9 @@
+*
+!isc-abzeichen-bot/package.json
+!isc-abzeichen-bot/package-lock.json
+!isc-abzeichen-bot/tsconfig.json
+!isc-abzeichen-bot/src
+!isc-abzeichen-bot/test
+!isc-news-bot/package.json
+!isc-news-bot/src
+!isc-news-bot/test

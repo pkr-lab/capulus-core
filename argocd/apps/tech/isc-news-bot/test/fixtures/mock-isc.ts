@@ -53,6 +53,7 @@ export type MockOptions = {
   startNewsId?: number;
   urkunden?: unknown[];
   urkundenOhneService?: boolean;
+  urkundenDetails?: Record<string, unknown>;
 };
 
 export type MockIsc = {
@@ -380,6 +381,10 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
       req.on("end", () => {
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { aktion?: string; data?: unknown };
         urkundenAnfragen.push(body);
+        if (body.aktion === "ladeUrkunde") {
+          const detail = options.urkundenDetails?.[String((body.data as { qualiUid?: number }).qualiUid)];
+          return detail === undefined ? sendJson(404, { messages: ["Unbekannte Urkunde"] }) : sendJson(200, detail);
+        }
         if (body.aktion !== "ladeUrkundenListe") return sendJson(400, { messages: ["Unbekannte Aktion"] });
         return sendJson(200, options.urkunden ?? []);
       });
