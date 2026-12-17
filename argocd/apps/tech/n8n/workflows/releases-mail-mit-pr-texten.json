@@ -552,8 +552,8 @@
       "alwaysOutputData": true
     },
     {
-      "id": "2ea39cee-d9f6-50b2-83d5-4008c0c06dbb",
-      "name": "Sammel: Projektliste laden",
+      "id": "af5f1916-4a74-5db6-b1ff-4635f8c185ce",
+      "name": "Sammel: Repoliste laden",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -562,7 +562,7 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "https://api.github.com/repos/pkr-lab/website/contents/data/projects.json",
+        "url": "https://api.github.com/users/pkr-lab/repos?type=owner&per_page=100",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -574,7 +574,7 @@
             },
             {
               "name": "Accept",
-              "value": "application/vnd.github.raw+json"
+              "value": "application/vnd.github+json"
             },
             {
               "name": "X-GitHub-Api-Version",
@@ -610,7 +610,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const roh = $input.first().json.data;\nconst projekte = typeof roh === 'string' ? JSON.parse(roh) : roh;\nif (!Array.isArray(projekte)) throw new Error('projects.json ist keine Liste');\nconst repos = [...new Set(projekte.map((projekt) => String(projekt.repo || '').trim()).filter((repo) => /^[A-Za-z0-9._-]+$/.test(repo)))];\nif (repos.length === 0) throw new Error('Keine Repos in projects.json');\nreturn repos.map((repo) => ({ json: { repo: 'pkr-lab/' + repo } }));"
+        "jsCode": "const roh = $input.first().json.data;\nconst liste = typeof roh === 'string' ? JSON.parse(roh) : roh;\nif (!Array.isArray(liste)) throw new Error('Repoliste nicht lesbar: ' + String(roh).slice(0, 200));\nif (liste.length >= 100) throw new Error('100 oder mehr Repos, die Liste ist nicht mehr vollständig');\nconst repos = liste\n  .filter((repo) => !repo.private && !repo.fork)\n  .map((repo) => repo.full_name)\n  .sort((a, b) => a.localeCompare(b));\nif (!repos.length) throw new Error('Keine Repos gefunden');\nreturn repos.map((repo) => ({ json: { repo } }));"
       }
     },
     {
@@ -894,7 +894,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ model: 'gemma3:27b-it-q8_0', stream: false, keep_alive: '5m', options: { num_ctx: 16384, temperature: 0.2 }, messages: $json.nachrichten }) }}",
         "options": {
-          "timeout": 420000,
+          "timeout": 1800000,
           "batching": {
             "batch": {
               "batchSize": 1,
@@ -917,7 +917,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const zeitraum = $('Sammel: Fällig?').first().json;\nconst repos = $('Sammel: Commits gruppieren').all().map((item) => item.json);\nconst antworten = $input.all().map((item) => item.json);\nconst abschnitte = repos.map((eintrag, index) => {\n  if (!eintrag.commits.length) return '';\n  const antwort = String((antworten[index] && antworten[index].message && antworten[index].message.content) || '').trim();\n  const text = antwort || eintrag.commits.slice(0, 15).map((commit) => '- ' + commit.zeile).join('\\n');\n  return eintrag.repo + ':\\n' + text.slice(0, 2000);\n}).filter(Boolean);\nconst nachrichten = [\n  { role: 'system', content: 'Du schreibst die Gesamtzusammenfassung eines Sammelrelease. Antworte auf Deutsch mit 3 bis 5 Sätzen Fließtext ohne Überschrift und ohne Aufzählung. Nenne nur Fakten aus den Angaben, keine Secrets.' },\n  { role: 'user', content: 'Zeitraum ' + zeitraum.von.slice(0, 10) + ' bis ' + zeitraum.bis.slice(0, 10) + '\\n\\n' + (abschnitte.join('\\n\\n') || 'Nur Dependency-Updates und Releases.').slice(0, 30000) },\n];\nreturn [{ json: { nachrichten } }];"
+        "jsCode": "const zeitraum = $('Sammel: Fällig?').first().json;\nconst repos = $('Sammel: Commits gruppieren').all().map((item) => item.json);\nconst antworten = $input.all().map((item) => item.json);\nconst abschnitte = repos.map((eintrag, index) => {\n  if (!eintrag.commits.length) return '';\n  const antwort = String((antworten[index] && antworten[index].message && antworten[index].message.content) || '').trim();\n  const text = antwort || eintrag.commits.slice(0, 15).map((commit) => '- ' + commit.zeile).join('\\n');\n  return eintrag.repo + ':\\n' + text.slice(0, 1500);\n}).filter(Boolean);\nconst nachrichten = [\n  { role: 'system', content: 'Du schreibst die Gesamtzusammenfassung eines Sammelrelease. Antworte auf Deutsch mit 3 bis 5 Sätzen Fließtext ohne Überschrift und ohne Aufzählung. Nenne nur Fakten aus den Angaben, keine Secrets.' },\n  { role: 'user', content: 'Zeitraum ' + zeitraum.von.slice(0, 10) + ' bis ' + zeitraum.bis.slice(0, 10) + '\\n\\n' + (abschnitte.join('\\n\\n') || 'Nur Dependency-Updates und Releases.').slice(0, 30000) },\n];\nreturn [{ json: { nachrichten } }];"
       }
     },
     {
@@ -1183,7 +1183,7 @@
         320
       ],
       "parameters": {
-        "content": "## Sammelrelease alle 40 Tage\n\nLaeuft taeglich um 5:40 und tut nur etwas, wenn die neueste Datei `releases/YYYY-MM-DD.md` in pkr-lab/docs mindestens 40 Tage alt ist und kein PR `docs(releases): Sammelrelease …` offen ist. Dann laedt der Zweig die Commits aller Repos aus `projects.json` vom Standard-Branch, laesst sie vom Ollama-PC zusammenfassen, legt Branch, Datei und Pull Request in pkr-lab/docs an und schickt eine Mail mit dem Link. Ohne Ollama enthaelt die Datei trotzdem alle Commits.\n\n**Credential** `GitHub API (Release-Docs)`: Token nur fuer pkr-lab/docs, Contents und Pull requests schreiben. Nach dem Import in allen Nodes auswaehlen, in denen sie steht.",
+        "content": "## Sammelrelease alle 40 Tage\n\nLaeuft taeglich um 5:40 und tut nur etwas, wenn die neueste Datei `releases/YYYY-MM-DD.md` in pkr-lab/docs mindestens 40 Tage alt ist und kein PR `docs(releases): Sammelrelease …` offen ist. Dann laedt der Zweig die Commits aller oeffentlichen Repos von pkr-lab vom Standard-Branch, laesst sie vom Ollama-PC zusammenfassen, legt Branch, Datei und Pull Request in pkr-lab/docs an und schickt eine Mail mit dem Link. Ohne Ollama enthaelt die Datei trotzdem alle Commits.\n\n**Credential** `GitHub API (Release-Docs)`: Token nur fuer pkr-lab/docs, Contents und Pull requests schreiben. Nach dem Import in allen Nodes auswaehlen, in denen sie steht.",
         "width": 560,
         "height": 320
       }
@@ -1367,7 +1367,7 @@
         ]
       ]
     },
-    "Sammel: Projektliste laden": {
+    "Sammel: Repoliste laden": {
       "main": [
         [
           {
@@ -1565,7 +1565,7 @@
         ],
         [
           {
-            "node": "Sammel: Projektliste laden",
+            "node": "Sammel: Repoliste laden",
             "type": "main",
             "index": 0
           }
@@ -1587,7 +1587,7 @@
       "main": [
         [
           {
-            "node": "Sammel: Projektliste laden",
+            "node": "Sammel: Repoliste laden",
             "type": "main",
             "index": 0
           }
