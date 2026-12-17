@@ -11,7 +11,7 @@
         -360
       ],
       "parameters": {
-        "content": "## Releases: Mail mit PR-Texten\n\nPrueft stuendlich die GitHub-Releases aller Repos aus `data/projects.json` der Website (pkr-lab/website) und schickt je neuem Release eine HTML-Mail ueber `Publish: Benachrichtigung` an peter.kretzer@dlrg.org. Die Mail enthaelt die Release-Notes und den vollen Text jedes Pull Requests, der seit dem vorigen Release gemergt wurde. Der Node `Mails bauen` zerlegt den Markdown der PRs selbst und baut daraus das Mail-HTML (PR-Kaesten, Ueberschriften, Listen, Code) und eine fertige Adaptive Card (`teamsKarte`, auf etwa 22 KB begrenzt). Publish haengt die Karte versteckt an die Mail, der Power-Automate-Flow 1002011-News-Chat postet sie unveraendert. Renovate-PRs stehen nur als Titel unter Abhaengigkeiten.\n\nBeim ersten Lauf je Repo werden die vorhandenen Releases nur gemerkt. Ein Release gilt erst nach dem Versand als gesehen, ein Fehler davor fuehrt zu einem neuen Versuch im naechsten Lauf. Zustand nur bei aktivem Workflow gespeichert.",
+        "content": "## Releases: Mail mit PR-Texten\n\nPrueft stuendlich die GitHub-Releases aller Repos aus `data/projects.json` der Website (pkr-lab/website) und schickt je neuem Release eine HTML-Mail ueber `Publish: Benachrichtigung` an peter.kretzer@dlrg.org. Die Mail enthaelt die Release-Notes und den vollen Text jedes Pull Requests, der seit dem vorigen Release gemergt wurde. Der Node `Mails bauen` zerlegt den Markdown der PRs selbst und baut daraus das Mail-HTML (PR-Kaesten, Ueberschriften, Listen, Code) und eine fertige Adaptive Card (`teamsKarte`, auf etwa 22 KB begrenzt). Publish haengt die Karte versteckt an die Mail, der Power-Automate-Flow 1002011-News-Chat postet sie unveraendert. Renovate-PRs stehen nur als Titel unter Abhaengigkeiten.\n\nBeim ersten Lauf je Repo werden die vorhandenen Releases nur gemerkt. Ein Release gilt erst nach dem Versand als gesehen, ein Fehler davor fuehrt zu einem neuen Versuch im naechsten Lauf. Zustand nur bei aktivem Workflow gespeichert. Die zweite Reihe erzeugt alle 40 Tage ein Sammelrelease, siehe Notiz `Hinweise Sammelrelease`.",
         "width": 560,
         "height": 320
       }
@@ -338,6 +338,855 @@
         "mode": "runOnceForAllItems",
         "jsCode": "const zustand = $getWorkflowStaticData('global');\nzustand.gesehen = zustand.gesehen || {};\nfor (const release of $('Neue Releases').all().map((item) => item.json)) {\n  const liste = zustand.gesehen[release.repo] || [];\n  if (!liste.includes(release.tag)) liste.push(release.tag);\n  zustand.gesehen[release.repo] = liste.slice(-30);\n}\nreturn [{ json: { gemerkt: $('Neue Releases').all().length } }];"
       }
+    },
+    {
+      "id": "903e5322-73a7-5984-825f-076905e4233f",
+      "name": "Sammel: Täglich",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        700
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "40 5 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1c48d26c-f359-5d36-b0dc-f60c70c0904c",
+      "name": "Sammel: Release-Ordner laden",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        700
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "file",
+        "operation": "list",
+        "filePath": "releases",
+        "owner": {
+          "__rl": true,
+          "value": "pkr-lab",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "docs",
+          "mode": "name"
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "RELEASE-DOCS-GITHUB",
+          "name": "GitHub API (Release-Docs)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "bc616f9b-432d-5b70-825e-21af8380ec34",
+      "name": "Sammel: Offene PRs laden",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        700
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "repository",
+        "operation": "getPullRequests",
+        "returnAll": false,
+        "limit": 50,
+        "getRepositoryPullRequestsFilters": {
+          "state": "open"
+        },
+        "owner": {
+          "__rl": true,
+          "value": "pkr-lab",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "docs",
+          "mode": "name"
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "RELEASE-DOCS-GITHUB",
+          "name": "GitHub API (Release-Docs)"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8f28060e-b8d2-555c-bfa1-c601623b7627",
+      "name": "Sammel: Fällig?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const DOCS_REPO = 'pkr-lab/docs';\nconst ORDNER = 'releases';\nconst TAGE = 40;\nconst PR_PRAEFIX = 'docs(releases): Sammelrelease';\nconst TAG_MS = 86400000;\n\nconst ordner = $('Sammel: Release-Ordner laden').all().map((item) => item.json);\nconst prs = $('Sammel: Offene PRs laden').all().map((item) => item.json);\n\nconst prFehler = prs.find((pr) => pr.error);\nif (prFehler) throw new Error('Offene PRs in ' + DOCS_REPO + ' nicht lesbar: ' + JSON.stringify(prFehler.error).slice(0, 200));\nconst ordnerFehler = ordner.find((eintrag) => eintrag.error && !/404|could not be found|not found/i.test(JSON.stringify(eintrag.error)));\nif (ordnerFehler) throw new Error('Ordner ' + ORDNER + ' in ' + DOCS_REPO + ' nicht lesbar: ' + JSON.stringify(ordnerFehler.error).slice(0, 200));\n\nif (prs.some((pr) => String(pr.title || '').startsWith(PR_PRAEFIX))) return [];\n\nconst heute = new Date().toISOString().slice(0, 10);\nconst letzte = ordner\n  .map((eintrag) => String(eintrag.name || '').match(/^(\\d{4}-\\d{2}-\\d{2})\\.md$/))\n  .filter(Boolean)\n  .map((treffer) => treffer[1])\n  .sort()\n  .pop();\nconst abstand = (von) => Math.round((Date.parse(heute) - Date.parse(von)) / TAG_MS);\nif (letzte && abstand(letzte) < TAGE) return [];\n\nconst vonDatum = letzte || new Date(Date.parse(heute) - TAGE * TAG_MS).toISOString().slice(0, 10);\nreturn [{\n  json: {\n    docsRepo: DOCS_REPO,\n    datei: ORDNER + '/' + heute + '.md',\n    branch: 'docs/sammelrelease-' + heute,\n    datum: heute,\n    von: vonDatum + 'T00:00:00Z',\n    bis: heute + 'T00:00:00Z',\n    tage: abstand(vonDatum),\n    prPraefix: PR_PRAEFIX,\n  },\n}];"
+      }
+    },
+    {
+      "id": "a7bef245-248e-53fc-8c8b-ac4ce7b1ab96",
+      "name": "Sammel: Ollama erreichbar?",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        960,
+        700
+      ],
+      "parameters": {
+        "command": "node /opt/ollama-pc/cli.js probe"
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "171fb8bb-9c62-5a72-80fe-fd0423119d00",
+      "name": "Sammel: PC schläft?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        700
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e531d700-1242-5280-9d2c-959e6052f9a6",
+              "leftValue": "={{ !String($json.stdout).includes('\"up\":true') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "302845d6-8197-5639-9759-6ee760d41680",
+      "name": "Sammel: Ollama-PC wecken",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        840
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://carplay-api.prod.homeserver/api/power/wake",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: 'ollama-pc' }) }}",
+        "options": {
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "qw2XzzCvd5uEKb0e",
+          "name": "carplay-api API Token"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "905b61db-372e-545e-890a-0086ec38d9d0",
+      "name": "Sammel: Ollama bereit",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        840
+      ],
+      "parameters": {
+        "command": "node /opt/ollama-pc/cli.js wake"
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af5f1916-4a74-5db6-b1ff-4635f8c185ce",
+      "name": "Sammel: Repoliste laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        700
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/users/pkr-lab/repos?type=owner&per_page=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "9ab7a7c5-0df2-503d-8055-15d474732e6c",
+      "name": "Sammel: Repos bestimmen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const roh = $input.first().json.data;\nconst liste = typeof roh === 'string' ? JSON.parse(roh) : roh;\nif (!Array.isArray(liste)) throw new Error('Repoliste nicht lesbar: ' + String(roh).slice(0, 200));\nif (liste.length >= 100) throw new Error('100 oder mehr Repos, die Liste ist nicht mehr vollständig');\nconst repos = liste\n  .filter((repo) => !repo.private && !repo.fork)\n  .map((repo) => repo.full_name)\n  .sort((a, b) => a.localeCompare(b));\nif (!repos.length) throw new Error('Keine Repos gefunden');\nreturn repos.map((repo) => ({ json: { repo } }));"
+      }
+    },
+    {
+      "id": "1e3799d8-a715-599c-86ec-de5719a68670",
+      "name": "Sammel: Releases laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        700
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/releases?per_page=100",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !Array.isArray($response.body) || $response.body.length < 100 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 30
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6d8c0cea-4358-5177-ae18-4c4ee248c279",
+      "name": "Sammel: Repos weiterreichen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Sammel: Repos bestimmen').all().map((item) => ({ json: item.json }));"
+      }
+    },
+    {
+      "id": "72dac8f1-d76d-58bb-a408-9a72d795be75",
+      "name": "Sammel: Commits laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        700
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/{{ $json.repo }}/commits",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !Array.isArray($response.body) || $response.body.length < 100 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 30
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "since",
+              "value": "={{ $('Sammel: Fällig?').first().json.von }}"
+            },
+            {
+              "name": "per_page",
+              "value": "100"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8bb2f9e8-4f51-5a7a-9143-5752f1c9143f",
+      "name": "Sammel: Stände bestimmen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const zeitraum = $('Sammel: Fällig?').first().json;\nconst repos = $('Sammel: Repos bestimmen').all().map((item) => item.json.repo);\nconst GRENZE = 3000;\nconst gruppen = new Map(repos.map((repo) => [repo.toLowerCase(), { repo, alle: new Map() }]));\n\n$input.all().forEach((item) => {\n  const commit = item.json;\n  if (!commit.sha) {\n    if (!commit.message || /repository is empty/i.test(commit.message)) return;\n    const paar = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n    const repo = paar && repos[paar.item] ? repos[paar.item] : 'unbekanntes Repo';\n    throw new Error('Commits von ' + repo + ' nicht lesbar: ' + String(commit.message).slice(0, 200));\n  }\n  const treffer = String(commit.html_url || '').match(/github\\.com\\/([^/]+\\/[^/]+)\\/commit\\//);\n  const gruppe = treffer && gruppen.get(treffer[1].toLowerCase());\n  if (gruppe) gruppe.alle.set(commit.sha, commit);\n});\n\nconst datum = (commit) => Date.parse(commit.commit.committer.date);\nconst erster = (commit) => ((commit.parents || [])[0] || {}).sha;\nconst bis = Date.parse(zeitraum.bis);\nconst ergebnis = [];\nfor (const { repo, alle } of gruppen.values()) {\n  if (!alle.size) continue;\n  if (alle.size >= GRENZE) throw new Error(repo + ': mehr als ' + GRENZE + ' Commits seit ' + zeitraum.von);\n  const eltern = new Set([...alle.values()].flatMap((commit) => (commit.parents || []).map((elter) => elter.sha)));\n  let kopf = [...alle.values()].filter((commit) => !eltern.has(commit.sha)).sort((a, b) => datum(b) - datum(a))[0];\n  while (kopf && datum(kopf) >= bis && alle.has(erster(kopf))) kopf = alle.get(erster(kopf));\n  if (!kopf || datum(kopf) >= bis) continue;\n  let unten = kopf;\n  while (alle.has(erster(unten))) unten = alle.get(erster(unten));\n  ergebnis.push({ json: { repo, basis: erster(unten) || '', kopf: kopf.sha } });\n}\nreturn ergebnis;"
+      }
+    },
+    {
+      "id": "65a0fa58-784b-55b8-a54c-9c85ba89b002",
+      "name": "Sammel: Vergleich laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        700
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/' + $json.repo + ($json.basis ? '/compare/' + $json.basis + '...' + $json.kopf : '/commits?sha=' + $json.kopf) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ (Array.isArray($response.body) ? $response.body : $response.body.commits || []).length < 100 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 30
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "100"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7b564cb9-ca65-525c-bc67-76d264bb4bb2",
+      "name": "Sammel: Commits gruppieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const zeitraum = $('Sammel: Fällig?').first().json;\nconst repos = $('Sammel: Repos bestimmen').all().map((item) => item.json.repo);\nconst gruppen = new Map(repos.map((repo) => [repo.toLowerCase(), { repo, roh: new Map() }]));\n\nconst vergleiche = $('Sammel: Stände bestimmen').all().map((item) => item.json.repo);\n$input.all().forEach((item) => {\n  const antwort = item.json;\n  const commits = antwort.sha ? [antwort] : antwort.commits;\n  if (!Array.isArray(commits)) {\n    if (!antwort.message) return;\n    const paar = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n    const repo = paar && vergleiche[paar.item] ? vergleiche[paar.item] : 'unbekanntes Repo';\n    throw new Error('Vergleich von ' + repo + ' nicht lesbar: ' + String(antwort.message).slice(0, 200));\n  }\n  for (const commit of commits) {\n    const treffer = String(commit.html_url || '').match(/github\\.com\\/([^/]+\\/[^/]+)\\/commit\\//);\n    const gruppe = treffer && gruppen.get(treffer[1].toLowerCase());\n    if (gruppe) gruppe.roh.set(commit.sha, commit);\n  }\n});\n\nconst sauber = (wert) => String(wert || '')\n  .replace(/gh[pousr]_[A-Za-z0-9]{16,}/g, '[entfernt]')\n  .replace(/github_pat_[A-Za-z0-9_]{16,}/g, '[entfernt]')\n  .replace(/eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]+/g, '[entfernt]')\n  .replace(/@(?=[A-Za-z0-9])/g, '@​');\nconst ersteZeile = (commit) => String((commit.commit && commit.commit.message) || '').split('\\n')[0].trim();\n\nconst prNummern = (alle) => {\n  const eltern = new Set([...alle.values()].flatMap((commit) => (commit.parents || []).map((elter) => elter.sha)));\n  const hauptlinie = new Set();\n  let kopf = [...alle.values()].find((commit) => !eltern.has(commit.sha));\n  while (kopf && !hauptlinie.has(kopf.sha)) {\n    hauptlinie.add(kopf.sha);\n    kopf = alle.get(((kopf.parents || [])[0] || {}).sha);\n  }\n  const nummern = new Map();\n  for (const commit of alle.values()) {\n    const merge = ersteZeile(commit).match(/^Merge pull request #(\\d+)\\b/);\n    if (!merge) continue;\n    const offen = (commit.parents || []).slice(1).map((elter) => elter.sha);\n    while (offen.length) {\n      const sha = offen.pop();\n      if (!alle.has(sha) || hauptlinie.has(sha) || nummern.has(sha)) continue;\n      nummern.set(sha, Number(merge[1]));\n      offen.push(...(alle.get(sha).parents || []).map((elter) => elter.sha));\n    }\n  }\n  return nummern;\n};\n\nconst veroeffentlicht = new Map();\n$('Sammel: Releases laden').all().forEach((item) => {\n  const release = item.json;\n  if (!release.tag_name) {\n    if (!release.message) return;\n    const paar = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n    const repo = paar && repos[paar.item] ? repos[paar.item] : 'unbekanntes Repo';\n    throw new Error('Releases von ' + repo + ' nicht lesbar: ' + String(release.message).slice(0, 200));\n  }\n  const treffer = String(release.html_url || '').match(/github\\.com\\/([^/]+\\/[^/]+)\\/releases\\//);\n  if (!treffer || release.draft || release.prerelease) return;\n  const zeit = Date.parse(release.published_at);\n  if (!(zeit >= Date.parse(zeitraum.von) && zeit < Date.parse(zeitraum.bis))) return;\n  const schluessel = treffer[1].toLowerCase();\n  if (!veroeffentlicht.has(schluessel)) veroeffentlicht.set(schluessel, new Map());\n  veroeffentlicht.get(schluessel).set(release.tag_name, zeit);\n});\n\nconst ergebnis = [];\nconst leer = [];\nfor (const { repo, roh } of gruppen.values()) {\n  const nummern = prNummern(roh);\n  const versionen = [...(veroeffentlicht.get(repo.toLowerCase()) || [])]\n    .sort((a, b) => a[1] - b[1])\n    .map(([tag]) => sauber(tag));\n  const commits = [];\n  let abhaengigkeiten = 0;\n  const zeit = (commit) => Date.parse((commit.commit.committer || {}).date || 0);\n  for (const commit of [...roh.values()].sort((a, b) => zeit(b) - zeit(a))) {\n    const zeile = ersteZeile(commit);\n    if (/^chore\\(release\\)/.test(zeile)) continue;\n    if ((commit.parents || []).length > 1) continue;\n    const autor = (commit.author && commit.author.login) || (commit.commit && commit.commit.author && commit.commit.author.name) || '';\n    if ((commit.author && commit.author.type === 'Bot') || /\\[bot\\]|^renovate/i.test(autor) || /^chore\\(deps/.test(zeile)) {\n      abhaengigkeiten += 1;\n      continue;\n    }\n    const squash = zeile.match(/\\(#(\\d+)\\)\\s*$/);\n    const detail = String(commit.commit.message || '').split('\\n').slice(1)\n      .filter((teil) => teil.trim() && !/^(co-authored-by|signed-off-by):/i.test(teil.trim()))\n      .map((teil) => teil.trim())\n      .join(' ');\n    commits.push({\n      sha7: String(commit.sha).slice(0, 7),\n      zeile: sauber(zeile).slice(0, 200),\n      autor: sauber(autor),\n      url: commit.html_url,\n      pr: squash ? Number(squash[1]) : nummern.get(commit.sha) || 0,\n      detail: sauber(detail).slice(0, 300),\n    });\n  }\n  if (!commits.length && !versionen.length && !abhaengigkeiten) {\n    leer.push(repo);\n    continue;\n  }\n  let liste = '';\n  for (const commit of commits) {\n    const punkt = '- ' + commit.zeile + (commit.detail ? ' | ' + commit.detail : '') + '\\n';\n    if (liste.length + punkt.length > 30000) break;\n    liste += punkt;\n  }\n  const nachrichten = [\n    { role: 'system', content: 'Du fasst die Änderungen eines Software-Repos zusammen. Antworte auf Deutsch mit 3 bis 6 Stichpunkten, jeder beginnt mit \"- \". Nenne nur Fakten aus den Commits, erfinde nichts. Keine Überschrift, keine Einleitung, keine Passwörter, Tokens oder andere Secrets.' },\n    { role: 'user', content: 'Repo ' + repo + ', Commits seit ' + zeitraum.von.slice(0, 10) + ':\\n' + (liste || '- nur Dependency-Updates oder Releases\\n') },\n  ];\n  ergebnis.push({ json: { repo, commits, versionen, abhaengigkeiten, nachrichten } });\n}\nif (!ergebnis.length) return [];\nergebnis[0].json.leer = leer;\nreturn ergebnis;"
+      }
+    },
+    {
+      "id": "9198d8a5-09c6-5c36-bc54-8311a8a2af8b",
+      "name": "Sammel: KI je Repo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        700
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.178.66:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gemma3:27b-it-q8_0', stream: false, keep_alive: '5m', options: { num_ctx: 16384, temperature: 0.2 }, messages: $json.nachrichten }) }}",
+        "options": {
+          "timeout": 1800000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 60000
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cf6c5254-3cb5-5550-9dce-f1a96e4ff8db",
+      "name": "Sammel: Gesamt-Prompt bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const zeitraum = $('Sammel: Fällig?').first().json;\nconst repos = $('Sammel: Commits gruppieren').all().map((item) => item.json);\nconst antworten = $input.all().map((item) => item.json);\nconst abschnitte = repos.map((eintrag, index) => {\n  if (!eintrag.commits.length) return '';\n  const antwort = String((antworten[index] && antworten[index].message && antworten[index].message.content) || '').trim();\n  const text = antwort || eintrag.commits.slice(0, 15).map((commit) => '- ' + commit.zeile).join('\\n');\n  return eintrag.repo + ':\\n' + text.slice(0, 1500);\n}).filter(Boolean);\nconst nachrichten = [\n  { role: 'system', content: 'Du schreibst die Gesamtzusammenfassung eines Sammelrelease. Antworte auf Deutsch mit 3 bis 5 Sätzen Fließtext ohne Überschrift und ohne Aufzählung. Nenne nur Fakten aus den Angaben, keine Secrets.' },\n  { role: 'user', content: 'Zeitraum ' + zeitraum.von.slice(0, 10) + ' bis ' + zeitraum.bis.slice(0, 10) + '\\n\\n' + (abschnitte.join('\\n\\n') || 'Nur Dependency-Updates und Releases.').slice(0, 30000) },\n];\nreturn [{ json: { nachrichten } }];"
+      }
+    },
+    {
+      "id": "5912f39f-ae16-5621-bc48-4b578bbd00aa",
+      "name": "Sammel: KI gesamt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4320,
+        700
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.178.66:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gemma3:27b-it-q8_0', stream: false, keep_alive: '5m', options: { num_ctx: 16384, temperature: 0.2 }, messages: $json.nachrichten }) }}",
+        "options": {
+          "timeout": 420000
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "85a968fa-fcde-5d88-9396-714db143faca",
+      "name": "Sammel: Datei bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4560,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const zeitraum = $('Sammel: Fällig?').first().json;\nconst repos = $('Sammel: Commits gruppieren').all().map((item) => item.json);\nconst jeRepo = $('Sammel: KI je Repo').all().map((item) => item.json);\nconst gesamt = $input.first().json;\nconst MAX_COMMITS = 60;\n\nconst entschaerfen = (text) => String(text)\n  .split(/(`[^`]*`)/)\n  .map((teil, index) => index % 2 ? teil : teil\n    .replace(/`/g, '&#96;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\\[/g, '&#91;')\n    .replace(/\\]/g, '&#93;')\n    .replace(/\\|/g, '&#124;')\n    .replace(/https?:\\/\\/[^\\s)]*[^\\s).,;:]/g, '`$&`'))\n  .join('');\nconst ki = (antwort) => String((antwort && antwort.message && antwort.message.content) || '')\n  .replace(/gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}/g, '[entfernt]')\n  .replace(/@(?=[A-Za-z0-9])/g, '@​')\n  .split('\\n')\n  .map((zeile) => zeile.trim().replace(/^#+\\s*/, ''))\n  .filter((zeile) => zeile && !/^(```|~~~|-{3,}$|={3,}$)/.test(zeile))\n  .map(entschaerfen)\n  .join('\\n')\n  .slice(0, 3000);\nconst tag = (wert) => wert.slice(0, 10).split('-').reverse().join('.');\nconst summe = (werte) => werte.reduce((a, b) => a + b, 0);\n\nconst anzahl = summe(repos.map((eintrag) => eintrag.commits.length));\nconst deps = summe(repos.map((eintrag) => eintrag.abhaengigkeiten));\nconst releases = summe(repos.map((eintrag) => eintrag.versionen.length));\nconst leer = (repos[0] && repos[0].leer) || [];\nconst name = (repo) => repo.split('/')[1];\nconst zusammenfassung = ki(gesamt) || '_Ohne KI-Zusammenfassung (Ollama-PC nicht erreichbar)._';\n\nconst spanne = (versionen) => {\n  if (!versionen.length) return '–';\n  if (versionen.length === 1) return entschaerfen(versionen[0]);\n  return versionen.length + ' (' + entschaerfen(versionen[0]) + ' bis ' + entschaerfen(versionen[versionen.length - 1]) + ')';\n};\n\nconst abschnitte = repos.map((eintrag, index) => {\n  const teile = ['### ' + name(eintrag.repo)];\n  if (eintrag.commits.length) {\n    teile.push(ki(jeRepo[index]) || '_Ohne KI-Zusammenfassung._');\n    const zeilen = eintrag.commits.slice(0, MAX_COMMITS).map((commit) => {\n      const zusatz = [commit.autor, commit.pr ? eintrag.repo + '&#35;' + commit.pr : ''].filter(Boolean).join(', ');\n      return '- [`' + commit.sha7 + '`](' + commit.url + ') ' + entschaerfen(commit.zeile) + (zusatz ? ' (' + zusatz + ')' : '');\n    });\n    if (eintrag.commits.length > MAX_COMMITS) zeilen.push('- … und ' + (eintrag.commits.length - MAX_COMMITS) + ' weitere Commits');\n    teile.push(zeilen.join('\\n'));\n  }\n  if (eintrag.versionen.length) teile.push('Releases: ' + eintrag.versionen.map(entschaerfen).join(', '));\n  if (eintrag.abhaengigkeiten) teile.push('Dependency-Updates: ' + eintrag.abhaengigkeiten);\n  return teile.join('\\n\\n');\n});\n\nconst bloecke = [\n  '## Sammelrelease ' + zeitraum.datum,\n  'Zeitraum ' + tag(zeitraum.von) + ' bis ' + tag(zeitraum.bis) + ' (' + zeitraum.tage + ' Tage): ' + anzahl + ' Commits, ' + deps + ' Dependency-Updates, ' + releases + ' Releases in ' + repos.length + ' Repos.',\n  '---',\n  '## Zusammenfassung',\n  zusammenfassung,\n  '---',\n  '## Überblick',\n  ['| Repo | Commits | Dependency-Updates | Releases |', '|---|---|---|---|']\n    .concat(repos.map((eintrag) => '| ' + name(eintrag.repo) + ' | ' + eintrag.commits.length + ' | ' + eintrag.abhaengigkeiten + ' | ' + spanne(eintrag.versionen) + ' |'))\n    .join('\\n'),\n  '---',\n  '## Änderungen je Repo',\n  abschnitte.join('\\n\\n'),\n  '---',\n  '## Ohne Änderungen',\n  leer.length ? leer.map((repo) => '- ' + name(repo)).join('\\n') : 'Alle Repos haben Änderungen.',\n];\nconst titel = zeitraum.prPraefix + ' ' + zeitraum.datum;\nreturn [{\n  json: {\n    datei: zeitraum.datei,\n    branch: zeitraum.branch,\n    datum: zeitraum.datum,\n    inhalt: bloecke.join('\\n\\n') + '\\n',\n    commitNachricht: 'docs(releases): Sammelrelease ' + zeitraum.datum,\n    prTitel: titel,\n    prText: 'Automatisch von n8n erzeugt.\\n\\nZeitraum ' + tag(zeitraum.von) + ' bis ' + tag(zeitraum.bis) + ', ' + anzahl + ' Commits in ' + repos.length + ' Repos.\\n\\n' + zusammenfassung,\n    repos: repos.length,\n    commits: anzahl,\n  },\n}];"
+      }
+    },
+    {
+      "id": "9d54a254-0662-5097-8bbb-30aa8121a4f6",
+      "name": "Sammel: main laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4800,
+        700
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/' + $('Sammel: Fällig?').first().json.docsRepo + '/git/ref/heads/main' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "RELEASE-DOCS-GITHUB",
+          "name": "GitHub API (Release-Docs)"
+        }
+      }
+    },
+    {
+      "id": "63d34c94-02ae-52a9-908b-6f668b01eeed",
+      "name": "Sammel: Branch anlegen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5040,
+        700
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/' + $('Sammel: Fällig?').first().json.docsRepo + '/git/refs' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ref: 'refs/heads/' + $('Sammel: Datei bauen').first().json.branch, sha: $json.object.sha }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "RELEASE-DOCS-GITHUB",
+          "name": "GitHub API (Release-Docs)"
+        }
+      }
+    },
+    {
+      "id": "2cb3a771-05fb-588d-a0c3-0d415b33a1e8",
+      "name": "Sammel: Datei anlegen",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        5280,
+        700
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "file",
+        "operation": "create",
+        "filePath": "={{ $('Sammel: Datei bauen').first().json.datei }}",
+        "binaryData": false,
+        "fileContent": "={{ $('Sammel: Datei bauen').first().json.inhalt }}",
+        "commitMessage": "={{ $('Sammel: Datei bauen').first().json.commitNachricht }}",
+        "additionalParameters": {
+          "branch": {
+            "branch": "={{ $('Sammel: Datei bauen').first().json.branch }}"
+          }
+        },
+        "owner": {
+          "__rl": true,
+          "value": "pkr-lab",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "docs",
+          "mode": "name"
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "RELEASE-DOCS-GITHUB",
+          "name": "GitHub API (Release-Docs)"
+        }
+      }
+    },
+    {
+      "id": "cdbd7b1b-faad-5dff-ab97-cdf0d031b897",
+      "name": "Sammel: PR öffnen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5520,
+        700
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/' + $('Sammel: Fällig?').first().json.docsRepo + '/pulls' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $('Sammel: Datei bauen').first().json.prTitel, head: $('Sammel: Datei bauen').first().json.branch, base: 'main', body: $('Sammel: Datei bauen').first().json.prText }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "RELEASE-DOCS-GITHUB",
+          "name": "GitHub API (Release-Docs)"
+        }
+      }
+    },
+    {
+      "id": "b8a681f9-2722-59b6-a5d2-9ec9a0756d31",
+      "name": "Sammel: Mail bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5760,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const datei = $('Sammel: Datei bauen').first().json;\nconst url = $input.first().json.html_url;\nconst html = (wert) => String(wert).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst titel = 'Sammelrelease ' + datei.datum + ' als Pull Request';\nconst satz = datei.commits + ' Commits in ' + datei.repos + ' Repos, Datei ' + datei.datei + '.';\nreturn [{\n  json: {\n    schluessel: 'sammelrelease-' + datei.datum,\n    quelle: 'Sammelrelease',\n    status: 'info',\n    titel,\n    text: satz + '\\n' + url,\n    mailHtml: '<p style=\"margin:0 0 8px\">' + html(satz) + '</p><p style=\"margin:0 0 8px\"><a href=\"' + html(url) + '\" style=\"color:#1565c0\">Pull Request öffnen</a></p>',\n    aktionen: 'view, Pull Request, ' + url,\n    mattermost: false,\n    ntfy: false,\n  },\n}];"
+      }
+    },
+    {
+      "id": "4ab697e9-8c91-5ad2-8a90-2e86604bf017",
+      "name": "Sammel: Mail senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        6000,
+        700
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "207c8fe1-cae3-563b-a3b8-28968cbf5b54",
+      "name": "Hinweise Sammelrelease",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        320
+      ],
+      "parameters": {
+        "content": "## Sammelrelease alle 40 Tage\n\nLaeuft taeglich um 5:40 und tut nur etwas, wenn die neueste Datei `releases/YYYY-MM-DD.md` in pkr-lab/docs mindestens 40 Tage alt ist und kein PR `docs(releases): Sammelrelease …` offen ist. Dann laedt der Zweig die Commits aller oeffentlichen Repos von pkr-lab vom Standard-Branch, laesst sie vom Ollama-PC zusammenfassen, legt Branch, Datei und Pull Request in pkr-lab/docs an und schickt eine Mail mit dem Link. Ohne Ollama enthaelt die Datei trotzdem alle Commits.\n\n**Credential** `GitHub API (Release-Docs)`: Token nur fuer pkr-lab/docs, Contents und Pull requests schreiben. Nach dem Import in allen Nodes auswaehlen, in denen sie steht.",
+        "width": 560,
+        "height": 320
+      }
     }
   ],
   "pinData": {},
@@ -457,6 +1306,288 @@
         [
           {
             "node": "Als gesehen merken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Täglich": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Release-Ordner laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Release-Ordner laden": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Offene PRs laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Offene PRs laden": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Fällig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Fällig?": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Ollama erreichbar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Ollama erreichbar?": {
+      "main": [
+        [
+          {
+            "node": "Sammel: PC schläft?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Repoliste laden": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Repos bestimmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Repos bestimmen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Releases laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Releases laden": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Repos weiterreichen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Repos weiterreichen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Commits laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Commits laden": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Stände bestimmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Stände bestimmen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Vergleich laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Vergleich laden": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Commits gruppieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Commits gruppieren": {
+      "main": [
+        [
+          {
+            "node": "Sammel: KI je Repo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: KI je Repo": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Gesamt-Prompt bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Gesamt-Prompt bauen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: KI gesamt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: KI gesamt": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Datei bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Datei bauen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: main laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: main laden": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Branch anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Branch anlegen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Datei anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Datei anlegen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: PR öffnen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: PR öffnen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Mail bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Mail bauen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Mail senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: PC schläft?": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Ollama-PC wecken",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sammel: Repoliste laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Ollama-PC wecken": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Ollama bereit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Ollama bereit": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Repoliste laden",
             "type": "main",
             "index": 0
           }

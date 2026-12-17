@@ -901,6 +901,21 @@
   owner: peter
   blast_radius: "Fine-grained Token mit Actions: Read and write nur auf pkr-lab/EDV-Kretzer. Kann dort Workflows starten (Status-Hinweis, damit auch das Deployment nach netcup), sonst nichts."
 
+- id: n8n-github-release-docs
+  service: n8n
+  kind: api-token
+  stored_in:
+    - "n8n-Credential: GitHub API (Release-Docs)"
+  issued: "2026-12-17"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30070-n8n.md#sammelrelease-alle-40-tage
+    overlap: true
+  owner: peter
+  blast_radius: "Fine-grained Token nur auf pkr-lab/docs mit Contents und Pull requests: Read and write. Kann dort Branches, Dateien und Pull Requests anlegen und aendern."
+
 - id: n8n-public-api-key
   service: n8n
   kind: api-token
