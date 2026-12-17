@@ -232,6 +232,86 @@ github:
         file: "argocd/apps/tech/mdm/values.yaml"
         image: "ghcr.io/micromdm/nanodep"
       notifyZammad: false
+    - id: capulus-core
+      name: "capulus-core"
+      repo: "pkr-lab/capulus-core"
+      currentVersion: ""
+      notifyZammad: false
+    - id: capulus-ansible
+      name: "capulus-ansible"
+      repo: "pkr-lab/capulus-ansible"
+      currentVersion: ""
+      notifyZammad: false
+    - id: capulus-ios
+      name: "capulus-ios"
+      repo: "pkr-lab/capulus-ios"
+      currentVersion: ""
+      notifyZammad: false
+    - id: capulus-operator
+      name: "capulus-operator"
+      repo: "pkr-lab/capulus-operator"
+      currentVersion: ""
+      notifyZammad: false
+    - id: pkr-docs
+      name: "docs"
+      repo: "pkr-lab/docs"
+      currentVersion: ""
+      notifyZammad: false
+    - id: website
+      name: "website"
+      repo: "pkr-lab/website"
+      currentVersion: ""
+      notifyZammad: false
+    - id: chatbot
+      name: "chatbot"
+      repo: "pkr-lab/chatbot"
+      currentVersion: ""
+      notifyZammad: false
+    - id: cubi
+      name: "cubi"
+      repo: "pkr-lab/cubi"
+      currentVersion: ""
+      notifyZammad: false
+    - id: scripts
+      name: "Scripts"
+      repo: "pkr-lab/Scripts"
+      currentVersion: ""
+      notifyZammad: false
+    - id: ui-terminal-config
+      name: "ui-terminal-config"
+      repo: "pkr-lab/ui-terminal-config"
+      currentVersion: ""
+      notifyZammad: false
+    - id: platform-foundations
+      name: "platform-foundations"
+      repo: "pkr-lab/platform-foundations"
+      currentVersion: ""
+      notifyZammad: false
+    - id: ps-data-fixtures
+      name: "ps-data-fixtures"
+      repo: "pkr-lab/ps-data-fixtures"
+      currentVersion: ""
+      notifyZammad: false
+    - id: org-github
+      name: ".github"
+      repo: "pkr-lab/.github"
+      currentVersion: ""
+      notifyZammad: false
+    - id: org-profile
+      name: "pkr-lab"
+      repo: "pkr-lab/pkr-lab"
+      currentVersion: ""
+      notifyZammad: false
+    - id: ap1-vorbereitung
+      name: "AP1-Vorbereitung-IHK-Fachinformatiker"
+      repo: "pkr-lab/AP1-Vorbereitung-IHK-Fachinformatiker"
+      currentVersion: ""
+      notifyZammad: false
+    - id: java-repo
+      name: "Java_Repo"
+      repo: "pkr-lab/Java_Repo"
+      currentVersion: ""
+      notifyZammad: false
   tokenSecretName: "github-api-token"
   tokenSecretKey: token
 
