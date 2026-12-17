@@ -52,6 +52,9 @@
       },
       "id": "f827a45a-7e3c-4e04-89f6-c15cf45331b8",
       "name": "Einsatzdaten aufbereiten",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [

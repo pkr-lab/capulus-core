@@ -30,6 +30,9 @@
     {
       "id": "22f58521-b8ed-58f2-9e5b-5b46ee12c53f",
       "name": "Meldung bauen",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
