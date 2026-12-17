@@ -667,7 +667,7 @@
               "paginationCompleteWhen": "other",
               "completeExpression": "={{ !Array.isArray($response.body) || $response.body.length < 100 }}",
               "limitPagesFetched": true,
-              "maxRequests": 10
+              "maxRequests": 30
             }
           }
         },
@@ -679,9 +679,95 @@
               "value": "={{ $('Sammel: Fällig?').first().json.von }}"
             },
             {
-              "name": "until",
-              "value": "={{ $('Sammel: Fällig?').first().json.bis }}"
+              "name": "per_page",
+              "value": "100"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QZ8UkKhhVOr7IXax",
+          "name": "GitHub PAT (Status-Schalter)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8bb2f9e8-4f51-5a7a-9143-5752f1c9143f",
+      "name": "Sammel: Stände bestimmen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        700
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const zeitraum = $('Sammel: Fällig?').first().json;\nconst repos = $('Sammel: Repos bestimmen').all().map((item) => item.json.repo);\nconst GRENZE = 3000;\nconst gruppen = new Map(repos.map((repo) => [repo.toLowerCase(), { repo, alle: new Map() }]));\n\n$input.all().forEach((item) => {\n  const commit = item.json;\n  if (!commit.sha) {\n    if (!commit.message || /repository is empty/i.test(commit.message)) return;\n    const paar = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n    const repo = paar && repos[paar.item] ? repos[paar.item] : 'unbekanntes Repo';\n    throw new Error('Commits von ' + repo + ' nicht lesbar: ' + String(commit.message).slice(0, 200));\n  }\n  const treffer = String(commit.html_url || '').match(/github\\.com\\/([^/]+\\/[^/]+)\\/commit\\//);\n  const gruppe = treffer && gruppen.get(treffer[1].toLowerCase());\n  if (gruppe) gruppe.alle.set(commit.sha, commit);\n});\n\nconst datum = (commit) => Date.parse(commit.commit.committer.date);\nconst erster = (commit) => ((commit.parents || [])[0] || {}).sha;\nconst bis = Date.parse(zeitraum.bis);\nconst ergebnis = [];\nfor (const { repo, alle } of gruppen.values()) {\n  if (!alle.size) continue;\n  if (alle.size >= GRENZE) throw new Error(repo + ': mehr als ' + GRENZE + ' Commits seit ' + zeitraum.von);\n  const eltern = new Set([...alle.values()].flatMap((commit) => (commit.parents || []).map((elter) => elter.sha)));\n  let kopf = [...alle.values()].filter((commit) => !eltern.has(commit.sha)).sort((a, b) => datum(b) - datum(a))[0];\n  while (kopf && datum(kopf) >= bis && alle.has(erster(kopf))) kopf = alle.get(erster(kopf));\n  if (!kopf || datum(kopf) >= bis) continue;\n  let unten = kopf;\n  while (alle.has(erster(unten))) unten = alle.get(erster(unten));\n  ergebnis.push({ json: { repo, basis: erster(unten) || '', kopf: kopf.sha } });\n}\nreturn ergebnis;"
+      }
+    },
+    {
+      "id": "65a0fa58-784b-55b8-a54c-9c85ba89b002",
+      "name": "Sammel: Vergleich laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        700
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/' + $json.repo + ($json.basis ? '/compare/' + $json.basis + '...' + $json.kopf : '/commits?sha=' + $json.kopf) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "pkr-lab-n8n"
             },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ (Array.isArray($response.body) ? $response.body : $response.body.commits || []).length < 100 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 30
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
             {
               "name": "per_page",
               "value": "100"
@@ -703,12 +789,12 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
+        3120,
         700
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const zeitraum = $('Sammel: Fällig?').first().json;\nconst repos = $('Sammel: Repos bestimmen').all().map((item) => item.json.repo);\nconst gruppen = new Map(repos.map((repo) => [repo.toLowerCase(), { repo, roh: new Map() }]));\n\n$input.all().forEach((item) => {\n  const commit = item.json;\n  if (!commit.sha) {\n    if (!commit.message || /repository is empty/i.test(commit.message)) return;\n    const paar = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n    const repo = paar && repos[paar.item] ? repos[paar.item] : 'unbekanntes Repo';\n    throw new Error('Commits von ' + repo + ' nicht lesbar: ' + String(commit.message).slice(0, 200));\n  }\n  const treffer = String(commit.html_url || '').match(/github\\.com\\/([^/]+\\/[^/]+)\\/commit\\//);\n  const gruppe = treffer && gruppen.get(treffer[1].toLowerCase());\n  if (gruppe) gruppe.roh.set(commit.sha, commit);\n});\n\nconst sauber = (wert) => String(wert || '')\n  .replace(/gh[pousr]_[A-Za-z0-9]{16,}/g, '[entfernt]')\n  .replace(/github_pat_[A-Za-z0-9_]{16,}/g, '[entfernt]')\n  .replace(/eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]+/g, '[entfernt]')\n  .replace(/@(?=[A-Za-z0-9])/g, '@​');\nconst ersteZeile = (commit) => String((commit.commit && commit.commit.message) || '').split('\\n')[0].trim();\n\nconst prNummern = (alle) => {\n  const eltern = new Set([...alle.values()].flatMap((commit) => (commit.parents || []).map((elter) => elter.sha)));\n  const hauptlinie = new Set();\n  let kopf = [...alle.values()].find((commit) => !eltern.has(commit.sha));\n  while (kopf && !hauptlinie.has(kopf.sha)) {\n    hauptlinie.add(kopf.sha);\n    kopf = alle.get(((kopf.parents || [])[0] || {}).sha);\n  }\n  const nummern = new Map();\n  for (const commit of alle.values()) {\n    const merge = ersteZeile(commit).match(/^Merge pull request #(\\d+)\\b/);\n    if (!merge) continue;\n    const offen = (commit.parents || []).slice(1).map((elter) => elter.sha);\n    while (offen.length) {\n      const sha = offen.pop();\n      if (!alle.has(sha) || hauptlinie.has(sha) || nummern.has(sha)) continue;\n      nummern.set(sha, Number(merge[1]));\n      offen.push(...(alle.get(sha).parents || []).map((elter) => elter.sha));\n    }\n  }\n  return nummern;\n};\n\nconst ergebnis = [];\nconst leer = [];\nfor (const { repo, roh } of gruppen.values()) {\n  const nummern = prNummern(roh);\n  const versionen = [];\n  const commits = [];\n  let abhaengigkeiten = 0;\n  for (const commit of roh.values()) {\n    const zeile = ersteZeile(commit);\n    const release = zeile.match(/^chore\\(release\\):\\s*(\\S+)/);\n    if (release) {\n      versionen.push(sauber(release[1]));\n      continue;\n    }\n    if ((commit.parents || []).length > 1) continue;\n    const autor = (commit.author && commit.author.login) || (commit.commit && commit.commit.author && commit.commit.author.name) || '';\n    if ((commit.author && commit.author.type === 'Bot') || /\\[bot\\]|^renovate/i.test(autor) || /^chore\\(deps/.test(zeile)) {\n      abhaengigkeiten += 1;\n      continue;\n    }\n    const squash = zeile.match(/\\(#(\\d+)\\)\\s*$/);\n    const detail = String(commit.commit.message || '').split('\\n').slice(1)\n      .filter((teil) => teil.trim() && !/^(co-authored-by|signed-off-by):/i.test(teil.trim()))\n      .map((teil) => teil.trim())\n      .join(' ');\n    commits.push({\n      sha7: String(commit.sha).slice(0, 7),\n      zeile: sauber(zeile).slice(0, 200),\n      autor: sauber(autor),\n      url: commit.html_url,\n      pr: squash ? Number(squash[1]) : nummern.get(commit.sha) || 0,\n      detail: sauber(detail).slice(0, 300),\n    });\n  }\n  if (!commits.length && !versionen.length && !abhaengigkeiten) {\n    leer.push(repo);\n    continue;\n  }\n  let liste = '';\n  for (const commit of commits) {\n    const punkt = '- ' + commit.zeile + (commit.detail ? ' | ' + commit.detail : '') + '\\n';\n    if (liste.length + punkt.length > 30000) break;\n    liste += punkt;\n  }\n  const nachrichten = [\n    { role: 'system', content: 'Du fasst die Änderungen eines Software-Repos zusammen. Antworte auf Deutsch mit 3 bis 6 Stichpunkten, jeder beginnt mit \"- \". Nenne nur Fakten aus den Commits, erfinde nichts. Keine Überschrift, keine Einleitung, keine Passwörter, Tokens oder andere Secrets.' },\n    { role: 'user', content: 'Repo ' + repo + ', Commits seit ' + zeitraum.von.slice(0, 10) + ':\\n' + (liste || '- nur Dependency-Updates oder Releases\\n') },\n  ];\n  ergebnis.push({ json: { repo, commits, versionen: [...new Set(versionen)].reverse(), abhaengigkeiten, nachrichten } });\n}\nif (!ergebnis.length) return [];\nergebnis[0].json.leer = leer;\nreturn ergebnis;"
+        "jsCode": "const zeitraum = $('Sammel: Fällig?').first().json;\nconst repos = $('Sammel: Repos bestimmen').all().map((item) => item.json.repo);\nconst gruppen = new Map(repos.map((repo) => [repo.toLowerCase(), { repo, roh: new Map() }]));\n\nconst vergleiche = $('Sammel: Stände bestimmen').all().map((item) => item.json.repo);\n$input.all().forEach((item) => {\n  const antwort = item.json;\n  const commits = antwort.sha ? [antwort] : antwort.commits;\n  if (!Array.isArray(commits)) {\n    if (!antwort.message) return;\n    const paar = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n    const repo = paar && vergleiche[paar.item] ? vergleiche[paar.item] : 'unbekanntes Repo';\n    throw new Error('Vergleich von ' + repo + ' nicht lesbar: ' + String(antwort.message).slice(0, 200));\n  }\n  for (const commit of commits) {\n    const treffer = String(commit.html_url || '').match(/github\\.com\\/([^/]+\\/[^/]+)\\/commit\\//);\n    const gruppe = treffer && gruppen.get(treffer[1].toLowerCase());\n    if (gruppe) gruppe.roh.set(commit.sha, commit);\n  }\n});\n\nconst sauber = (wert) => String(wert || '')\n  .replace(/gh[pousr]_[A-Za-z0-9]{16,}/g, '[entfernt]')\n  .replace(/github_pat_[A-Za-z0-9_]{16,}/g, '[entfernt]')\n  .replace(/eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]+/g, '[entfernt]')\n  .replace(/@(?=[A-Za-z0-9])/g, '@​');\nconst ersteZeile = (commit) => String((commit.commit && commit.commit.message) || '').split('\\n')[0].trim();\n\nconst prNummern = (alle) => {\n  const eltern = new Set([...alle.values()].flatMap((commit) => (commit.parents || []).map((elter) => elter.sha)));\n  const hauptlinie = new Set();\n  let kopf = [...alle.values()].find((commit) => !eltern.has(commit.sha));\n  while (kopf && !hauptlinie.has(kopf.sha)) {\n    hauptlinie.add(kopf.sha);\n    kopf = alle.get(((kopf.parents || [])[0] || {}).sha);\n  }\n  const nummern = new Map();\n  for (const commit of alle.values()) {\n    const merge = ersteZeile(commit).match(/^Merge pull request #(\\d+)\\b/);\n    if (!merge) continue;\n    const offen = (commit.parents || []).slice(1).map((elter) => elter.sha);\n    while (offen.length) {\n      const sha = offen.pop();\n      if (!alle.has(sha) || hauptlinie.has(sha) || nummern.has(sha)) continue;\n      nummern.set(sha, Number(merge[1]));\n      offen.push(...(alle.get(sha).parents || []).map((elter) => elter.sha));\n    }\n  }\n  return nummern;\n};\n\nconst ergebnis = [];\nconst leer = [];\nfor (const { repo, roh } of gruppen.values()) {\n  const nummern = prNummern(roh);\n  const versionen = [];\n  const commits = [];\n  let abhaengigkeiten = 0;\n  const zeit = (commit) => Date.parse((commit.commit.committer || {}).date || 0);\n  for (const commit of [...roh.values()].sort((a, b) => zeit(b) - zeit(a))) {\n    const zeile = ersteZeile(commit);\n    const release = zeile.match(/^chore\\(release\\):\\s*(\\S+)/);\n    if (release) {\n      versionen.push(sauber(release[1]));\n      continue;\n    }\n    if ((commit.parents || []).length > 1) continue;\n    const autor = (commit.author && commit.author.login) || (commit.commit && commit.commit.author && commit.commit.author.name) || '';\n    if ((commit.author && commit.author.type === 'Bot') || /\\[bot\\]|^renovate/i.test(autor) || /^chore\\(deps/.test(zeile)) {\n      abhaengigkeiten += 1;\n      continue;\n    }\n    const squash = zeile.match(/\\(#(\\d+)\\)\\s*$/);\n    const detail = String(commit.commit.message || '').split('\\n').slice(1)\n      .filter((teil) => teil.trim() && !/^(co-authored-by|signed-off-by):/i.test(teil.trim()))\n      .map((teil) => teil.trim())\n      .join(' ');\n    commits.push({\n      sha7: String(commit.sha).slice(0, 7),\n      zeile: sauber(zeile).slice(0, 200),\n      autor: sauber(autor),\n      url: commit.html_url,\n      pr: squash ? Number(squash[1]) : nummern.get(commit.sha) || 0,\n      detail: sauber(detail).slice(0, 300),\n    });\n  }\n  if (!commits.length && !versionen.length && !abhaengigkeiten) {\n    leer.push(repo);\n    continue;\n  }\n  let liste = '';\n  for (const commit of commits) {\n    const punkt = '- ' + commit.zeile + (commit.detail ? ' | ' + commit.detail : '') + '\\n';\n    if (liste.length + punkt.length > 30000) break;\n    liste += punkt;\n  }\n  const nachrichten = [\n    { role: 'system', content: 'Du fasst die Änderungen eines Software-Repos zusammen. Antworte auf Deutsch mit 3 bis 6 Stichpunkten, jeder beginnt mit \"- \". Nenne nur Fakten aus den Commits, erfinde nichts. Keine Überschrift, keine Einleitung, keine Passwörter, Tokens oder andere Secrets.' },\n    { role: 'user', content: 'Repo ' + repo + ', Commits seit ' + zeitraum.von.slice(0, 10) + ':\\n' + (liste || '- nur Dependency-Updates oder Releases\\n') },\n  ];\n  ergebnis.push({ json: { repo, commits, versionen: [...new Set(versionen)].reverse(), abhaengigkeiten, nachrichten } });\n}\nif (!ergebnis.length) return [];\nergebnis[0].json.leer = leer;\nreturn ergebnis;"
       }
     },
     {
@@ -717,7 +803,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2880,
+        3360,
         700
       ],
       "parameters": {
@@ -745,7 +831,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3120,
+        3600,
         700
       ],
       "parameters": {
@@ -759,7 +845,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3360,
+        3840,
         700
       ],
       "parameters": {
@@ -781,7 +867,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3600,
+        4080,
         700
       ],
       "parameters": {
@@ -795,7 +881,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3840,
+        4320,
         700
       ],
       "parameters": {
@@ -837,7 +923,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        4080,
+        4560,
         700
       ],
       "parameters": {
@@ -882,7 +968,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        4320,
+        4800,
         700
       ],
       "parameters": {
@@ -922,7 +1008,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        4560,
+        5040,
         700
       ],
       "parameters": {
@@ -967,7 +1053,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4800,
+        5280,
         700
       ],
       "parameters": {
@@ -981,7 +1067,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        5040,
+        5520,
         700
       ],
       "parameters": {
@@ -1223,6 +1309,28 @@
       ]
     },
     "Sammel: Commits laden": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Stände bestimmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Stände bestimmen": {
+      "main": [
+        [
+          {
+            "node": "Sammel: Vergleich laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sammel: Vergleich laden": {
       "main": [
         [
           {
