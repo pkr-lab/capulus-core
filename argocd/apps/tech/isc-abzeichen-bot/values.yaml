@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/isc-abzeichen-bot
-  tag: "sha-0000000"
+  tag: "sha-f009d40b"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
