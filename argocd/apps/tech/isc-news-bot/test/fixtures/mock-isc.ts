@@ -54,6 +54,11 @@ export type MockOptions = {
   urkunden?: unknown[];
   urkundenOhneService?: boolean;
   urkundenDetails?: Record<string, unknown>;
+  trainingTeilnehmer?: unknown[];
+  trainingGruppen?: unknown[];
+  trainingOhneService?: boolean;
+  trainingFalscheAnsicht?: boolean;
+  trainingOhneTabelle?: boolean;
 };
 
 export type MockIsc = {
@@ -61,6 +66,7 @@ export type MockIsc = {
   news: MockNews[];
   requests: string[];
   urkundenAnfragen: unknown[];
+  ansichtLog: string[];
   close: () => Promise<void>;
 };
 
@@ -317,6 +323,67 @@ window.dlrg_DoPost = function (url, aktion, data, ok, fehler) {
   return layout(`<h1>Urkunden</h1><table id="qualifikationen"></table>`, script);
 }
 
+function trainingPage(options: MockOptions, korrigiert: boolean): string {
+  const falsch = options.trainingFalscheAnsicht === true && !korrigiert;
+  const spalten = [
+    ["nachname", "Name"],
+    ["vorname", "Vorname"],
+    ["mitglied", "Mitglied"],
+    ["managerId", "DLRG-Manager-ID"],
+  ] as const;
+  const sichtbar = falsch ? ["nachname"] : ["nachname", "vorname", "managerId"];
+  const gruppe = falsch ? "Kartei-Leichen" : "Alle aktiven Gruppen";
+  const tabelle = options.trainingOhneTabelle
+    ? ""
+    : `<div id="gruppenleiste">
+  <button type="button" role="combobox" title="${gruppe}" id="gruppenwahl">${gruppe}</button>
+  <div role="listbox" id="gruppenliste" style="display:none"><a role="option" href="#" id="alleGruppen">Alle aktiven Gruppen</a></div>
+</div>
+<div class="bootstrap-table">
+<div class="fixed-table-toolbar">
+  <div class="keep-open btn-group">
+    <button type="button" title="Spalten" aria-label="Spalten" id="spaltenknopf">Spalten</button>
+    <div class="dropdown-menu" id="spaltenmenue" style="display:none">${spalten
+      .map(([feld, name]) => `<label><input type="checkbox" data-field="${feld}"${sichtbar.includes(feld) ? " checked" : ""}> <span>${name}</span></label>`)
+      .join("")}</div>
+  </div>
+  <input type="search" placeholder="Suchen" value="${falsch ? "xyz" : ""}" id="suche">
+  <button type="button" name="clearSearch" title="Lösche Filter" id="filterweg">Lösche Filter</button>
+</div>
+<table id="teilnehmerListe"><thead><tr>${spalten
+      .map(([feld, name]) => `<th data-field="${feld}"${sichtbar.includes(feld) ? "" : ' style="display:none"'}>${name}</th>`)
+      .join("")}</tr></thead><tbody>${(options.trainingTeilnehmer ?? [])
+      .map(() => `<tr><td>x</td></tr>`)
+      .join("")}</tbody></table>
+</div>`;
+  const script = `
+window.dlrg_DoPost = function (url, aktion, data, ok, fehler) {
+  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: aktion, data: data }) })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (json) { ok(json); })
+    .catch(function () { if (fehler) fehler(); });
+};
+function melden() {
+  var felder = Array.prototype.filter.call(document.querySelectorAll("#teilnehmerListe th"), function (th) { return th.style.display !== "none"; }).map(function (th) { return th.dataset.field; });
+  fetch("/__ansicht?spalten=" + felder.join(",") + "&suche=" + encodeURIComponent(document.getElementById("suche") ? document.getElementById("suche").value : ""));
+}
+var knopf = document.getElementById("spaltenknopf");
+if (knopf) {
+  knopf.onclick = function () { var m = document.getElementById("spaltenmenue"); m.style.display = m.style.display === "none" ? "block" : "none"; };
+  document.querySelectorAll("#spaltenmenue input").forEach(function (box) {
+    box.onchange = function () {
+      document.querySelector('#teilnehmerListe th[data-field="' + box.dataset.field + '"]').style.display = box.checked ? "" : "none";
+      melden();
+    };
+  });
+  document.getElementById("filterweg").onclick = function () { document.getElementById("suche").value = ""; melden(); };
+  document.getElementById("gruppenwahl").onclick = function () { var l = document.getElementById("gruppenliste"); l.style.display = l.style.display === "none" ? "block" : "none"; };
+  document.getElementById("alleGruppen").onclick = function () { location.href = "/apps/training?page=gruppen&ID=-1&korrigiert=1"; };
+}
+`;
+  return layout(`<h1>Training</h1>${tabelle}`, script);
+}
+
 function successAlert(text: string): string {
   return `<div class="alert alert-success">${text}</div>`;
 }
@@ -325,6 +392,7 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
   const news: MockNews[] = [];
   const requests: string[] = [];
   const urkundenAnfragen: unknown[] = [];
+  const ansichtLog: string[] = [];
   let nextId = options.startNewsId ?? 1000;
   let nextAsset = 1;
 
@@ -389,6 +457,21 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
         return sendJson(200, options.urkunden ?? []);
       });
       return;
+    }
+    if (url.pathname === "/__ansicht") {
+      ansichtLog.push(`${url.searchParams.get("spalten")}|${url.searchParams.get("suche")}`);
+      return sendJson(200, {});
+    }
+    if (url.pathname === "/apps/training" && url.searchParams.get("page") === "gruppen" && req.method === "GET") {
+      return send(200, options.trainingOhneService === true ? layout("<h1>Training</h1>") : trainingPage(options, url.searchParams.get("korrigiert") === "1"));
+    }
+    if (url.pathname === "/apps/training" && url.searchParams.get("page") === "teilnehmerService" && req.method === "POST") {
+      req.resume();
+      return sendJson(200, options.trainingTeilnehmer ?? []);
+    }
+    if (url.pathname === "/apps/training" && url.searchParams.get("page") === "service" && url.searchParams.get("ent") === "gruppenAnwesenheiten" && req.method === "POST") {
+      req.resume();
+      return sendJson(200, options.trainingGruppen ?? []);
     }
     if (url.pathname === "/apps/news" && url.searchParams.get("page") === "uebersicht" && url.searchParams.has("create") && req.method === "GET") {
       return send(200, newsPage(undefined, options));
@@ -469,6 +552,7 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
     news,
     requests,
     urkundenAnfragen,
+    ansichtLog,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }

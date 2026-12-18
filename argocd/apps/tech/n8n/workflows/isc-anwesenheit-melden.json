@@ -1,0 +1,380 @@
+{
+  "name": "ISC-Anwesenheit melden",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0,10,20 16 * * 4"
+            }
+          ]
+        }
+      },
+      "id": "4db839bb-c570-5c7d-a8b0-87e30caea999",
+      "name": "Donnerstag 16:00 bis 16:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "748c8ba7-b9ee-5ca0-923f-5909491c9cfc",
+      "name": "Manuell testen",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = {\n  testModus: false,\n  testDatum: '',\n  mailAn: 'peter.kretzer@dlrg.org',\n  ntfyTopic: 'isc-urkunden',\n  botUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  managerIdPraefix: '1002011',\n  managerIdVon: 1,\n  managerIdBis: 20,\n  weitereManagerIds: [],\n  tage: 180,\n  infoBei: 2,\n  warnAb: 3,\n  wochentag: 4,\n  startAb: '16:00',\n  endeBis: '16:30'\n};\nconst teile = Object.fromEntries(\n  new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Europe/Berlin',\n    weekday: 'short',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    hourCycle: 'h23'\n  }).formatToParts(new Date()).map((p) => [p.type, p.value])\n);\nconst wochentage = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };\nconst heute = (cfg.testModus && cfg.testDatum) || `${teile.year}-${teile.month}-${teile.day}`;\nconst zeit = `${teile.hour}:${teile.minute}`;\nconst imFenster = wochentage[teile.weekday] === cfg.wochentag && zeit >= cfg.startAb && zeit <= cfg.endeBis;\nconst stand = $getWorkflowStaticData('global').anwesenheitStand;\nif (!cfg.testModus && (!imFenster || stand?.lauf === heute)) return [];\nconst bereich = Array.from(\n  { length: Math.max(0, cfg.managerIdBis - cfg.managerIdVon + 1) },\n  (_, i) => `${cfg.managerIdPraefix}${String(cfg.managerIdVon + i).padStart(6, '0')}`\n);\nconst managerIds = [...new Set([...bereich, ...cfg.weitereManagerIds])];\nreturn [{ json: { ...cfg, heute, managerIds } }];\n"
+      },
+      "id": "18718dfd-4576-5a65-a2fe-3e327c03fbf6",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.botUrl }}/anwesenheiten",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ managerIds: $('Konfiguration').first().json.managerIds, tage: $('Konfiguration').first().json.tage, ...($('Konfiguration').first().json.testModus && $('Konfiguration').first().json.testDatum ? { heute: $('Konfiguration').first().json.heute } : {}) }) }}",
+        "options": {
+          "timeout": 180000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "8914560f-43d7-5ca0-9461-89e5020f9339",
+      "name": "Anwesenheiten abrufen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_ANWESENHEIT_BOT_CREDENTIAL_ID",
+          "name": "ISC-Anwesenheit-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst antwort = $input.first().json || {};\nconst speicher = $getWorkflowStaticData('global');\nconst stand = speicher.anwesenheitStand || {};\nconst fehlerHeute = stand.fehlerDatum === cfg.heute ? stand.fehler || [] : [];\n\nif (antwort.ok !== true || !Array.isArray(antwort.ergebnisse)) {\n  const code = antwort.errorCode || '-';\n  if (!cfg.testModus && fehlerHeute.includes(code)) return [];\n  if (!cfg.testModus) speicher.anwesenheitStand = { ...stand, fehlerDatum: cfg.heute, fehler: [...new Set([...fehlerHeute, code])] };\n  const grund = antwort.error?.message || antwort.error || 'keine Antwort vom ISC-Anwesenheits-Bot';\n  return [{ json: { art: 'fehler', text: `Fehler ${code} im Schritt ${antwort.step || '-'} | ${grund}` } }];\n}\n\nconst gemeldet = new Set(cfg.testModus ? [] : stand.gemeldet || []);\nconst meldungen = [];\nfor (const e of antwort.ergebnisse) {\n  if (e.status !== 'gefunden' || e.mitglied) continue;\n  const stufe = e.anwesend >= cfg.warnAb ? 'warnung' : e.anwesend === cfg.infoBei ? 'info' : null;\n  if (!stufe) continue;\n  const schluessel = `${e.managerId}:${e.personUid}:${stufe}`;\n  if (gemeldet.has(schluessel)) continue;\n  gemeldet.add(schluessel);\n  meldungen.push({ json: { art: 'mail', stufe, managerId: e.managerId, vorname: e.vorname, nachname: e.nachname, anwesend: e.anwesend, tage: antwort.tage } });\n}\nif (!cfg.testModus) speicher.anwesenheitStand = { ...stand, lauf: cfg.heute, gemeldet: [...gemeldet] };\nreturn meldungen;\n"
+      },
+      "id": "9af3fbbf-25c3-5f56-860a-2f9d92072dce",
+      "name": "Anwesenheiten auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e5e5e5e5-0011-4000-8000-000000000011",
+              "leftValue": "={{ $json.art }}",
+              "rightValue": "fehler",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "84be0feb-8662-518e-a61f-c0a4ecddf386",
+      "name": "Fehler?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst test = cfg.testModus ? '[TEST] ' : '';\nconst wort = (n) => (n === 2 ? 'zweimal' : `${n}-mal`);\n\nreturn $input.all().map((eintrag) => {\n  const m = eintrag.json;\n  const name = [m.vorname, m.nachname].filter(Boolean).join(' ') || '-';\n  const warnung = m.stufe === 'warnung';\n  const satz = `${name} war bereits ${wort(m.anwesend)} anwesend, Erinnerung an Mitgliedschaft`;\n  const idZeile = `DLRG-Manager-ID: ${m.managerId}`;\n  const betreff = warnung ? `WARNUNG: ${name} war bereits ${wort(m.anwesend)} anwesend` : `${name} war bereits zweimal anwesend`;\n  const text = warnung ? `WARNUNG\\n${satz}\\n${idZeile}` : `${satz}\\n${idZeile}`;\n  const html = warnung\n    ? `<div style=\"background:#c62828;color:#ffffff;padding:14px 18px;border-radius:6px;font-size:16px\"><b>WARNUNG</b><br><b>${esc(satz)}</b><br>${esc(idZeile)}</div>`\n    : `<p>${esc(satz)}</p><p>${esc(idZeile)}</p>`;\n  const karte = warnung\n    ? { body: [{ type: 'Container', style: 'attention', bleed: true, items: [\n        { type: 'TextBlock', text: 'WARNUNG', weight: 'Bolder', color: 'Attention', wrap: true },\n        { type: 'TextBlock', text: satz, weight: 'Bolder', wrap: true },\n        { type: 'TextBlock', text: idZeile, wrap: true }\n      ] }], actions: [] }\n    : { body: [\n        { type: 'TextBlock', text: satz, wrap: true },\n        { type: 'TextBlock', text: idZeile, wrap: true }\n      ], actions: [] };\n  return {\n    json: {\n      quelle: 'ISC-Anwesenheit melden',\n      titel: `${test}${betreff}`,\n      status: warnung ? 'warning' : 'info',\n      mailRoh: true,\n      mailAn: cfg.mailAn,\n      betreff: `[Abzeichen] ${test}${betreff}`,\n      text,\n      html,\n      teamsKarte: JSON.stringify(karte),\n      mattermost: false,\n      ntfy: false\n    }\n  };\n});\n"
+      },
+      "id": "4ca85351-f1f8-59b9-b423-6e34a028c0f2",
+      "name": "Mail bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        420
+      ]
+    },
+    {
+      "id": "24dd94d5-5d38-5c72-b76f-b52bcd9b5bdb",
+      "name": "ntfy Fehler vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1340,
+        180
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "148605a6-ad95-50ae-9c54-ce4c8c30ff5e",
+              "name": "quelle",
+              "value": "ISC-Anwesenheit melden",
+              "type": "string"
+            },
+            {
+              "id": "d9a4b668-0ca2-55a9-b592-2962de68d3db",
+              "name": "thema",
+              "value": "={{ $('Konfiguration').first().json.ntfyTopic }}",
+              "type": "string"
+            },
+            {
+              "id": "824e3de1-5a58-5991-abc6-999777569c20",
+              "name": "titel",
+              "value": "Anwesenheiten konnten nicht aus dem ISC gelesen werden",
+              "type": "string"
+            },
+            {
+              "id": "547b1663-6c4f-516c-83c4-2cbe06fb7f3c",
+              "name": "prioritaet",
+              "value": "high",
+              "type": "string"
+            },
+            {
+              "id": "97f5f256-ed43-5d99-8cb7-be1f54530ad4",
+              "name": "tags",
+              "value": "x",
+              "type": "string"
+            },
+            {
+              "id": "f949b668-1bcb-5541-9871-e5d0b1a1b479",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "e5e5e5e5-0013-4000-8000-000000000013",
+              "name": "mattermost",
+              "value": "false",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "e10a50d9-34df-5088-b728-47c1d356dbe4",
+      "name": "ntfy Fehler",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        180
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "6e73a9e2-c788-5192-942d-751be920b8d4",
+      "name": "Mail ueber Publish senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1680,
+        420
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manuell testen": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Anwesenheiten abrufen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fehler?": {
+      "main": [
+        [
+          {
+            "node": "ntfy Fehler vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mail bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail bauen": {
+      "main": [
+        [
+          {
+            "node": "Mail ueber Publish senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ntfy Fehler vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "ntfy Fehler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Donnerstag 16:00 bis 16:30": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anwesenheiten abrufen": {
+      "main": [
+        [
+          {
+            "node": "Anwesenheiten auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anwesenheiten auswerten": {
+      "main": [
+        [
+          {
+            "node": "Fehler?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true,
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "versionId": "eeb06704-aa5d-4a66-8727-bf0733a9e1e5",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "Acvxbo8KxfrcN7Y9",
+  "tags": []
+}
