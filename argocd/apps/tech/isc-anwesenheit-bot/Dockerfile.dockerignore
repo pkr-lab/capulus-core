@@ -1,0 +1,9 @@
+*
+!isc-anwesenheit-bot/package.json
+!isc-anwesenheit-bot/package-lock.json
+!isc-anwesenheit-bot/tsconfig.json
+!isc-anwesenheit-bot/src
+!isc-anwesenheit-bot/test
+!isc-news-bot/package.json
+!isc-news-bot/src
+!isc-news-bot/test
