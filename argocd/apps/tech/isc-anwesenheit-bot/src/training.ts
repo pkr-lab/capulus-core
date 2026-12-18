@@ -96,7 +96,20 @@ export async function ansichtHerstellen(page: Page, cfg: TrainingConfig, step = 
       throw new IscBotError("FORM_CHANGED", `Spalte „${name}“ ist trotz Auswahl nicht sichtbar`, { step });
     }
   }
-  return page.locator("#teilnehmerListe tbody tr").count();
+  return zaehleGeladeneZeilen(page, cfg);
+}
+
+async function zaehleGeladeneZeilen(page: Page, cfg: TrainingConfig): Promise<number> {
+  const zeilen = page.locator("#teilnehmerListe tbody tr:not(.no-records-found)");
+  const ende = Date.now() + cfg.stepTimeoutMs;
+  let letzte = -1;
+  while (Date.now() < ende) {
+    const aktuell = await zeilen.count();
+    if (aktuell > 0 && aktuell === letzte) return aktuell;
+    letzte = aktuell;
+    await page.waitForTimeout(300);
+  }
+  return Math.max(letzte, 0);
 }
 
 export async function ladeTrainingsdaten(
