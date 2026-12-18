@@ -133,8 +133,20 @@ sync("Fallback: Treffer über Vorname, Name, Geburtsdatum ohne Id setzt die Id u
   });
 });
 
-sync("Konflikt: gleicher Name und Geburtsdatum, aber andere Id: Fehler, nichts geändert", async () => {
-  await withMocks({ persons: [withAddress({ dlrgManagerId: "1002011000099" })] }, { persons: [sewobePerson()] }, {}, async ({ isc, sewobe, runner }) => {
+sync("Vorläufige Nummer 1002011000xxx wird durch die echte Nummer aus SEWOBE überschrieben", async () => {
+  const real = "1002011700123";
+  await withMocks({ persons: [withAddress({ dlrgManagerId: "1002011000007", memberships: [] })] }, { persons: [sewobePerson({ nr: real })] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(request());
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.result, "updated");
+    assert.ok(result.changedFields?.includes("dlrgManagerId"));
+    assert.equal(isc.persons.length, 1);
+    assert.equal(isc.persons[0]?.dlrgManagerId, real);
+  });
+});
+
+sync("Konflikt: gleicher Name und Geburtsdatum, aber andere echte Id 1002011700xxx: Fehler, nichts geändert", async () => {
+  await withMocks({ persons: [withAddress({ dlrgManagerId: "1002011700099" })] }, { persons: [sewobePerson({ nr: "1002011700123" })] }, {}, async ({ isc, sewobe, runner }) => {
     const result = await runner.sync(request());
     assert.equal(result.ok, false);
     assert.equal(result.result, "error");

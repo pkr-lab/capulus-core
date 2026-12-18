@@ -6,14 +6,16 @@ import { RunLock } from "./mutex.js";
 import { isPlaywrightTimeout } from "./pw.js";
 import { scrubMessage } from "./text.js";
 import { TotpSource } from "./totp.js";
-import type { ParsedNewMembers, ParsedSync } from "./validation.js";
+import type { ParsedNewMembers, ParsedNewPersons, ParsedSync } from "./validation.js";
 import { sewobeLogin, sewobeLogoutQuietly } from "./sewobe/session.js";
 import { readPerson } from "./sewobe/person.js";
 import { searchHits, searchTerm, selectHit } from "./sewobe/search.js";
 import { iscEnsureGliederung, iscLogin, iscLogoutQuietly } from "./isc/session.js";
 import {
   createPerson,
+  loadByIdentity,
   loadCandidates,
+  loadManagerIds,
   membershipOf,
   readCreateCountryOptions,
   readState,
@@ -23,7 +25,9 @@ import {
   saveGrunddaten,
   saveMembership,
 } from "./isc/personen.js";
+import { addToGroup, loadGroups, resolveGroup } from "./isc/training.js";
 import { matchPerson } from "./sync/matching.js";
+import { nextFreeNumber, planNewPerson, toNewTarget } from "./sync/neu.js";
 import { toTarget } from "./sync/mapping.js";
 import { planCreate, planUpdate } from "./sync/plan.js";
 import type { FieldChange, Plan, SyncOutcome, Target } from "./sync/types.js";
@@ -75,9 +79,35 @@ export type NewMembersResult = {
   durationMs: number;
 };
 
+export type NewPersonStatus = "angelegt" | "teilweise" | "geplant" | "vorhanden" | "fehler";
+
+export type NewPersonResult = {
+  vorname: string;
+  nachname: string;
+  status: NewPersonStatus;
+  nummer?: string;
+  gruppe?: string;
+  warnings?: string[];
+  errorCode?: ErrorCode;
+  step?: string;
+  error?: string;
+};
+
+export type NewPersonsResult = {
+  ok: boolean;
+  dryRun: boolean;
+  ergebnisse: NewPersonResult[];
+  errorCode?: ErrorCode;
+  step?: string;
+  error?: string;
+  details?: string[];
+  durationMs: number;
+};
+
 export type SyncApi = {
   sync(request: ParsedSync): Promise<SyncResult>;
   newMembers(request: ParsedNewMembers): Promise<NewMembersResult>;
+  newPersons(request: ParsedNewPersons): Promise<NewPersonsResult>;
 };
 
 const MAX_PROBES = 40;
@@ -201,6 +231,113 @@ export class SyncRunner {
     }
   }
 
+  async newPersons(request: ParsedNewPersons): Promise<NewPersonsResult> {
+    const started = Date.now();
+    const releaseLock = await this.lock.acquire();
+    const state = { step: "start" };
+    let browser: Browser | undefined;
+    let context: BrowserContext | undefined;
+    let page: Page | undefined;
+    const ergebnisse: NewPersonResult[] = [];
+    try {
+      browser = await this.launch();
+      context = await browser.newContext({ locale: "de-DE", timezoneId: "Europe/Berlin", viewport: { width: 1366, height: 900 }, acceptDownloads: false });
+      page = await context.newPage();
+      page.setDefaultTimeout(this.cfg.stepTimeoutMs);
+      await withDeadline(this.createNewPersons(page, request, state, ergebnisse), this.cfg.membersTimeoutMs);
+      const durationMs = Date.now() - started;
+      this.log.info("Personen verarbeitet", {
+        dryRun: request.dryRun,
+        count: ergebnisse.length,
+        createdCount: ergebnisse.filter((entry) => entry.status === "angelegt").length,
+        durationMs,
+      });
+      return { ok: true, dryRun: request.dryRun, ergebnisse, durationMs };
+    } catch (error) {
+      const durationMs = Date.now() - started;
+      const info = this.describeError(error, state.step);
+      this.log.error("Personen anlegen fehlgeschlagen", { errorCode: info.code, step: info.step, durationMs });
+      return {
+        ok: false,
+        dryRun: request.dryRun,
+        ergebnisse,
+        errorCode: info.code,
+        step: info.step,
+        error: info.message,
+        ...(info.details.length > 0 ? { details: info.details } : {}),
+        durationMs,
+      };
+    } finally {
+      await this.cleanup(page, undefined, context, undefined, browser);
+      releaseLock();
+    }
+  }
+
+  private async createNewPersons(page: Page, request: ParsedNewPersons, state: { step: string }, results: NewPersonResult[]): Promise<void> {
+    const cfg = this.cfg;
+    state.step = "isc-login";
+    await iscLogin(page, cfg);
+    state.step = "isc-gliederung";
+    await iscEnsureGliederung(page, cfg);
+    state.step = "nummer";
+    const used = await loadManagerIds(page, cfg);
+    state.step = "training-gruppen";
+    const groups = request.personen.some((entry) => entry.trainingsgruppe !== "") ? await loadGroups(page, cfg) : [];
+
+    for (const person of request.personen) {
+      const base = { vorname: person.vorname, nachname: person.nachname };
+      try {
+        state.step = "isc-match";
+        const existing = await loadByIdentity(page, cfg, person.vorname, person.nachname, person.geburtsdatum);
+        if (existing.length > 0) {
+          const number = existing.find((entry) => entry.dlrgManagerId !== "")?.dlrgManagerId;
+          results.push({ ...base, status: "vorhanden", ...(number !== undefined ? { nummer: number } : {}) });
+          continue;
+        }
+        state.step = "training-gruppen";
+        const group = person.trainingsgruppe !== "" ? resolveGroup(groups, person.trainingsgruppe) : undefined;
+        const gruppe = group ? { gruppe: group.name } : {};
+        state.step = "nummer";
+        const nummer = nextFreeNumber(used, cfg.numberPrefix, cfg.numberFrom, cfg.numberTo);
+        used.add(nummer);
+        const target = toNewTarget(person, nummer);
+        const plan = planNewPerson(target, cfg.mitgliedschaftGliederung);
+        if (request.dryRun) {
+          if (plan.address.kind !== "none") {
+            resolveCountry(await readCreateCountryOptions(page, cfg), plan.address.values.land);
+          }
+          results.push({ ...base, status: "geplant", nummer, ...gruppe, ...(target.warnings.length > 0 ? { warnings: target.warnings } : {}) });
+          continue;
+        }
+        state.step = "isc-create";
+        const address = plan.address.kind === "none" ? undefined : plan.address.values;
+        const createdUid = await createPerson(page, cfg, target, address);
+        state.step = "isc-read";
+        const created = (await loadByIdentity(page, cfg, person.vorname, person.nachname, person.geburtsdatum)).find((entry) => entry.uid === createdUid);
+        const rest = planUpdate(await readState(page, cfg, createdUid, membershipOf(created?.memberships ?? [], cfg)), target, cfg.mitgliedschaftGliederung);
+        await this.apply(page, createdUid, { ...rest, membership: { kind: "none" } }, state);
+        const warnings = target.warnings.length > 0 ? { warnings: target.warnings } : {};
+        if (group) {
+          state.step = "training-teilnehmer";
+          try {
+            await addToGroup(page, cfg, group, createdUid);
+          } catch (error) {
+            const info = this.describeError(error, state.step);
+            this.log.error("Person nicht in die Trainingsgruppe eingetragen", { errorCode: info.code, step: info.step });
+            results.push({ ...base, status: "teilweise", nummer, ...gruppe, ...warnings, errorCode: info.code, step: info.step, error: info.message });
+            continue;
+          }
+        }
+        results.push({ ...base, status: "angelegt", nummer, ...gruppe, ...warnings });
+      } catch (error) {
+        const info = this.describeError(error, state.step);
+        this.log.error("Person nicht angelegt", { errorCode: info.code, step: info.step });
+        if (info.code === "LOGIN_FAILED" || info.code === "LOGIN_UNEXPECTED" || info.code === "TIMEOUT" || info.code === "FORM_CHANGED") throw error;
+        results.push({ ...base, status: "fehler", errorCode: info.code, step: info.step, error: info.message });
+      }
+    }
+  }
+
   private async probeNumbers(page: Page, request: ParsedNewMembers, state: { step: string }): Promise<{ list: NewMember[]; checked: number; probes: NumberProbe[] }> {
     state.step = "sewobe-login";
     await sewobeLogin(page, this.cfg, this.totp);
@@ -248,7 +385,7 @@ export class SyncRunner {
 
     state.step = "isc-match";
     const candidates = await loadCandidates(sessions.isc, cfg, target);
-    const match = matchPerson(candidates, target);
+    const match = matchPerson(candidates, target, cfg.numberPrefix);
 
     const warnings: string[] = [...target.warnings];
     let uid: string | undefined;

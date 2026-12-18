@@ -1,0 +1,416 @@
+{
+  "name": "ISC-Manager: Personen aus JSON anlegen",
+  "nodes": [
+    {
+      "parameters": {
+        "mailbox": "NewPerson",
+        "postProcessAction": "read",
+        "format": "resolved",
+        "downloadAttachments": true,
+        "options": {
+          "customEmailConfig": "[\"UNSEEN\"]",
+          "forceReconnect": 60,
+          "trackLastMessageId": true
+        }
+      },
+      "id": "c5638d12-aed3-5664-a177-32b7997090a0",
+      "name": "E-Mail empfangen",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        300
+      ],
+      "credentials": {
+        "imap": {
+          "id": "pWlRjzswA4IeR0IW",
+          "name": "Netcup Automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = {\n  testModus: true,\n  mailAn: 'peter.kretzer@dlrg.org',\n  ntfyTopic: 'isc-urkunden',\n  botUrl: 'http://isc-manager-bot.isc-manager-bot.svc.cluster.local:8080',\n  betreffMarke: ''\n};\nreturn [{ json: { ...cfg } }];\n"
+      },
+      "id": "deea7587-8358-57d0-b35a-5d6c5b7ad477",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst mail = $input.first();\nconst fehler = (text) => [{ json: { art: 'fehler', text } }];\nconst binaer = Object.entries(mail.binary || {}).find(([, datei]) => /\\.json$/i.test(datei.fileName || '') || datei.mimeType === 'application/json');\nif (!binaer) return fehler('Kein JSON-Anhang in der Mail gefunden');\nlet daten;\ntry {\n  const puffer = await this.helpers.getBinaryDataBuffer(0, binaer[0]);\n  daten = JSON.parse(puffer.toString('utf8'));\n} catch (e) {\n  return fehler('Der Anhang ist kein gültiges JSON');\n}\nconst personen = Array.isArray(daten) ? daten : daten?.personen;\nif (!Array.isArray(personen) || personen.length === 0) return fehler('Das JSON enthält keine Liste personen');\nreturn [{ json: { art: 'anfrage', payload: { personen, dryRun: cfg.testModus } } }];\n"
+      },
+      "id": "189e43a1-29d9-5cdc-9041-b47fcdebb273",
+      "name": "JSON lesen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e5e5e5e5-0011-4000-8000-000000000011",
+              "leftValue": "={{ $json.art }}",
+              "rightValue": "fehler",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cd004976-3d91-542a-9b58-c7548220d293",
+      "name": "Eingabefehler?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.botUrl }}/personen/anlegen",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('JSON lesen').first().json.payload) }}",
+        "options": {
+          "timeout": 960000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "e8cf5a48-b6ad-5e99-8c5a-048905dbbed9",
+      "name": "Personen anlegen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        420
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_MANAGER_BOT_CREDENTIAL_ID",
+          "name": "ISC-Manager-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst antwort = $input.first().json || {};\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst test = antwort.dryRun ? '[TEST] ' : '';\nconst kurz = (nummer) => String(nummer || '').slice(-3);\nconst meldungen = [];\nfor (const e of Array.isArray(antwort.ergebnisse) ? antwort.ergebnisse : []) {\n  const name = [e.vorname, e.nachname].filter(Boolean).join(' ');\n  let satz;\n  const gruppe = e.gruppe ? `, in ${e.gruppe}` : '';\n  if (e.status === 'angelegt') satz = `${name} bekommt Nr. ${kurz(e.nummer)}${gruppe}`;\n  else if (e.status === 'geplant') satz = `${name} würde Nr. ${kurz(e.nummer)} bekommen${gruppe}`;\n  else if (e.status === 'teilweise') satz = `${name} bekommt Nr. ${kurz(e.nummer)}, wurde aber nicht in die Gruppe ${e.gruppe || '-'} eingetragen (${e.errorCode || 'Fehler'})`;\n  else if (e.status === 'vorhanden') satz = `${name} ist bereits im ISC${e.nummer ? `, Nr. ${kurz(e.nummer)}` : ', ohne Nummer'}`;\n  else satz = `${name} konnte nicht angelegt werden (${e.errorCode || 'Fehler'})`;\n  const zeilen = [satz];\n  if (e.nummer) zeilen.push(`DLRG-Manager-ID: ${e.nummer}`);\n  if ((e.warnings || []).length) zeilen.push(`Hinweise: ${e.warnings.join(', ')}`);\n  const text = zeilen.join('\\n');\n  const rot = e.status === 'fehler' || e.status === 'teilweise';\n  const karte = { body: zeilen.map((z, i) => ({ type: 'TextBlock', text: z, wrap: true, ...(i === 0 ? { weight: 'Bolder' } : {}), ...(rot && i === 0 ? { color: 'Attention' } : {}) })), actions: [] };\n  meldungen.push({\n    json: {\n      art: 'mail',\n      quelle: 'ISC-Person anlegen',\n      titel: `${test}${satz}`,\n      status: rot ? 'error' : (e.warnings || []).length ? 'warning' : 'success',\n      mailRoh: true,\n      mailAn: cfg.mailAn,\n      betreff: `${cfg.betreffMarke}${test}${satz}`,\n      text,\n      html: zeilen.map((z) => `<p>${esc(z)}</p>`).join(''),\n      teamsKarte: JSON.stringify(karte),\n      mattermost: false,\n      ntfy: false\n    }\n  });\n}\nif (antwort.ok !== true) {\n  const grund = antwort.error?.message || antwort.error || 'keine Antwort vom ISC-Manager-Bot';\n  meldungen.push({ json: { art: 'fehler', text: `Fehler ${antwort.errorCode || '-'} im Schritt ${antwort.step || '-'} | ${grund}` } });\n}\nreturn meldungen;\n"
+      },
+      "id": "51b483ff-c828-58e0-8702-b3414b3900a0",
+      "name": "Ergebnis auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e5e5e5e5-0011-4000-8000-000000000011",
+              "leftValue": "={{ $json.art }}",
+              "rightValue": "fehler",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "499c5c64-e949-5803-a088-838d5245e534",
+      "name": "Fehler?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        420
+      ]
+    },
+    {
+      "id": "c7dbb0cd-fbfb-5ac3-8d97-0fce33a129ac",
+      "name": "ntfy Fehler vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1920,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0df84f00-5d2a-5c81-9e2b-01175fd94504",
+              "name": "quelle",
+              "value": "ISC-Person anlegen",
+              "type": "string"
+            },
+            {
+              "id": "bde0f206-1f89-50ce-a434-0f65d8bc6531",
+              "name": "thema",
+              "value": "={{ $('Konfiguration').first().json.ntfyTopic }}",
+              "type": "string"
+            },
+            {
+              "id": "8fd00993-1b9f-5e0e-91ca-3e5214bda425",
+              "name": "titel",
+              "value": "Personen konnten nicht angelegt werden",
+              "type": "string"
+            },
+            {
+              "id": "bf2d101a-5bd9-523f-a1fb-76eaf704e39f",
+              "name": "prioritaet",
+              "value": "high",
+              "type": "string"
+            },
+            {
+              "id": "ee94adc0-002d-5fdd-a693-e1c42c69754b",
+              "name": "tags",
+              "value": "x",
+              "type": "string"
+            },
+            {
+              "id": "98de1b72-fc33-5ed8-b368-f039c4423208",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "6f8e64d6-ee5e-52b8-9a73-da85dafbea7f",
+              "name": "mattermost",
+              "value": "false",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "ea9b48b9-8e7b-52bc-ba4e-a9b2ca64a6f7",
+      "name": "ntfy Fehler",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "47b54e9d-ed78-59d5-9eaf-a5c191d918a5",
+      "name": "Mail ueber Publish senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        540
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "E-Mail empfangen": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "JSON lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON lesen": {
+      "main": [
+        [
+          {
+            "node": "Eingabefehler?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eingabefehler?": {
+      "main": [
+        [
+          {
+            "node": "ntfy Fehler vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Personen anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personen anlegen": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis auswerten": {
+      "main": [
+        [
+          {
+            "node": "Fehler?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fehler?": {
+      "main": [
+        [
+          {
+            "node": "ntfy Fehler vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mail ueber Publish senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ntfy Fehler vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "ntfy Fehler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true,
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "versionId": "f0de03a3-1f95-57f7-937a-f3340b918187",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "iN1yytyFMNvy7bPu",
+  "tags": []
+}

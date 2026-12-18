@@ -76,6 +76,9 @@ config:
   syncTimeoutMs: "360000"
   lockWaitMs: "60000"
   maxBodyBytes: "65536"
+  numberPrefix: "1002011"
+  numberFrom: "1"
+  numberTo: "20"
 
 n8nNamespace: n8n
 n8nPodName: n8n

@@ -25,6 +25,9 @@ export function testConfig(iscBaseUrl: string, sewobeBaseUrl: string, overrides:
     syncTimeoutMs: 120_000,
     lockWaitMs: 60_000,
     maxBodyBytes: 64 * 1024,
+    numberPrefix: "1002011",
+    numberFrom: 1,
+    numberTo: 20,
     ...overrides,
   };
 }

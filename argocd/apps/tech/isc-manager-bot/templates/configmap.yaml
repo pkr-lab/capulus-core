@@ -20,3 +20,6 @@ data:
   SYNC_TIMEOUT_MS: {{ .Values.config.syncTimeoutMs | quote }}
   LOCK_WAIT_MS: {{ .Values.config.lockWaitMs | quote }}
   MAX_BODY_BYTES: {{ .Values.config.maxBodyBytes | quote }}
+  NUMBER_PREFIX: {{ .Values.config.numberPrefix | quote }}
+  NUMBER_FROM: {{ .Values.config.numberFrom | quote }}
+  NUMBER_TO: {{ .Values.config.numberTo | quote }}
