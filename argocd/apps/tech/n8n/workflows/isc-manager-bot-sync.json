@@ -254,7 +254,7 @@
             {
               "id": "05b9e1ca-f059-5ea1-b8cf-b0bf2ba54d89",
               "name": "prioritaet",
-              "value": "={{ $('ISC-Manager-Bot abgleichen').first().json.result === 'skipped' ? 'low' : 'default' }}",
+              "value": "={{ $('ISC-Manager-Bot abgleichen').first().json.result === 'skipped' ? 'low' : (($('ISC-Manager-Bot abgleichen').first().json.warnings || []).length ? 'high' : 'default') }}",
               "type": "string"
             },
             {
@@ -267,6 +267,12 @@
               "id": "2de92772-7618-51b0-8e1a-556d76a2f5fa",
               "name": "text",
               "value": "={{ 'Quelle: ' + $('Eingaben pruefen').first().json.quelle + ' | Felder: ' + (($('ISC-Manager-Bot abgleichen').first().json.changedFields || []).join(', ') || '-') + ' | ' + ($('ISC-Manager-Bot abgleichen').first().json.reason || '') + (($('ISC-Manager-Bot abgleichen').first().json.warnings || []).length ? ' | Hinweise: ' + $('ISC-Manager-Bot abgleichen').first().json.warnings.join(', ') : '') }}",
+              "type": "string"
+            },
+            {
+              "id": "1c3ddb06-eb7d-5575-a22c-f4fa2436f608",
+              "name": "status",
+              "value": "={{ (($('ISC-Manager-Bot abgleichen').first().json.warnings || []).length) ? 'warning' : 'success' }}",
               "type": "string"
             }
           ]

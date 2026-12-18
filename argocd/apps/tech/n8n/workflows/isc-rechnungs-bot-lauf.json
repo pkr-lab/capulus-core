@@ -185,7 +185,7 @@
             {
               "id": "3637572d-d5cf-5f4c-92de-2e29a268fe76",
               "name": "mail",
-              "value": "false",
+              "value": "={{ $json.fehler ? '' : 'false' }}",
               "type": "string"
             }
           ]
