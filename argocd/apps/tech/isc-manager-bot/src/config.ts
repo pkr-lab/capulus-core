@@ -22,6 +22,9 @@ export type Config = {
   syncTimeoutMs: number;
   lockWaitMs: number;
   maxBodyBytes: number;
+  numberPrefix: string;
+  numberFrom: number;
+  numberTo: number;
 };
 
 const DEFAULTS = {
@@ -39,6 +42,9 @@ const DEFAULTS = {
   saveTimeoutMs: 45_000,
   syncTimeoutMs: 360_000,
   lockWaitMs: 60_000,
+  numberPrefix: "1002011",
+  numberFrom: 1,
+  numberTo: 20,
   maxBodyBytes: 64 * 1024,
 };
 
@@ -76,6 +82,12 @@ export function normalizeTotpSecret(raw: string): string {
   return cleaned;
 }
 
+function numberPrefix(env: NodeJS.ProcessEnv): string {
+  const value = env.NUMBER_PREFIX?.trim() || DEFAULTS.numberPrefix;
+  if (!/^\d{7}$/.test(value)) throw new ConfigError("NUMBER_PREFIX muss aus 7 Ziffern bestehen");
+  return value;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   return {
     port: intFromEnv(env, "PORT", DEFAULTS.port, 1),
@@ -99,5 +111,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     syncTimeoutMs: intFromEnv(env, "SYNC_TIMEOUT_MS", DEFAULTS.syncTimeoutMs, 10_000),
     lockWaitMs: intFromEnv(env, "LOCK_WAIT_MS", DEFAULTS.lockWaitMs, 0),
     maxBodyBytes: intFromEnv(env, "MAX_BODY_BYTES", DEFAULTS.maxBodyBytes, 1),
+    numberPrefix: numberPrefix(env),
+    numberFrom: intFromEnv(env, "NUMBER_FROM", DEFAULTS.numberFrom, 1),
+    numberTo: intFromEnv(env, "NUMBER_TO", DEFAULTS.numberTo, 1),
   };
 }

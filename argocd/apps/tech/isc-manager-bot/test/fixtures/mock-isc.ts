@@ -39,11 +39,15 @@ export type MockOptions = {
   createDropsManagerId?: boolean;
   contactSaveFails?: boolean;
   rewriteGooglemail?: boolean;
+  gruppen?: Array<{ id: number; name: string }>;
+  failAddTeilnehmer?: boolean;
+  silentAddTeilnehmer?: boolean;
 };
 
 export type MockIsc = {
   baseUrl: string;
   persons: MockPerson[];
+  teilnehmer: Array<{ gruppenId: number; personUid: number }>;
   writes: string[];
   requests: string[];
   logouts: () => number;
@@ -136,6 +140,7 @@ function suggest(input, edv, list) {
 
 export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> {
   const persons: MockPerson[] = options.persons ?? [];
+  const teilnehmer: Array<{ gruppenId: number; personUid: number }> = [];
   const writes: string[] = [];
   const requests: string[] = [];
   const sessions = new Set<string>();
@@ -522,6 +527,49 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
       }
       return redirect(`/apps/personen?page=uebersicht&action=edit&uid=${url.searchParams.get("uid")}`);
     }
+    if (url.pathname === "/apps/training" && req.method === "GET") {
+      req.resume();
+      return html(
+        shell(`<p>Training</p><script>
+window.dlrg_DoPost = function (service, action, data, ok, fail) {
+  const body = new URLSearchParams({ action });
+  for (const key of Object.keys(data)) {
+    const value = data[key];
+    if (Array.isArray(value)) value.forEach((entry) => body.append(key + "[]", String(entry)));
+    else body.append(key, String(value));
+  }
+  fetch(service, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body })
+    .then((response) => response.json())
+    .then((answer) => {
+      if ((answer.messages || []).some((message) => message.type === "E")) fail && fail(answer.response);
+      else ok && ok(answer.response);
+    })
+    .catch(() => fail && fail());
+};
+</script>`),
+      );
+    }
+    if (url.pathname === "/apps/training" && req.method === "POST") {
+      const form = new URLSearchParams(await readBody(req));
+      if (url.searchParams.get("page") === "service") {
+        return json({ response: (options.gruppen ?? []).map((g) => ({ id: g.id, gldid: 1, name: g.name, teilnehmer: [], trainer: [], termine: [] })), messages: [] });
+      }
+      if (url.searchParams.get("page") === "teilnehmerService") {
+        const gruppenId = Number(form.get("gruppenId"));
+        if (form.get("action") === "addTeilnehmer") {
+          if (options.failAddTeilnehmer) return json({ response: null, messages: [{ type: "E", title: "Fehler", content: "nicht erlaubt" }] });
+          for (const uid of form.getAll("personUids[]")) {
+            if (!options.silentAddTeilnehmer) teilnehmer.push({ gruppenId, personUid: Number(uid) });
+            writes.push("teilnehmer");
+          }
+          return json({ response: [], messages: [] });
+        }
+        if (form.get("action") === "loadTeilnehmerListe") {
+          return json({ response: teilnehmer.filter((t) => t.gruppenId === gruppenId).map((t) => ({ id: t.personUid * 10, personUid: t.personUid, personId: t.personUid })), messages: [] });
+        }
+      }
+      return json({ response: [], messages: [] });
+    }
     req.resume();
     return html(shell("<p>Start</p>"));
   });
@@ -531,6 +579,7 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     persons,
+    teilnehmer,
     writes,
     requests,
     logouts: () => logoutCount,

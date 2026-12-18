@@ -67,7 +67,7 @@ export function resolveCountry(options: CountryOption[], land: string): string {
   return hit.value;
 }
 
-type ListFilter = { id: string; vorname: string; nachname: string; gebdate: string; uid: string };
+type ListFilter = { id: string; vorname: string; nachname: string; gebdate: string; uid: string; all: boolean };
 
 type ListRow = {
   uid: string;
@@ -104,7 +104,7 @@ async function fetchPersonList(page: Page, cfg: Config, filter: ListFilter): Pro
         const id = String(row.dlrgManagerId ?? "").trim();
         const gebDate = String(row.gebDate ?? "").slice(0, 10);
         const nameMatch = norm(row.vorname) === args.vorname && norm(row.name) === args.nachname && gebDate === args.gebdate;
-        const selected = args.uid !== "" ? String(row.uid) === args.uid : (id !== "" && id === args.id) || nameMatch;
+        const selected = args.all ? true : args.uid !== "" ? String(row.uid) === args.uid : (id !== "" && id === args.id) || nameMatch;
         if (!selected) continue;
         const listed = Array.isArray(row.mitgliedschaften) ? (row.mitgliedschaften as Record<string, unknown>[]) : [];
         rows.push({
@@ -136,7 +136,18 @@ export async function loadCandidates(page: Page, cfg: Config, target: Target): P
     nachname: normalizeName(target.nachname),
     gebdate: target.gebdate,
     uid: "",
+    all: false,
   });
+}
+
+export async function loadManagerIds(page: Page, cfg: Config): Promise<Set<string>> {
+  const rows = await fetchPersonList(page, cfg, { id: "", vorname: "", nachname: "", gebdate: "", uid: "", all: true });
+  return new Set(rows.map((row) => row.dlrgManagerId).filter((id) => id !== ""));
+}
+
+export async function loadByIdentity(page: Page, cfg: Config, vorname: string, nachname: string, gebdate: string): Promise<Candidate[]> {
+  const rows = await fetchPersonList(page, cfg, { id: "", vorname: normalizeName(vorname), nachname: normalizeName(nachname), gebdate, uid: "", all: false });
+  return rows.filter((row) => row.gebdate === gebdate && normalizeName(row.vorname) === normalizeName(vorname) && normalizeName(row.nachname) === normalizeName(nachname));
 }
 
 export function membershipOf(memberships: ListedMembership[], cfg: Config): IscMembership | undefined {
@@ -149,7 +160,7 @@ export function membershipOf(memberships: ListedMembership[], cfg: Config): IscM
 }
 
 export async function loadMembership(page: Page, cfg: Config, uid: string): Promise<IscMembership | undefined> {
-  const rows = await fetchPersonList(page, cfg, { id: "", vorname: "", nachname: "", gebdate: "", uid });
+  const rows = await fetchPersonList(page, cfg, { id: "", vorname: "", nachname: "", gebdate: "", uid, all: false });
   return membershipOf(rows[0]?.memberships ?? [], cfg);
 }
 
@@ -488,7 +499,7 @@ export async function createPerson(page: Page, cfg: Config, target: Target, valu
     throw new BotError("SAVE_UNCONFIRMED", "Keine Bestätigung des ISC beim Anlegen der Person", { step });
   }
 
-  const match = matchPerson(await loadCandidates(page, cfg, target), target);
+  const match = matchPerson(await loadCandidates(page, cfg, target), target, cfg.numberPrefix);
   if (match.kind === "none") {
     throw new BotError("SAVE_UNCONFIRMED", "Neu angelegte Person ist im ISC nicht auffindbar", { step });
   }

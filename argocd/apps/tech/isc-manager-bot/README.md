@@ -29,6 +29,8 @@ HTTP-Status: 200 bei `ok`, 400 ungültige Anfrage, 422 fachlicher Fehler (nichts
 
 `POST /members/new` mit Body `{ "after": "<13 Ziffern>", "window": 10 }` sucht in SEWOBE nach den Mitgliedsnummern `after + 1` bis `after + window` (Lücken erlaubt, jeder Treffer verlängert das Fenster). Antwort: `found`, `members` (`number`, `name`, `active`), `highest`, `checked`. Der Bot speichert keinen Stand.
 
+`POST /personen/anlegen` mit Body `{ "personen": [ … ], "dryRun": true }` legt Personen aus einer Liste im ISC an und vergibt je Person die kleinste freie DLRG-Manager-ID im Bereich `NUMBER_PREFIX` plus `NUMBER_FROM` bis `NUMBER_TO` (Standard `1002011000001` bis `…020`). Belegt ist eine Nummer, wenn sie in der Personenliste des ISC steht. Pro Person sind `vorname`, `nachname` und `geburtsdatum` (JJJJ-MM-TT) Pflicht, optional `geschlecht` (`männlich`, `weiblich`, `divers`), `strasse`, `plz`, `ort`, `land` (Standard Deutschland), `mobil`, `email`. `dryRun` ist ohne Angabe `true` und legt nichts an. Antwort: `ergebnisse` mit `status` (`angelegt`, `geplant`, `vorhanden`, `fehler`), `nummer`, `warnings` und bei Fehlern `errorCode`. Eine Person mit gleichem Namen und Geburtsdatum gilt als `vorhanden`. Optional `trainingsgruppe` (Name oder ID einer aktiven Trainingsgruppe): Der Bot trägt die Person nach dem Anlegen in der Training-App in diese Gruppe ein und prüft es über die Teilnehmerliste der Gruppe. Eine unbekannte oder mehrdeutige Gruppe (`GRUPPE_UNBEKANNT`) verhindert das Anlegen. Klappt nur das Eintragen, ist die Person angelegt und der Status `teilweise` (`GRUPPE_FEHLGESCHLAGEN`). Es entsteht keine Mitgliedschaft. Ist der Bereich voll, meldet der Bot `KEINE_NUMMER_FREI`.
+
 `GET /healthz` und `GET /readyz` brauchen kein Token.
 
 ## Umgebungsvariablen
@@ -43,6 +45,7 @@ HTTP-Status: 200 bei `ok`, 400 ungültige Anfrage, 422 fachlicher Fehler (nichts
 | `GLIEDERUNG_EDV` | ConfigMap | Standard `1002011` |
 | `MITGLIEDSCHAFT_GLIEDERUNG` | ConfigMap | Standard `Ortsgruppe Andernach e.V.` |
 | `MITGLIEDSCHAFT_SUCHBEGRIFF` | ConfigMap | Name der Gliederung ohne Bezeichnung, wird mit angehängtem Leerzeichen ins ISC-Feld getippt, Standard `Andernach` |
+| `NUMBER_PREFIX`, `NUMBER_FROM`, `NUMBER_TO` | ConfigMap | Nummernbereich für `/personen/anlegen` (7 Ziffern Präfix, Zähler von bis) |
 | `STEP_TIMEOUT_MS`, `SEARCH_TIMEOUT_MS`, `SEARCH_SETTLE_MS` (Wartezeit nach der SEWOBE-Sucheingabe, Standard 20000), `NUMBER_SEARCH_SETTLE_MS` (längste Wartezeit je Nummernsuche, endet früher, sobald der Treffer erscheint, Standard 20000), `MEMBERS_TIMEOUT_MS` (Gesamtlauf von `/members/new`, Standard 900000), `SAVE_TIMEOUT_MS`, `SYNC_TIMEOUT_MS`, `LOCK_WAIT_MS`, `MAX_BODY_BYTES` | ConfigMap | Zeitgrenzen und Body-Größe |
 
 Secrets nur als SealedSecret: `scripts/seal-isc-manager-bot.sh` im Repo-Wurzelverzeichnis versiegelt alle sechs Werte und trägt sie in `values.yaml` ein.
@@ -52,6 +55,8 @@ Secrets nur als SealedSecret: `scripts/seal-isc-manager-bot.sh` im Repo-Wurzelve
 Workflow `argocd/apps/tech/n8n/workflows/isc-manager-bot-sync.json`: IMAP-Trigger (Ordner `NewUebertrag`) und Test-Formular (Vorname, Nachname, DLRG-Manager-ID, Testlauf). Beide rufen `POST /sync` auf. Das Mailformat ist noch nicht festgelegt, der Mail-Pfad liest vorläufig JSON mit `vorname`, `nachname` und optional `mitgliedsnummer`.
 
 Workflow `isc-manager-bot-neue-mitglieder.json`: täglich 07:30 und 17:30 `POST /members/new` ab der zuletzt gemerkten Mitgliedsnummer (Workflow-Static-Data, Erststart über `startNummer` im Node „Konfiguration“), neue Mitglieder gehen per ntfy an das Thema `isc-manager` und werden danach einzeln per `POST /sync` ins ISC übertragen (Ergebnis je Person als Meldung).
+
+Workflow `isc-manager-bot-personen-anlegen.json`: IMAP-Trigger (Ordner `NewPerson`), liest die JSON-Datei aus dem Anhang und ruft `POST /personen/anlegen` auf. Pro Person geht eine Meldung („Person bekommt Nr. 011“) über „Publish: Benachrichtigung“ in den Chat News. `testModus` im Node „Konfiguration“ steht auf `true` (Dry-Run).
 
 ## Entwicklung
 
