@@ -110,7 +110,7 @@ enroll:
 postgres:
   image:
     repository: postgres
-    tag: "19-alpine3.24@sha256:49d9f0e13889c07cc04f112a627f3a8804eaf61a01048f646de94e54eca54a04"
+    tag: "19-alpine3.24@sha256:aa5f1dbf672ed8bedc75f350272ce9614808adb0891aeed17ddcc7178b210cb4"
   port: 5432
   resources:
     requests:
@@ -124,7 +124,7 @@ postgres:
     size: 5Gi
 
 toolbox:
-  image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+  image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
   resources:
     requests:
       cpu: 5m
