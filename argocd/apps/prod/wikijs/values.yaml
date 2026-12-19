@@ -16,7 +16,7 @@ wikijs:
   image:
     repository: ghcr.io/requarks/wiki
     pullPolicy: IfNotPresent
-    tag: "3.10.0@sha256:47cb6f7c5020042ff7d073060338f7a916887e3d28e07ca6cfc4d4fdd3a7ad27"
+    tag: "3.10.2@sha256:a6b0712436ce9e6c9f74a006442bc30d7cfc68b0697e6633e5b30975724ae23c"
 
   dbSchema: wiki
 
@@ -84,7 +84,7 @@ postgresql:
   image:
     repository: postgres
     pullPolicy: IfNotPresent
-    tag: "19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89"
+    tag: "19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8"
 
   database: wiki
   username: wikijs
