@@ -39,7 +39,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = {\n  testModus: false,\n  testDatum: '',\n  mailAn: 'peter.kretzer@dlrg.org',\n  ntfyTopic: 'isc-urkunden',\n  botUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  managerIdPraefix: '1002011',\n  managerIdVon: 1,\n  managerIdBis: 20,\n  weitereManagerIds: [],\n  tage: 180,\n  infoBei: 2,\n  zammadAktiv: false,\n  zammadUrl: 'https://ticket.emue365.de',\n  zammadGruppe: 2,\n  zammadKunde: 'peter.kretzer@dlrg.org',\n  warnAb: 3,\n  termine: [\n    { wochentag: 2, startAb: '17:00', endeBis: '17:30' },\n    { wochentag: 4, startAb: '16:00', endeBis: '16:30' }\n  ]\n};\nconst teile = Object.fromEntries(\n  new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Europe/Berlin',\n    weekday: 'short',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    hourCycle: 'h23'\n  }).formatToParts(new Date()).map((p) => [p.type, p.value])\n);\nconst wochentage = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };\nconst heute = (cfg.testModus && cfg.testDatum) || `${teile.year}-${teile.month}-${teile.day}`;\nconst zeit = `${teile.hour}:${teile.minute}`;\nconst imFenster = cfg.termine.some((t) => wochentage[teile.weekday] === t.wochentag && zeit >= t.startAb && zeit <= t.endeBis);\nconst stand = $getWorkflowStaticData('global').anwesenheitStand;\nif (!cfg.testModus && (!imFenster || stand?.lauf === heute)) return [];\nconst bereich = Array.from(\n  { length: Math.max(0, cfg.managerIdBis - cfg.managerIdVon + 1) },\n  (_, i) => `${cfg.managerIdPraefix}${String(cfg.managerIdVon + i).padStart(6, '0')}`\n);\nconst managerIds = [...new Set([...bereich, ...cfg.weitereManagerIds])];\nreturn [{ json: { ...cfg, heute, managerIds } }];\n"
+        "jsCode": "const cfg = {\n  testModus: false,\n  testDatum: '',\n  mailAn: 'peter.kretzer@dlrg.org',\n  ntfyTopic: 'isc-urkunden',\n  botUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  managerIdPraefix: '1002011',\n  managerIdVon: 1,\n  managerIdBis: 20,\n  weitereManagerIds: [],\n  tage: 180,\n  infoBei: 2,\n  zammadAktiv: true,\n  zammadUrl: 'https://ticket.emue365.de',\n  zammadGruppe: 2,\n  zammadGruppenName: 'Ausbildung',\n  zammadKunde: 'peter.kretzer@dlrg.org',\n  warnAb: 3,\n  termine: [\n    { wochentag: 2, startAb: '17:00', endeBis: '17:30' },\n    { wochentag: 4, startAb: '16:00', endeBis: '16:30' }\n  ]\n};\nconst teile = Object.fromEntries(\n  new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Europe/Berlin',\n    weekday: 'short',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    hourCycle: 'h23'\n  }).formatToParts(new Date()).map((p) => [p.type, p.value])\n);\nconst wochentage = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };\nconst heute = (cfg.testModus && cfg.testDatum) || `${teile.year}-${teile.month}-${teile.day}`;\nconst zeit = `${teile.hour}:${teile.minute}`;\nconst imFenster = cfg.termine.some((t) => wochentage[teile.weekday] === t.wochentag && zeit >= t.startAb && zeit <= t.endeBis);\nconst stand = $getWorkflowStaticData('global').anwesenheitStand;\nif (!cfg.testModus && (!imFenster || stand?.lauf === heute)) return [];\nconst bereich = Array.from(\n  { length: Math.max(0, cfg.managerIdBis - cfg.managerIdVon + 1) },\n  (_, i) => `${cfg.managerIdPraefix}${String(cfg.managerIdVon + i).padStart(6, '0')}`\n);\nconst managerIds = [...new Set([...bereich, ...cfg.weitereManagerIds])];\nreturn [{ json: { ...cfg, heute, managerIds } }];\n"
       },
       "id": "18718dfd-4576-5a65-a2fe-3e327c03fbf6",
       "name": "Konfiguration",
@@ -320,7 +320,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const antwort = $input.first().json || {};\nconst { kinder } = $('Kinder für Entwurf').first().json;\nif (antwort.ok !== true || !Array.isArray(antwort.kontakte)) {\n  const grund = antwort.error?.message || antwort.error || 'keine Antwort vom Bot';\n  return [{ json: { art: 'fehler', titel: 'E-Mail-Adressen nicht aus dem ISC gelesen', text: `Kein Zammad-Entwurf für ${kinder.length} Kind(er): ${grund}` } }];\n}\nconst speicher = $getWorkflowStaticData('global');\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst link = 'https://andernach.dlrg.de/kurse-und-sicherheit/schwimmtraining/schnuppertraining';\nconst ergebnis = [];\nfor (const e of kinder) {\n  const kontakt = antwort.kontakte.find((k) => k.personUid === e.personUid) || { emails: [], emailFehler: true };\n  const name = [e.vorname, e.nachname].filter(Boolean).join(' ') || '-';\n  if (kontakt.emailFehler) {\n    const heute = new Date().toISOString().slice(0, 10);\n    if (speicher.zammadOhneMail?.[e.personUid] === heute) continue;\n    speicher.zammadOhneMail = { ...(speicher.zammadOhneMail || {}), [e.personUid]: heute };\n    ergebnis.push({ json: { art: 'fehler', titel: 'Kein Zammad-Ticket für ' + name, text: `${name} (DLRG-Manager-ID ${e.managerId}) war ${e.anwesend}-mal da. Der Kontakt im ISC konnte nicht gelesen werden, der nächste Lauf versucht es erneut.` } });\n    continue;\n  }\n  const vorname = e.vorname || 'Ihr Kind';\n  const mal = e.anwesend === 2 ? 'zweimal' : `${e.anwesend}-mal`;\n  const betreff = 'Schnuppertraining bei der DLRG Andernach: Wie geht es weiter?';\n  const absaetze = [\n    'Hallo,',\n    `Ihr Kind ${vorname} war bereits ${mal} zum Schnuppern bei uns im Training. Wir hoffen, es hat ${vorname} gut gefallen und wir konnten das Interesse am Schwimmen wecken.`,\n    `Wenn ${vorname} weiter dabei sein möchte, bitten wir Sie, die Anmeldung nach dem nächsten Training vorzunehmen. Wie das geht und weitere Informationen finden Sie hier:`,\n    link,\n    'Bei Fragen melden Sie sich gerne bei uns.',\n    'Mit freundlichen Grüßen\\nDLRG Ortsgruppe Andernach e.V.'\n  ];\n  const html = absaetze.map((p) => p === link ? `<div><a href=\"${link}\">${link}</a></div>` : `<div>${esc(p).replace(/\\n/g, '<br>')}</div>`).join('<div><br></div>');\n  const an = kontakt.emails.join(', ');\n  const info = `Automatisch angelegt. ${name} (DLRG-Manager-ID ${e.managerId}) war ${e.anwesend}-mal im Training.`;\n  const notiz = an\n    ? `<div>${esc(info)} Der E-Mail-Entwurf an die Familie liegt im Ticket und wurde noch nicht versendet.</div>`\n    : `<div><b>${esc(info)} Im ISC-Kontakt ist keine E-Mail-Adresse hinterlegt. Bitte den Text ausdrucken oder persönlich übergeben.</b></div><div><br></div>${html}`;\n  ergebnis.push({ json: { art: 'ticket', notiz, personUid: e.personUid, managerId: e.managerId, name, anwesend: e.anwesend, an, betreff, html } });\n}\nreturn ergebnis;\n"
+        "jsCode": "const antwort = $input.first().json || {};\nconst { kinder } = $('Kinder für Entwurf').first().json;\nif (antwort.ok !== true || !Array.isArray(antwort.kontakte)) {\n  const grund = antwort.error?.message || antwort.error || 'keine Antwort vom Bot';\n  return [{ json: { art: 'fehler', titel: 'E-Mail-Adressen nicht aus dem ISC gelesen', text: `Kein Zammad-Entwurf für ${kinder.length} Kind(er): ${grund}` } }];\n}\nconst speicher = $getWorkflowStaticData('global');\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst link = 'https://andernach.dlrg.de/kurse-und-sicherheit/schwimmtraining/schnuppertraining';\nconst ergebnis = [];\nfor (const e of kinder) {\n  const kontakt = antwort.kontakte.find((k) => k.personUid === e.personUid) || { emails: [], emailFehler: true };\n  const name = [e.vorname, e.nachname].filter(Boolean).join(' ') || '-';\n  if (kontakt.emailFehler) {\n    const heute = new Date().toISOString().slice(0, 10);\n    if (speicher.zammadOhneMail?.[e.personUid] === heute) continue;\n    speicher.zammadOhneMail = { ...(speicher.zammadOhneMail || {}), [e.personUid]: heute };\n    ergebnis.push({ json: { art: 'fehler', titel: 'Kein Zammad-Ticket für ' + name, text: `${name} (DLRG-Manager-ID ${e.managerId}) war ${e.anwesend}-mal da. Der Kontakt im ISC konnte nicht gelesen werden, der nächste Lauf versucht es erneut.` } });\n    continue;\n  }\n  const vorname = e.vorname || 'Ihr Kind';\n  const mal = e.anwesend === 2 ? 'zweimal' : `${e.anwesend}-mal`;\n  const betreff = 'Schnuppertraining bei der DLRG Andernach: Wie geht es weiter?';\n  const absaetze = [\n    'Hallo,',\n    `Ihr Kind ${vorname} war bereits ${mal} zum Schnuppern bei uns im Training. Wir hoffen, es hat ${vorname} gut gefallen und wir konnten das Interesse am Schwimmen wecken.`,\n    `Wenn ${vorname} weiter dabei sein möchte, bitten wir Sie, die Anmeldung nach dem nächsten Training vorzunehmen. Wie das geht und weitere Informationen finden Sie hier:`,\n    link,\n    'Bei Fragen melden Sie sich gerne bei uns.',\n    'Mit freundlichen Grüßen\\nDLRG Ortsgruppe Andernach e.V.'\n  ];\n  const html = absaetze.map((p) => p === link ? `<div><a href=\"${link}\">${link}</a></div>` : `<div>${esc(p).replace(/\\n/g, '<br>')}</div>`).join('<div><br></div>');\n  const an = kontakt.emails.join(', ');\n  const info = `Automatisch angelegt. ${name} (DLRG-Manager-ID ${e.managerId}) war ${e.anwesend}-mal im Training.`;\n  const notiz = an\n    ? `${info} Der E-Mail-Entwurf an die Familie liegt im Ticket und wurde noch nicht versendet.`\n    : [`${info} Im ISC-Kontakt ist keine E-Mail-Adresse hinterlegt. Bitte den Text ausdrucken oder persönlich übergeben.`, ...absaetze].join('\\n\\n');\n  ergebnis.push({ json: { art: 'ticket', notiz, personUid: e.personUid, managerId: e.managerId, name, anwesend: e.anwesend, an, betreff, html } });\n}\nreturn ergebnis;\n"
       },
       "id": "4af85ebf-7572-59ae-97d5-3cccc0703d61",
       "name": "Entwürfe vorbereiten",
@@ -365,38 +365,39 @@
       ]
     },
     {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $('Konfiguration').first().json.zammadUrl }}/api/v1/tickets",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ title: 'Schnuppertraining: ' + $json.name, group_id: $('Konfiguration').first().json.zammadGruppe, owner_id: 1, customer_id: 'guess:' + $('Konfiguration').first().json.zammadKunde, article: { subject: 'Schnuppertraining: ' + $json.name, body: $json.notiz, type: 'note', internal: true, content_type: 'text/html' } }) }}",
-        "options": {
-          "timeout": 60000,
-          "response": {
-            "response": {
-              "neverError": true
-            }
-          }
-        }
-      },
       "id": "bb777d8a-7145-5fe1-a535-1455680114d1",
       "name": "Zammad-Ticket anlegen",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "n8n-nodes-base.zammad",
+      "typeVersion": 1,
       "position": [
         1920,
         640
       ],
+      "onError": "continueRegularOutput",
       "credentials": {
-        "httpHeaderAuth": {
-          "id": "DYSeqKzcJFVzUL04",
-          "name": "Zammad ticket.emue365 API-Token"
+        "zammadBasicAuthApi": {
+          "id": "0M2CPfsvNq5Xdzfc",
+          "name": "Zammad ticket.emue365"
         }
       },
-      "onError": "continueRegularOutput"
+      "parameters": {
+        "authentication": "basicAuth",
+        "resource": "ticket",
+        "operation": "create",
+        "title": "={{ 'Schnuppertraining: ' + $json.name }}",
+        "group": "={{ $('Konfiguration').first().json.zammadGruppenName }}",
+        "customer": "={{ $('Konfiguration').first().json.zammadKunde }}",
+        "article": {
+          "articleDetails": {
+            "subject": "={{ 'Schnuppertraining: ' + $json.name }}",
+            "body": "={{ $json.notiz }}",
+            "visibility": "internal",
+            "type": "note",
+            "sender": "Agent"
+          }
+        },
+        "additionalFields": {}
+      }
     },
     {
       "parameters": {
