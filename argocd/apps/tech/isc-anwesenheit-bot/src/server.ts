@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { Config } from "./config.js";
-import { parseAnwesenheitenQuery } from "./abfrage.js";
+import { parseAnwesenheitenQuery, parseEmailsQuery } from "./abfrage.js";
 import {
   HTTP_STATUS_BY_CODE,
   HttpError,
@@ -49,15 +49,16 @@ export function createServer(deps: ServerDeps): http.Server {
         req.resume();
         return sendJson(res, 401, { ok: false, error: "Nicht autorisiert" });
       }
-      if (req.method === "POST" && url.pathname === "/anwesenheiten") {
+      if (req.method === "POST" && (url.pathname === "/anwesenheiten" || url.pathname === "/emails")) {
         const roh = await readBody(req, MAX_BODY_BYTES);
         let body: unknown;
         try {
           body = JSON.parse(roh);
         } catch {
-          throw new ValidationError("Ungültige Abfrage für /anwesenheiten", ["Body ist kein gültiges JSON"]);
+          throw new ValidationError(`Ungültige Abfrage für ${url.pathname}`, ["Body ist kein gültiges JSON"]);
         }
-        const result = await runner.anwesenheiten(parseAnwesenheitenQuery(body));
+        const result =
+          url.pathname === "/emails" ? await runner.emails(parseEmailsQuery(body)) : await runner.anwesenheiten(parseAnwesenheitenQuery(body));
         if (result.ok) return sendJson(res, 200, result);
         return sendJson(res, HTTP_STATUS_BY_CODE[result.errorCode], result);
       }

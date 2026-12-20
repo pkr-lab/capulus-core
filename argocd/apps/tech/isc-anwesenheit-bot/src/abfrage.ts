@@ -22,6 +22,20 @@ export function tageZurueck(datum: string, tage: number): string {
   return zeit.toISOString().slice(0, 10);
 }
 
+const MAX_PERSONEN = 50;
+
+export type EmailsQuery = { personUids: number[] };
+
+export function parseEmailsQuery(body: unknown): EmailsQuery {
+  const roh = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>).personUids : undefined;
+  const gueltig =
+    Array.isArray(roh) && roh.length > 0 && roh.length <= MAX_PERSONEN && roh.every((uid) => typeof uid === "number" && Number.isSafeInteger(uid) && uid > 0);
+  if (!gueltig) {
+    throw new ValidationError("Ungültige Abfrage für /emails", [`personUids muss eine Liste aus 1 bis ${MAX_PERSONEN} positiven ganzen Zahlen sein`]);
+  }
+  return { personUids: [...new Set(roh as number[])] };
+}
+
 export function parseAnwesenheitenQuery(body: unknown, jetzt: Date = new Date()): AnwesenheitenQuery {
   const fehler: string[] = [];
   const eingabe = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;

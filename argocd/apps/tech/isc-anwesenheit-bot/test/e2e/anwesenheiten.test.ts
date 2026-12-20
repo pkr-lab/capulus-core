@@ -65,6 +65,23 @@ test("POST /anwesenheiten: Token, Prüfung und Auswertung", { timeout: RUN_TIMEO
   });
 });
 
+test("POST /emails: liest nur gültige E-Mail-Adressen und meldet unlesbare Kontakte", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  await withServer({ personenEmails: { 1: ["eltern@example.org", "kaputt"], 3: [] } }, async (base) => {
+    const emails = (body: unknown) => fetch(`${base}/emails`, { method: "POST", headers: AUTH, body: JSON.stringify(body) });
+    assert.equal((await emails({ personUids: [] })).status, 400);
+    assert.equal((await emails({ personUids: ["1"] })).status, 400);
+    const response = await emails({ personUids: [1, 2, 3] });
+    assert.equal(response.status, 200);
+    const payload = (await response.json()) as { kontakte: unknown };
+    assert.deepEqual(payload.kontakte, [
+      { personUid: 1, emails: ["eltern@example.org"] },
+      { personUid: 2, emails: [], emailFehler: true },
+      { personUid: 3, emails: [] },
+    ]);
+  });
+});
+
 test("POST /anwesenheiten: fehlt dlrg_DoPost, kommt FORM_CHANGED", { timeout: RUN_TIMEOUT }, async (t) => {
   if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
   await withServer({ trainingOhneService: true }, async (base) => {

@@ -39,7 +39,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = {\n  testModus: false,\n  testDatum: '',\n  mailAn: 'peter.kretzer@dlrg.org',\n  ntfyTopic: 'isc-urkunden',\n  botUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  managerIdPraefix: '1002011',\n  managerIdVon: 1,\n  managerIdBis: 20,\n  weitereManagerIds: [],\n  tage: 180,\n  infoBei: 2,\n  warnAb: 3,\n  termine: [\n    { wochentag: 2, startAb: '17:00', endeBis: '17:30' },\n    { wochentag: 4, startAb: '16:00', endeBis: '16:30' }\n  ]\n};\nconst teile = Object.fromEntries(\n  new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Europe/Berlin',\n    weekday: 'short',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    hourCycle: 'h23'\n  }).formatToParts(new Date()).map((p) => [p.type, p.value])\n);\nconst wochentage = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };\nconst heute = (cfg.testModus && cfg.testDatum) || `${teile.year}-${teile.month}-${teile.day}`;\nconst zeit = `${teile.hour}:${teile.minute}`;\nconst imFenster = cfg.termine.some((t) => wochentage[teile.weekday] === t.wochentag && zeit >= t.startAb && zeit <= t.endeBis);\nconst stand = $getWorkflowStaticData('global').anwesenheitStand;\nif (!cfg.testModus && (!imFenster || stand?.lauf === heute)) return [];\nconst bereich = Array.from(\n  { length: Math.max(0, cfg.managerIdBis - cfg.managerIdVon + 1) },\n  (_, i) => `${cfg.managerIdPraefix}${String(cfg.managerIdVon + i).padStart(6, '0')}`\n);\nconst managerIds = [...new Set([...bereich, ...cfg.weitereManagerIds])];\nreturn [{ json: { ...cfg, heute, managerIds } }];\n"
+        "jsCode": "const cfg = {\n  testModus: false,\n  testDatum: '',\n  mailAn: 'peter.kretzer@dlrg.org',\n  ntfyTopic: 'isc-urkunden',\n  botUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  managerIdPraefix: '1002011',\n  managerIdVon: 1,\n  managerIdBis: 20,\n  weitereManagerIds: [],\n  tage: 180,\n  infoBei: 2,\n  zammadAktiv: false,\n  zammadUrl: 'https://ticket.emue365.de',\n  zammadGruppe: 2,\n  zammadKunde: 'peter.kretzer@dlrg.org',\n  warnAb: 3,\n  termine: [\n    { wochentag: 2, startAb: '17:00', endeBis: '17:30' },\n    { wochentag: 4, startAb: '16:00', endeBis: '16:30' }\n  ]\n};\nconst teile = Object.fromEntries(\n  new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Europe/Berlin',\n    weekday: 'short',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    hourCycle: 'h23'\n  }).formatToParts(new Date()).map((p) => [p.type, p.value])\n);\nconst wochentage = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };\nconst heute = (cfg.testModus && cfg.testDatum) || `${teile.year}-${teile.month}-${teile.day}`;\nconst zeit = `${teile.hour}:${teile.minute}`;\nconst imFenster = cfg.termine.some((t) => wochentage[teile.weekday] === t.wochentag && zeit >= t.startAb && zeit <= t.endeBis);\nconst stand = $getWorkflowStaticData('global').anwesenheitStand;\nif (!cfg.testModus && (!imFenster || stand?.lauf === heute)) return [];\nconst bereich = Array.from(\n  { length: Math.max(0, cfg.managerIdBis - cfg.managerIdVon + 1) },\n  (_, i) => `${cfg.managerIdPraefix}${String(cfg.managerIdVon + i).padStart(6, '0')}`\n);\nconst managerIds = [...new Set([...bereich, ...cfg.weitereManagerIds])];\nreturn [{ json: { ...cfg, heute, managerIds } }];\n"
       },
       "id": "18718dfd-4576-5a65-a2fe-3e327c03fbf6",
       "name": "Konfiguration",
@@ -173,7 +173,7 @@
             {
               "id": "824e3de1-5a58-5991-abc6-999777569c20",
               "name": "titel",
-              "value": "Anwesenheiten konnten nicht aus dem ISC gelesen werden",
+              "value": "={{ $json.titel || 'Anwesenheiten konnten nicht aus dem ISC gelesen werden' }}",
               "type": "string"
             },
             {
@@ -268,6 +268,297 @@
           "waitForSubWorkflow": true
         }
       }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst antwort = $input.first().json || {};\nif (!cfg.zammadAktiv || cfg.testModus || antwort.ok !== true || !Array.isArray(antwort.ergebnisse)) return [];\nconst erledigt = $getWorkflowStaticData('global').zammadTickets || {};\nconst kinder = antwort.ergebnisse.filter((e) => e.status === 'gefunden' && !e.mitglied && e.anwesend >= cfg.infoBei && /^1002011000\\d{3}$/.test(e.managerId) && !erledigt[e.personUid]);\nif (kinder.length === 0) return [];\nreturn [{ json: { personUids: kinder.map((k) => k.personUid), kinder } }];\n"
+      },
+      "id": "5c629b13-8d2a-5a26-978a-a93a2b2caf4d",
+      "name": "Kinder für Entwurf",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.botUrl }}/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ personUids: $json.personUids }) }}",
+        "options": {
+          "timeout": 180000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "1d0f3166-6a50-5b9a-a6e1-0ed59148fbb4",
+      "name": "E-Mail im ISC auslesen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        720
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_ANWESENHEIT_BOT_CREDENTIAL_ID",
+          "name": "ISC-Anwesenheit-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const antwort = $input.first().json || {};\nconst { kinder } = $('Kinder für Entwurf').first().json;\nif (antwort.ok !== true || !Array.isArray(antwort.kontakte)) {\n  const grund = antwort.error?.message || antwort.error || 'keine Antwort vom Bot';\n  return [{ json: { art: 'fehler', titel: 'E-Mail-Adressen nicht aus dem ISC gelesen', text: `Kein Zammad-Entwurf für ${kinder.length} Kind(er): ${grund}` } }];\n}\nconst speicher = $getWorkflowStaticData('global');\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst link = 'https://andernach.dlrg.de/kurse-und-sicherheit/schwimmtraining/schnuppertraining';\nconst ergebnis = [];\nfor (const e of kinder) {\n  const kontakt = antwort.kontakte.find((k) => k.personUid === e.personUid) || { emails: [], emailFehler: true };\n  const name = [e.vorname, e.nachname].filter(Boolean).join(' ') || '-';\n  if (kontakt.emailFehler) {\n    const heute = new Date().toISOString().slice(0, 10);\n    if (speicher.zammadOhneMail?.[e.personUid] === heute) continue;\n    speicher.zammadOhneMail = { ...(speicher.zammadOhneMail || {}), [e.personUid]: heute };\n    ergebnis.push({ json: { art: 'fehler', titel: 'Kein Zammad-Ticket für ' + name, text: `${name} (DLRG-Manager-ID ${e.managerId}) war ${e.anwesend}-mal da. Der Kontakt im ISC konnte nicht gelesen werden, der nächste Lauf versucht es erneut.` } });\n    continue;\n  }\n  const vorname = e.vorname || 'Ihr Kind';\n  const mal = e.anwesend === 2 ? 'zweimal' : `${e.anwesend}-mal`;\n  const betreff = 'Schnuppertraining bei der DLRG Andernach: Wie geht es weiter?';\n  const absaetze = [\n    'Hallo,',\n    `Ihr Kind ${vorname} war bereits ${mal} zum Schnuppern bei uns im Training. Wir hoffen, es hat ${vorname} gut gefallen und wir konnten das Interesse am Schwimmen wecken.`,\n    `Wenn ${vorname} weiter dabei sein möchte, bitten wir Sie, die Anmeldung nach dem nächsten Training vorzunehmen. Wie das geht und weitere Informationen finden Sie hier:`,\n    link,\n    'Bei Fragen melden Sie sich gerne bei uns.',\n    'Mit freundlichen Grüßen\\nDLRG Ortsgruppe Andernach e.V.'\n  ];\n  const html = absaetze.map((p) => p === link ? `<div><a href=\"${link}\">${link}</a></div>` : `<div>${esc(p).replace(/\\n/g, '<br>')}</div>`).join('<div><br></div>');\n  const an = kontakt.emails.join(', ');\n  const info = `Automatisch angelegt. ${name} (DLRG-Manager-ID ${e.managerId}) war ${e.anwesend}-mal im Training.`;\n  const notiz = an\n    ? `<div>${esc(info)} Der E-Mail-Entwurf an die Familie liegt im Ticket und wurde noch nicht versendet.</div>`\n    : `<div><b>${esc(info)} Im ISC-Kontakt ist keine E-Mail-Adresse hinterlegt. Bitte den Text ausdrucken oder persönlich übergeben.</b></div><div><br></div>${html}`;\n  ergebnis.push({ json: { art: 'ticket', notiz, personUid: e.personUid, managerId: e.managerId, name, anwesend: e.anwesend, an, betreff, html } });\n}\nreturn ergebnis;\n"
+      },
+      "id": "4af85ebf-7572-59ae-97d5-3cccc0703d61",
+      "name": "Entwürfe vorbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "03488dc0-efa0-5be5-8f80-c2dd1810476e",
+              "leftValue": "={{ $json.art }}",
+              "rightValue": "ticket",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ff683a75-37ba-5a2a-b299-502d5cc67478",
+      "name": "Entwurf nötig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.zammadUrl }}/api/v1/tickets",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: 'Schnuppertraining: ' + $json.name, group_id: $('Konfiguration').first().json.zammadGruppe, owner_id: 1, customer_id: 'guess:' + $('Konfiguration').first().json.zammadKunde, article: { subject: 'Schnuppertraining: ' + $json.name, body: $json.notiz, type: 'note', internal: true, content_type: 'text/html' } }) }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "bb777d8a-7145-5fe1-a535-1455680114d1",
+      "name": "Zammad-Ticket anlegen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        640
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "DYSeqKzcJFVzUL04",
+          "name": "Zammad ticket.emue365 API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const quelle = $('Entwurf nötig?').item.json;\nconst antwort = $json || {};\nif (!antwort.id) {\n  const grund = antwort.error_human || antwort.error?.message || antwort.error || 'keine Antwort von Zammad';\n  return { json: { art: 'fehler', titel: 'Zammad-Ticket konnte nicht angelegt werden', text: `${quelle.name} (${quelle.managerId}): ${grund}` } };\n}\nconst speicher = $getWorkflowStaticData('global');\nspeicher.zammadTickets = { ...(speicher.zammadTickets || {}), [quelle.personUid]: antwort.id };\nreturn { json: { ...quelle, ticketId: antwort.id, ticketNummer: antwort.number } };\n"
+      },
+      "id": "60b686f1-8bc4-5d29-abcc-d92c52b3110c",
+      "name": "Ticket prüfen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fab8e7ec-1f16-5538-9e3c-a43ec9ef9b40",
+              "leftValue": "={{ $json.ticketId ? 'ja' : 'nein' }}",
+              "rightValue": "ja",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e8359615-72d0-5884-b9e2-1101e38a7955",
+      "name": "Ticket angelegt?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Konfiguration').first().json.zammadUrl }}/api/v1/tickets/{{ $json.ticketId }}/shared_draft",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ new_article: { type: 'email', internal: false, to: $json.an, subject: $json.betreff, body: $json.html, content_type: 'text/html' }, ticket_attributes: { group_id: $('Konfiguration').first().json.zammadGruppe } }) }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "ba1108d8-317f-51b7-af22-5a6d5ef7dd05",
+      "name": "Entwurf speichern",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        480
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "DYSeqKzcJFVzUL04",
+          "name": "Zammad ticket.emue365 API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7fa16026-bbc5-5aec-baa7-375a704e81ec",
+              "leftValue": "={{ $json.an ? 'ja' : 'nein' }}",
+              "rightValue": "ja",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "41ef1c4d-215f-5489-9910-83821ebbbce9",
+      "name": "E-Mail vorhanden?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst e = $('Ticket prüfen').item.json;\nconst antwort = $json || {};\nconst status = Number(antwort.statusCode || 0);\nif (e.an && (status < 200 || status > 299)) {\n  return { json: { art: 'fehler', titel: 'Zammad-Entwurf konnte nicht gespeichert werden', text: `${e.name} (${e.managerId}): Ticket #${e.ticketNummer} angelegt, der Entwurf fehlt (HTTP ${status || '-'}). Bitte von Hand schreiben.` } };\n}\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst satz = e.an\n  ? `Entwurf für ${e.name} liegt in Zammad bereit (Ticket #${e.ticketNummer}), noch nicht versendet`\n  : `${e.name}: keine E-Mail im ISC, Text zum Übergeben liegt als Notiz in Zammad (Ticket #${e.ticketNummer})`;\nconst zeilen = [satz, ...(e.an ? [`An: ${e.an}`] : []), `DLRG-Manager-ID: ${e.managerId}`];\nreturn { json: {\n  art: 'mail',\n  quelle: 'ISC-Anwesenheit melden',\n  titel: satz,\n  status: 'success',\n  mailRoh: true,\n  mailAn: cfg.mailAn,\n  betreff: satz,\n  text: zeilen.join('\\n'),\n  html: zeilen.map((z) => `<p>${esc(z)}</p>`).join(''),\n  teamsKarte: JSON.stringify({ body: zeilen.map((z) => ({ type: 'TextBlock', text: z, wrap: true })), actions: [] }),\n  mattermost: false,\n  ntfy: false\n} };\n"
+      },
+      "id": "41bc8574-f4c1-5ca7-93bc-64a6752f5599",
+      "name": "Entwurf prüfen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2d09a334-cf9e-50ea-aa9c-ea9f24b06380",
+              "leftValue": "={{ $json.art }}",
+              "rightValue": "mail",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2fefb4ce-445e-54f0-899a-0d9fc417302f",
+      "name": "Entwurf ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        560
+      ]
     }
   ],
   "pinData": {},
@@ -352,6 +643,11 @@
             "node": "Anwesenheiten auswerten",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Kinder für Entwurf",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -361,6 +657,155 @@
         [
           {
             "node": "Fehler?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kinder für Entwurf": {
+      "main": [
+        [
+          {
+            "node": "E-Mail im ISC auslesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E-Mail im ISC auslesen": {
+      "main": [
+        [
+          {
+            "node": "Entwürfe vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entwürfe vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Entwurf nötig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entwurf nötig?": {
+      "main": [
+        [
+          {
+            "node": "Zammad-Ticket anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ntfy Fehler vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zammad-Ticket anlegen": {
+      "main": [
+        [
+          {
+            "node": "Ticket prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket prüfen": {
+      "main": [
+        [
+          {
+            "node": "Ticket angelegt?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E-Mail vorhanden?": {
+      "main": [
+        [
+          {
+            "node": "Entwurf speichern",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Entwurf prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket angelegt?": {
+      "main": [
+        [
+          {
+            "node": "E-Mail vorhanden?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ntfy Fehler vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entwurf speichern": {
+      "main": [
+        [
+          {
+            "node": "Entwurf prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entwurf prüfen": {
+      "main": [
+        [
+          {
+            "node": "Entwurf ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entwurf ok?": {
+      "main": [
+        [
+          {
+            "node": "Mail ueber Publish senden",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ntfy Fehler vorbereiten",
             "type": "main",
             "index": 0
           }
