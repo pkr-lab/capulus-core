@@ -15,6 +15,7 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 2
+      activeDeadlineSeconds: {{ .Values.resticBackup.activeDeadlineSeconds }}
       template:
         metadata:
           labels:
@@ -42,7 +43,7 @@ spec:
                 - |
                   set -eu
                   apk add --no-cache sqlite restic >/dev/null
-                  sqlite3 -readonly /source/database.sqlite ".backup '/stage/database.sqlite'"
+                  sqlite3 -readonly -cmd ".timeout 30000" /source/database.sqlite "vacuum into '/stage/database.sqlite'"
                   sqlite3 /stage/database.sqlite "pragma integrity_check" | grep -qx ok
                   restic cat config >/dev/null 2>&1 || restic init
                   restic unlock

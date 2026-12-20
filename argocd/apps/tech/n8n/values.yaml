@@ -103,6 +103,7 @@ resticBackup:
   keepMonthly: 6
   failedJobsHistoryLimit: 3
   successfulJobsHistoryLimit: 3
+  activeDeadlineSeconds: 3600
   resources:
     requests:
       cpu: 25m
