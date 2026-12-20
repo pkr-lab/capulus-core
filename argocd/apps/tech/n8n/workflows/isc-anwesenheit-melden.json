@@ -39,7 +39,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = {\n  testModus: false,\n  testDatum: '',\n  mailAn: 'peter.kretzer@dlrg.org',\n  ntfyTopic: 'isc-urkunden',\n  botUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  managerIdPraefix: '1002011',\n  managerIdVon: 1,\n  managerIdBis: 20,\n  weitereManagerIds: [],\n  tage: 180,\n  infoBei: 2,\n  zammadAktiv: true,\n  zammadUrl: 'https://ticket.emue365.de',\n  zammadGruppe: 2,\n  zammadGruppenName: 'Ausbildung',\n  zammadKunde: 'peter.kretzer@dlrg.org',\n  warnAb: 3,\n  termine: [\n    { wochentag: 2, startAb: '17:00', endeBis: '17:30' },\n    { wochentag: 4, startAb: '16:00', endeBis: '16:30' }\n  ]\n};\nconst teile = Object.fromEntries(\n  new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Europe/Berlin',\n    weekday: 'short',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    hourCycle: 'h23'\n  }).formatToParts(new Date()).map((p) => [p.type, p.value])\n);\nconst wochentage = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };\nconst heute = (cfg.testModus && cfg.testDatum) || `${teile.year}-${teile.month}-${teile.day}`;\nconst zeit = `${teile.hour}:${teile.minute}`;\nconst imFenster = cfg.termine.some((t) => wochentage[teile.weekday] === t.wochentag && zeit >= t.startAb && zeit <= t.endeBis);\nconst stand = $getWorkflowStaticData('global').anwesenheitStand;\nif (!cfg.testModus && (!imFenster || stand?.lauf === heute)) return [];\nconst bereich = Array.from(\n  { length: Math.max(0, cfg.managerIdBis - cfg.managerIdVon + 1) },\n  (_, i) => `${cfg.managerIdPraefix}${String(cfg.managerIdVon + i).padStart(6, '0')}`\n);\nconst managerIds = [...new Set([...bereich, ...cfg.weitereManagerIds])];\nreturn [{ json: { ...cfg, heute, managerIds } }];\n"
+        "jsCode": "const cfg = {\n  testModus: false,\n  testDatum: '',\n  mailAn: 'peter.kretzer@dlrg.org',\n  ntfyTopic: 'isc-urkunden',\n  botUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  managerIdPraefix: '1002011',\n  managerIdVon: 1,\n  managerIdBis: 20,\n  weitereManagerIds: [],\n  tage: 180,\n  infoBei: 2,\n  zammadAktiv: true,\n  zammadUrl: 'https://ticket.emue365.de',\n  zammadGruppe: 2,\n  zammadGruppenName: 'Ausbildung',\n  zammadTyp: 'Information',\n  zammadKunde: 'peter.kretzer@dlrg.org',\n  warnAb: 3,\n  termine: [\n    { wochentag: 2, startAb: '17:00', endeBis: '17:30' },\n    { wochentag: 4, startAb: '16:00', endeBis: '16:30' }\n  ]\n};\nconst teile = Object.fromEntries(\n  new Intl.DateTimeFormat('en-GB', {\n    timeZone: 'Europe/Berlin',\n    weekday: 'short',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    hourCycle: 'h23'\n  }).formatToParts(new Date()).map((p) => [p.type, p.value])\n);\nconst wochentage = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };\nconst heute = (cfg.testModus && cfg.testDatum) || `${teile.year}-${teile.month}-${teile.day}`;\nconst zeit = `${teile.hour}:${teile.minute}`;\nconst imFenster = cfg.termine.some((t) => wochentage[teile.weekday] === t.wochentag && zeit >= t.startAb && zeit <= t.endeBis);\nconst stand = $getWorkflowStaticData('global').anwesenheitStand;\nif (!cfg.testModus && (!imFenster || stand?.lauf === heute)) return [];\nconst bereich = Array.from(\n  { length: Math.max(0, cfg.managerIdBis - cfg.managerIdVon + 1) },\n  (_, i) => `${cfg.managerIdPraefix}${String(cfg.managerIdVon + i).padStart(6, '0')}`\n);\nconst managerIds = [...new Set([...bereich, ...cfg.weitereManagerIds])];\nreturn [{ json: { ...cfg, heute, managerIds } }];\n"
       },
       "id": "18718dfd-4576-5a65-a2fe-3e327c03fbf6",
       "name": "Konfiguration",
@@ -396,7 +396,16 @@
             "sender": "Agent"
           }
         },
-        "additionalFields": {}
+        "additionalFields": {
+          "customFieldsUi": {
+            "customFieldPairs": [
+              {
+                "name": "type",
+                "value": "={{ $('Konfiguration').first().json.zammadTyp }}"
+              }
+            ]
+          }
+        }
       }
     },
     {
