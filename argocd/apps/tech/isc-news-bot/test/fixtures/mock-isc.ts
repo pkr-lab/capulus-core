@@ -59,6 +59,7 @@ export type MockOptions = {
   trainingOhneService?: boolean;
   trainingFalscheAnsicht?: boolean;
   trainingOhneTabelle?: boolean;
+  personenEmails?: Record<number, string[]>;
 };
 
 export type MockIsc = {
@@ -461,6 +462,14 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
     if (url.pathname === "/__ansicht") {
       ansichtLog.push(`${url.searchParams.get("spalten")}|${url.searchParams.get("suche")}`);
       return sendJson(200, {});
+    }
+    if (url.pathname === "/apps/personen" && url.searchParams.get("action") === "edit" && req.method === "GET") {
+      const mails = options.personenEmails?.[Number(url.searchParams.get("uid"))];
+      if (mails === undefined) return send(200, layout("<h1>Person</h1>"));
+      const zeilen = mails
+        .map((mail, i) => `<div id="personcontactrow${i}"><select name="contact[${i}][contact_type]"><option value="3" selected>E-Mail</option></select><input name="contact[${i}][contact_entry]" value="${mail}"></div>`)
+        .join("");
+      return send(200, layout(`<form id="personcontactform">${zeilen}</form>`));
     }
     if (url.pathname === "/apps/training" && url.searchParams.get("page") === "gruppen" && req.method === "GET") {
       return send(200, options.trainingOhneService === true ? layout("<h1>Training</h1>") : trainingPage(options, url.searchParams.get("korrigiert") === "1"));
