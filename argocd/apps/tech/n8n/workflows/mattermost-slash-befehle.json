@@ -265,17 +265,31 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "http://vmsingle-monitoring-victoria-metrics-k8s-stack.monitoring.svc.cluster.local:8428/api/v1/query",
+        "url": "http://vmalertmanager-monitoring-victoria-metrics-k8s-stack.monitoring.svc.cluster.local:9093/api/v2/alerts",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
             {
-              "name": "query",
-              "value": "count by (alertname, severity) (ALERTS{alertstate=\"firing\",alertname!~\"Watchdog|InfoInhibitor\"})"
+              "name": "active",
+              "value": "true"
+            },
+            {
+              "name": "silenced",
+              "value": "false"
+            },
+            {
+              "name": "inhibited",
+              "value": "false"
             }
           ]
         },
-        "options": {}
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
       }
     },
     {
@@ -289,7 +303,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const reihen = (($input.first().json.data || {}).result || []);\nif (reihen.length === 0) {\n  return [{ json: { response_type: 'ephemeral', text: '\\u2705 Keine aktiven Alerts.' } }];\n}\nconst zeilen = reihen.map((reihe) => '| ' + (reihe.metric.alertname || '?') + ' | ' + (reihe.metric.severity || '-') + ' | ' + reihe.value[1] + ' |');\nreturn [{ json: { response_type: 'ephemeral', text: '#### \\u{1F525} Aktive Alerts\\n\\n| Alert | Schwere | Anzahl |\\n|---|---|---|\\n' + zeilen.join('\\n') } }];"
+        "jsCode": "const liste = $input.first().json.body;\nif (!Array.isArray(liste)) {\n  return [{ json: { response_type: 'ephemeral', text: '\\u26A0\\uFE0F Alerts nicht abrufbar.' } }];\n}\nconst gruppen = new Map();\nliste.map((a) => a.labels).filter((l) => l.severity !== 'none').forEach((l) => {\n  const schluessel = `${l.alertname}|${l.severity || '-'}`;\n  gruppen.set(schluessel, (gruppen.get(schluessel) || 0) + 1);\n});\nif (gruppen.size === 0) {\n  return [{ json: { response_type: 'ephemeral', text: '\\u2705 Keine aktiven Alerts.' } }];\n}\nconst zeilen = [...gruppen.entries()].map(([schluessel, anzahl]) => '| ' + schluessel.split('|').join(' | ') + ' | ' + anzahl + ' |');\nreturn [{ json: { response_type: 'ephemeral', text: '#### \\u{1F525} Aktive Alerts\\n\\n| Alert | Schwere | Anzahl |\\n|---|---|---|\\n' + zeilen.join('\\n') } }];"
       }
     },
     {
