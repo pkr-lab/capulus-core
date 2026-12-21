@@ -17,7 +17,7 @@ nextcloud:
   image:
     repository: nextcloud
     pullPolicy: IfNotPresent
-    tag: "35.0.4-apache@sha256:e39047109e78009b451d8ae45a4a37502e5d85cc80a87732ec4a2c93a8ec347b"
+    tag: "35.0.4-apache@sha256:5595ae2387a168ecb18f68deb26bd6d18da38e10da689a1b229cc74a231a40cc"
 
   podSecurityContext:
     runAsUser: 1000
