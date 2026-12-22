@@ -401,7 +401,7 @@
             {
               "id": "d8166a1a-9144-4dd2-8149-e31a1ea77ea1",
               "name": "teamsChat",
-              "value": "seminare",
+              "value": "abzeichen",
               "type": "string"
             }
           ]
@@ -498,7 +498,7 @@
             {
               "id": "164a1429-64aa-48bd-a5e8-5eb8ff3be3de",
               "name": "teamsChat",
-              "value": "seminare",
+              "value": "abzeichen",
               "type": "string"
             }
           ]
