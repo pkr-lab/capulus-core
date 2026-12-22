@@ -112,12 +112,19 @@ async function mitAktiven(m) {
   return einzeln(m, { regeln });
 }
 
-test('Workflow: Zeitplan, Fehler-Workflow und Speicherregeln', () => {
+test('Workflow: Trigger bei neuer Mail, Fehler-Workflow und Speicherregeln', () => {
   assert.equal(workflow.name, 'Mail-Router: Posteingang verteilen');
   assert.equal(workflow.active, false);
   assert.equal(workflow.settings.errorWorkflow, 'Vqt2w9o5XRVvs9LY');
   assert.equal(workflow.settings.saveDataSuccessExecution, 'none');
-  assert.equal(knoten['Jede Minute'].parameters.rule.interval[0].minutesInterval, 1);
+  const trigger = knoten['Neue Mail im Posteingang'];
+  assert.equal(trigger.type, 'n8n-nodes-base.emailReadImap');
+  assert.equal(trigger.parameters.mailbox, 'INBOX');
+  assert.equal(trigger.parameters.postProcessAction, 'nothing');
+  assert.equal(trigger.parameters.options.customEmailConfig, '["UNSEEN"]');
+  assert.equal(trigger.credentials.imap.name, 'Netcup Automation');
+  const ziele = new Set(Object.values(workflow.connections).flatMap((v) => v.main.flat().map((x) => x.node)));
+  assert.deepEqual(workflow.nodes.filter((n) => !ziele.has(n.name)).map((n) => n.name), ['Neue Mail im Posteingang']);
   const liste = knoten['Ungelesene Mails'].parameters;
   assert.equal(liste.mailboxPath.value, 'INBOX');
   assert.equal(liste.emailFlags.seen, false);
@@ -125,9 +132,9 @@ test('Workflow: Zeitplan, Fehler-Workflow und Speicherregeln', () => {
   assert.equal(knoten.Verschieben.credentials.imap.name, 'Netcup Automation');
 });
 
-test('Konfiguration: Testmodus an, Startdatum gesetzt, kein Klartext-Token', async () => {
+test('Konfiguration: Testmodus aus, Startdatum gesetzt, kein Klartext-Token', async () => {
   const cfg = (await ausfuehren('Konfiguration', {}))[0].json;
-  assert.equal(cfg.testmodus, true);
+  assert.equal(cfg.testmodus, false);
   assert.equal(cfg.authPruefen, true);
   assert.equal(cfg.authDomain, 'dlrg.org');
   assert.equal(cfg.erlaubterAbsender, ABSENDER);
