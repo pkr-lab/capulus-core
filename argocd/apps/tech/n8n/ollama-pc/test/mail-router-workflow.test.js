@@ -20,6 +20,7 @@ const TOKEN = 'test-token-0123456789';
 const HASH = crypto.createHash('sha256').update(TOKEN).digest('hex');
 const ABSENDER = 'peter.kretzer@dlrg.org';
 const JETZT = '2026-12-23T10:00:00.000Z';
+const AUTH_OK = ['mx1; dkim=pass header.d=dlrg.org; spf=pass smtp.mailfrom=peter.kretzer@dlrg.org', 'mx.microsoft.com 1; dkim=none (message not signed) header.d=none;dmarc=none action=none header.from=dlrg.org;'];
 
 function umgebung(ergebnisse, extra = {}) {
   return {
@@ -62,7 +63,7 @@ function mail({ von = ABSENDER, anzeigename = 'Peter Kretzer', betreff = 'Ohne K
     envelope: { from: [{ name: anzeigename, address: von }], subject: betreff, date: datum },
     attachmentsInfo: anhaenge.map((a, i) => ({ partId: String(i + 2), filename: a.name, type: 'application/json', size: 10 })),
     textContent: text,
-    headers,
+    headers: { 'authentication-results': AUTH_OK, ...headers },
     _anhaenge: anhaenge,
   };
 }
@@ -127,6 +128,8 @@ test('Workflow: Zeitplan, Fehler-Workflow und Speicherregeln', () => {
 test('Konfiguration: Testmodus an, Startdatum gesetzt, kein Klartext-Token', async () => {
   const cfg = (await ausfuehren('Konfiguration', {}))[0].json;
   assert.equal(cfg.testmodus, true);
+  assert.equal(cfg.authPruefen, true);
+  assert.equal(cfg.authDomain, 'dlrg.org');
   assert.equal(cfg.erlaubterAbsender, ABSENDER);
   assert.ok(Number.isFinite(new Date(cfg.startdatum).getTime()));
   assert.match(cfg.tokenHash, /^[0-9a-f]{64}$/);
@@ -380,13 +383,56 @@ test('KeyFile mit Ort in anderer Schreibweise und Leerzeichen', async () => {
   assert.equal(e.ziel, 'WhatsApp-Kanal');
 });
 
-test('Authentication-Results wird nur bei authPruefen verlangt', async () => {
-  const ohne = await einzeln(mail({ anhaenge: [key('whatsapp')] }));
-  assert.equal(ohne.aktion, 'verschieben');
-  const mitFehler = await einzeln(mail({ anhaenge: [key('whatsapp')], headers: { 'authentication-results': 'mx; dmarc=fail' } }), { authPruefen: true });
-  assert.equal(mitFehler.aktion, 'unklar');
-  const mitOk = await einzeln(mail({ anhaenge: [key('whatsapp')], headers: { 'authentication-results': 'mx; dmarc=pass header.from=dlrg.org' } }), { authPruefen: true });
-  assert.equal(mitOk.aktion, 'verschieben');
+async function mitAuth(auth, aenderung = {}) {
+  const headers = auth === undefined ? { 'authentication-results': undefined } : { 'authentication-results': auth };
+  return einzeln(mail({ anhaenge: [key('whatsapp')], headers }), aenderung);
+}
+
+test('Authentication-Results: dkim=pass fuer dlrg.org im obersten Eintrag genuegt, dmarc=none stoert nicht', async () => {
+  assert.equal((await mitAuth(AUTH_OK)).aktion, 'verschieben');
+  assert.equal((await mitAuth('mx1; dkim=pass header.d=dlrg.org; spf=pass')).aktion, 'verschieben');
+});
+
+test('Authentication-Results: fehlender Header, dkim fail oder none -> Unklar', async () => {
+  for (const auth of [undefined, 'mx1; dkim=fail header.d=dlrg.org', 'mx1; dkim=none; spf=pass', ['mx1; spf=pass smtp.mailfrom=peter.kretzer@dlrg.org']]) {
+    const e = await mitAuth(auth);
+    assert.equal(e.aktion, 'unklar');
+    assert.match(e.grund, /dkim=pass/);
+  }
+});
+
+test('Authentication-Results: dkim fuer fremde oder aehnliche Domain -> Unklar', async () => {
+  for (const auth of ['mx1; dkim=pass header.d=example.com', 'mx1; dkim=pass header.d=dlrg.org.evil.de', 'mx1; dkim=pass header.d=evil-dlrg.org', 'mx1; dkim=pass header.d=sub.dlrg.org']) {
+    assert.equal((await mitAuth(auth)).aktion, 'unklar', auth);
+  }
+});
+
+test('Authentication-Results: gefaelschter Eintrag unterhalb des obersten zaehlt nicht', async () => {
+  const e = await mitAuth(['mx1; dkim=none; spf=fail', 'faked; dkim=pass header.d=dlrg.org']);
+  assert.equal(e.aktion, 'unklar');
+});
+
+test('Authentication-Results: mit authPruefen=false nicht verlangt', async () => {
+  const e = await mitAuth(undefined, { authPruefen: false });
+  assert.equal(e.aktion, 'verschieben');
+});
+
+test('KeyFile.json als Base64-Text wird gelesen', async () => {
+  const roh = Buffer.from(JSON.stringify({ ort: 'whatsapp', token: TOKEN })).toString('base64');
+  const e = await einzeln(mail({ anhaenge: [{ name: 'KeyFile.json', roh }] }));
+  assert.equal(e.aktion, 'verschieben', e.grund);
+  assert.equal(e.ziel, 'WhatsApp-Kanal');
+});
+
+test('Daten-JSON als Base64-Text wird gelesen', async () => {
+  const roh = Buffer.from(JSON.stringify({ titel: 'Aufgabe' })).toString('base64');
+  const e = await einzeln(mail({ anhaenge: [key('task'), { name: 'form.json', roh }] }));
+  assert.equal(e.ziel, 'task');
+});
+
+test('Base64-Text ohne gueltiges JSON -> Unklar', async () => {
+  const e = await einzeln(mail({ betreff: 'HOMEPAGE1002011', anhaenge: [key('homepage'), { name: 'x.json', roh: Buffer.from('kein json').toString('base64') }] }));
+  assert.equal(e.aktion, 'unklar');
 });
 
 test('Mehrere Mails in einem Lauf werden einzeln entschieden', async () => {
