@@ -2,7 +2,7 @@
 
 HTTP-API, die eine Person aus SEWOBE (`mv.dlrg.net`) in das DLRG ISC (`dlrg.net`, App „Personen“) überträgt. Steuert headless Chromium mit Playwright. n8n ruft den Dienst cluster-intern auf.
 
-Vollständige Doku (Ablauf, Mapping, Fehlercodes, Deployment, n8n, Risiken): [300x0-isc-manager-bot.md](https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/3-apps-workloads/300x0-isc-manager-bot.md).
+Vollständige Doku (Ablauf, Mapping, Fehlercodes, Deployment, n8n, Risiken): [02103_IscManagerBot](https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/02000_Tech/02100_Isc/02103_IscManagerBot/index.md).
 
 ## API
 
