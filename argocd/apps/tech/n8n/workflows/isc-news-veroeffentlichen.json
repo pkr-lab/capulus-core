@@ -514,6 +514,12 @@
               "name": "text",
               "value": "={{ $json.error }}",
               "type": "string"
+            },
+            {
+              "id": "dddcf335-a179-44c7-92dc-5864918b4cc5",
+              "name": "teamsChat",
+              "value": "news",
+              "type": "string"
             }
           ]
         },
@@ -607,6 +613,12 @@
               "name": "text",
               "value": "={{ $json.title + ' | Bilder: ' + $json.imageCount + ' | Modus: ' + $json.mode }}",
               "type": "string"
+            },
+            {
+              "id": "74ce1ca0-9ea3-43e4-a12d-861e958f56ae",
+              "name": "teamsChat",
+              "value": "news",
+              "type": "string"
             }
           ]
         },
@@ -687,6 +699,12 @@
               "id": "a0a78c61-c1ce-5dcf-a35f-c98038e81875",
               "name": "text",
               "value": "={{ ($json.duplicate ? 'Bereits vorhanden (Duplikat), nichts angelegt: ' : '') + ($json.dryRun ? 'Probelauf, nichts gespeichert' : 'newsId ' + $json.newsId + ' | Status ' + ($json.status || '-') + ' | ' + ($json.editUrl || '')) }}",
+              "type": "string"
+            },
+            {
+              "id": "0a7b6aff-57cd-486a-a0c1-27390d9a625c",
+              "name": "teamsChat",
+              "value": "news",
               "type": "string"
             }
           ]
@@ -774,6 +792,12 @@
               "id": "bfd5999c-8a7f-5f3a-9d7f-63d71713bd7e",
               "name": "text",
               "value": "={{ 'Fehler ' + $json.errorCode + ' im Schritt ' + ($json.step || '-') + ' | newsId ' + ($json.newsId || '-') + ' | ' + ($json.error || '') }}",
+              "type": "string"
+            },
+            {
+              "id": "d289a52e-07c5-4cce-b53b-119ffc8c9672",
+              "name": "teamsChat",
+              "value": "news",
               "type": "string"
             }
           ]

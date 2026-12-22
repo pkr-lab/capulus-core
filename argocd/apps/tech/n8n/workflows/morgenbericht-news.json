@@ -1008,6 +1008,12 @@
               "name": "mailHtml",
               "value": "={{ $json.mailHtml }}",
               "type": "string"
+            },
+            {
+              "id": "f0f24cdb-2914-45b8-b959-67dfaf889d94",
+              "name": "teamsChat",
+              "value": "privat",
+              "type": "string"
             }
           ]
         },

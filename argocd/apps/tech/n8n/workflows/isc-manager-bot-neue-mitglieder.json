@@ -397,6 +397,12 @@
               "name": "text",
               "value": "={{ $json.fehlertext || ('Fehler ' + ($json.errorCode || 'UNBEKANNT') + ' im Schritt ' + ($json.step || '-') + ' | ' + ($json.error || 'keine Antwort vom Bot')) }}",
               "type": "string"
+            },
+            {
+              "id": "d8166a1a-9144-4dd2-8149-e31a1ea77ea1",
+              "name": "teamsChat",
+              "value": "seminare",
+              "type": "string"
             }
           ]
         },
@@ -488,6 +494,12 @@
               "name": "ntfy",
               "value": false,
               "type": "boolean"
+            },
+            {
+              "id": "164a1429-64aa-48bd-a5e8-5eb8ff3be3de",
+              "name": "teamsChat",
+              "value": "seminare",
+              "type": "string"
             }
           ]
         },
@@ -629,6 +641,12 @@
               "id": "78e58ee7-080a-5265-927b-cb8cfb35afff",
               "name": "status",
               "value": "={{ $json.fehler > 0 ? 'error' : $json.warnungen > 0 ? 'warning' : 'success' }}",
+              "type": "string"
+            },
+            {
+              "id": "8e32ada1-be65-47a3-9426-70003a3d853d",
+              "name": "teamsChat",
+              "value": "seminare",
               "type": "string"
             }
           ]

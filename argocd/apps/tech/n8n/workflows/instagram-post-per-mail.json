@@ -1080,6 +1080,12 @@
               "name": "text",
               "value": "={{ 'Bilder: ' + $('Beitrag buendeln').first().json.total + ' (Bild-URL von außen abrufbar)\\n' + ($('Beitrag buendeln').first().json.truncated ? 'Caption wurde gekürzt\\n' : '') + ($('Beitrag buendeln').first().json.ignored.length ? 'Nicht übernommen: ' + $('Beitrag buendeln').first().json.ignored.join(', ') + '\\n' : '') + '\\nCaption:\\n' + $('Beitrag buendeln').first().json.caption }}",
               "type": "string"
+            },
+            {
+              "id": "3f726b4c-58cc-4d11-b82b-7a42ec0045fb",
+              "name": "teamsChat",
+              "value": "betrieb",
+              "type": "string"
             }
           ]
         },
@@ -1179,6 +1185,12 @@
               "name": "text",
               "value": "={{ 'Bilder: ' + $('Beitrag buendeln').first().json.total + '\\n\\n' + $('Beitrag buendeln').first().json.caption }}",
               "type": "string"
+            },
+            {
+              "id": "f7685cc0-da98-47e0-8356-4db09f25e350",
+              "name": "teamsChat",
+              "value": "betrieb",
+              "type": "string"
             }
           ]
         },
@@ -1266,6 +1278,12 @@
               "name": "text",
               "value": "={{ 'Veröffentlicht: ' + ($json.permalink || ('Media-ID ' + $('Veroeffentlichung pruefen').first().json.mediaId)) + '\\n\\n' + $('Beitrag buendeln').first().json.caption + ($('Beitrag buendeln').first().json.truncated ? '\\n\\n(Caption wurde gekürzt)' : '') + ($('Beitrag buendeln').first().json.ignored.length ? '\\n\\nNicht übernommen: ' + $('Beitrag buendeln').first().json.ignored.join(', ') : '') }}",
               "type": "string"
+            },
+            {
+              "id": "d9ee07d7-2d2a-4a00-b40d-7d7d56ec2c18",
+              "name": "teamsChat",
+              "value": "betrieb",
+              "type": "string"
             }
           ]
         },
@@ -1352,6 +1370,12 @@
               "id": "7731974c-920b-5a2e-adc7-5e01c75fd2df",
               "name": "text",
               "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "119d5ec7-a788-4cd8-8af1-1b3a44f77a9c",
+              "name": "teamsChat",
+              "value": "betrieb",
               "type": "string"
             }
           ]

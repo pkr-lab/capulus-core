@@ -106,6 +106,12 @@
               "name": "text",
               "value": "={{ $json.body }}",
               "type": "string"
+            },
+            {
+              "id": "91dd734d-f656-4b63-80f4-c3c64e332f8e",
+              "name": "teamsChat",
+              "value": "betrieb",
+              "type": "string"
             }
           ]
         },

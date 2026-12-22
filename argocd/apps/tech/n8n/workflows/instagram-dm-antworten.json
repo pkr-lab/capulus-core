@@ -576,6 +576,12 @@
               "name": "text",
               "value": "={{ 'Person ' + $json.sender + '\\nSchrieb: ' + ($json.text || '(kein Text)') + '\\n\\nAntwort (' + $json.modus + (($json.notiz) ? ', ' + $json.notiz : '') + '):\\n' + $json.nachrichtText }}",
               "type": "string"
+            },
+            {
+              "id": "917182f8-e5b9-4660-82cf-34967b755a1d",
+              "name": "teamsChat",
+              "value": "betrieb",
+              "type": "string"
             }
           ]
         },
@@ -662,6 +668,12 @@
               "id": "9ab4d5c4-c498-56ca-86d1-edb80bbe8c54",
               "name": "text",
               "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "fec0f545-5dad-4ce0-988b-271e03e53d42",
+              "name": "teamsChat",
+              "value": "betrieb",
               "type": "string"
             }
           ]

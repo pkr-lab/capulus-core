@@ -218,7 +218,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst statisch = $getWorkflowStaticData('global');\nconst gesehen = Array.isArray(statisch.testGesehen) ? statisch.testGesehen : [];\nconst meldungen = [];\nfor (const item of $input.all()) {\n  const mail = item.json;\n  const schluessel = String(mail.uid);\n  if (gesehen.includes(schluessel)) continue;\n  gesehen.push(schluessel);\n  meldungen.push({\n    json: {\n      quelle: 'Mail-Router',\n      thema: cfg.ntfyThema,\n      titel: 'Router-Test: ' + mail.regel,\n      prioritaet: mail.aktion === 'unklar' ? 'high' : 'low',\n      tags: 'test_tube',\n      text: 'UID ' + mail.uid + ' \"' + mail.betreff + '\" von ' + mail.absender + ' wuerde nach ' + mail.ziel + ' verschoben' + (mail.grund ? ' (' + mail.grund + ')' : '')\n    }\n  });\n}\nstatisch.testGesehen = gesehen.slice(-500);\nreturn meldungen;"
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst statisch = $getWorkflowStaticData('global');\nconst gesehen = Array.isArray(statisch.testGesehen) ? statisch.testGesehen : [];\nconst meldungen = [];\nfor (const item of $input.all()) {\n  const mail = item.json;\n  const schluessel = String(mail.uid);\n  if (gesehen.includes(schluessel)) continue;\n  gesehen.push(schluessel);\n  meldungen.push({\n    json: {\n      quelle: 'Mail-Router',\n      teamsChat: 'betrieb',\n      thema: cfg.ntfyThema,\n      titel: 'Router-Test: ' + mail.regel,\n      prioritaet: mail.aktion === 'unklar' ? 'high' : 'low',\n      tags: 'test_tube',\n      text: 'UID ' + mail.uid + ' \"' + mail.betreff + '\" von ' + mail.absender + ' wuerde nach ' + mail.ziel + ' verschoben' + (mail.grund ? ' (' + mail.grund + ')' : '')\n    }\n  });\n}\nstatisch.testGesehen = gesehen.slice(-500);\nreturn meldungen;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -264,7 +264,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst quelle = $('Entscheiden').all();\nconst meldungen = [];\n$input.all().forEach((eintrag, index) => {\n  const mail = quelle[index].json;\n  if (mail.aktion !== 'unklar') return;\n  meldungen.push({\n    json: {\n      quelle: 'Mail-Router',\n      thema: cfg.ntfyThema,\n      titel: 'Mail nach ' + cfg.unklarOrdner + ' verschoben',\n      prioritaet: 'high',\n      tags: 'warning',\n      text: '\"' + mail.betreff + '\" von ' + mail.absender + ': ' + mail.grund\n    }\n  });\n});\nreturn meldungen;"
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst quelle = $('Entscheiden').all();\nconst meldungen = [];\n$input.all().forEach((eintrag, index) => {\n  const mail = quelle[index].json;\n  if (mail.aktion !== 'unklar') return;\n  meldungen.push({\n    json: {\n      quelle: 'Mail-Router',\n      teamsChat: 'betrieb',\n      thema: cfg.ntfyThema,\n      titel: 'Mail nach ' + cfg.unklarOrdner + ' verschoben',\n      prioritaet: 'high',\n      tags: 'warning',\n      text: '\"' + mail.betreff + '\" von ' + mail.absender + ': ' + mail.grund\n    }\n  });\n});\nreturn meldungen;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,

@@ -588,7 +588,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const MAIL_AN = 'peter.kretzer@dlrg.org';\nconst MAIL_VON = 'rpa.pkr-service@andernach.dlrg.de';\nconst ID_ZEILE = 'ID-IT-xi8klGKdh8';\n// Mail-Aufbau (HTML und Teams-Karte) liegt in `Publish: Benachrichtigung`, hier entstehen nur die Daten (mailLayout).\nconst FARBEN = { rot: 'rot', amber: 'amber', gruen: 'gruen', blau: 'blau', grau: 'grau', indigo: 'indigo' };\nconst absaetze = (text) => ({ t: 'absaetze', text });\nconst felder = (zeilen) => ({ t: 'felder', zeilen });\nconst box = (inhalt, farbe, titel) => ({ t: 'box', inhalt, farbe, titel });\nconst liste = (eintraege) => ({ t: 'liste', eintraege });\nconst knopf = (text, url, farbe) => ({ t: 'knopf', text, url, farbe });\nconst klein = (text) => ({ t: 'klein', text });\nconst layout = (angaben) => JSON.stringify({ ...angaben, idZeile: ID_ZEILE });\nconst mitId = (text) => String(text).replace(/\\s+$/, '') + '\\n\\n' + ID_ZEILE;\nconst datum = (iso, kurz) => {\n  const d = new Date(iso);\n  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: kurz ? 'short' : 'medium' }) + ' Uhr';\n};\nconst e = $('Kurslinks in Entwurf einfügen').item.json;\nconst t = e.ticket;\nconst schnitt = e.entwurf.lastIndexOf('\\n\\nMit freundlichen Grüßen');\nconst antwort = (schnitt >= 0 ? e.entwurf.slice(0, schnitt) : e.entwurf).trim();\nlet alsNotiz = false;\ntry {\n  alsNotiz = $('Entwurf als interne Notiz speichern').isExecuted === true;\n} catch (fehler) {\n  alsNotiz = false;\n}\nconst entwurf = e.modus === 'entwurf' && !alsNotiz;\nconst art = entwurf ? 'Mail-Entwurf zur Freigabe in Zammad' : 'Interne Notiz in Zammad';\nconst link = 'https://ticket.emue365.de/#ticket/zoom/' + t.id;\nconst zeilen = [\n  'Die KI hat Ticket #' + t.number + ' beantwortet.',\n  '',\n  'Ticket: #' + t.number + ' ' + t.title,\n  'Link: ' + link,\n  'Ablage: ' + art,\n  'Antwort an: ' + (e.replyTo || 'unbekannt'),\n  '',\n  'Antwort der KI:',\n  '',\n  antwort,\n];\nif (e.hinweise.length > 0) {\n  zeilen.push('', 'Interne Hinweise:', ...e.hinweise.map((h) => '- ' + h));\n}\nconst abschnitte = [\n  felder([['Ticket', '#' + t.number], ['Antwort an', e.replyTo || 'unbekannt'], ['Ablage', art]]),\n  knopf('Ticket in Zammad öffnen', link, FARBEN.indigo),\n  box(absaetze(antwort), FARBEN.indigo, 'Antwort der KI'),\n];\nif (e.hinweise.length > 0) abschnitte.push(box(liste(e.hinweise), FARBEN.amber, 'Interne Hinweise'));\nconst html = layout({\n  label: 'Zammad · KI-Antwort',\n  farbe: FARBEN.indigo,\n  titel: 'Ticket #' + t.number + ': ' + t.title,\n  badge: entwurf ? 'Entwurf wartet auf Freigabe' : 'Interne Notiz',\n  vorschau: antwort.split('\\n')[0],\n  abschnitte,\n});\nreturn { json: { mailAn: MAIL_AN, mailVon: MAIL_VON, betreff: 'KI-Antwort zu Ticket #' + t.number + ': ' + t.title, text: mitId(zeilen.join('\\n')), mailLayout: html } };\n"
+        "jsCode": "const MAIL_AN = 'peter.kretzer@dlrg.org';\nconst MAIL_VON = 'rpa.pkr-service@andernach.dlrg.de';\nconst ID_ZEILE = 'ID-IT-xi8klGKdh8';\n// Mail-Aufbau (HTML und Teams-Karte) liegt in `Publish: Benachrichtigung`, hier entstehen nur die Daten (mailLayout).\nconst FARBEN = { rot: 'rot', amber: 'amber', gruen: 'gruen', blau: 'blau', grau: 'grau', indigo: 'indigo' };\nconst absaetze = (text) => ({ t: 'absaetze', text });\nconst felder = (zeilen) => ({ t: 'felder', zeilen });\nconst box = (inhalt, farbe, titel) => ({ t: 'box', inhalt, farbe, titel });\nconst liste = (eintraege) => ({ t: 'liste', eintraege });\nconst knopf = (text, url, farbe) => ({ t: 'knopf', text, url, farbe });\nconst klein = (text) => ({ t: 'klein', text });\nconst layout = (angaben) => JSON.stringify({ ...angaben, idZeile: ID_ZEILE });\nconst mitId = (text) => String(text).replace(/\\s+$/, '') + '\\n\\n' + ID_ZEILE;\nconst datum = (iso, kurz) => {\n  const d = new Date(iso);\n  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: kurz ? 'short' : 'medium' }) + ' Uhr';\n};\nconst e = $('Kurslinks in Entwurf einfügen').item.json;\nconst t = e.ticket;\nconst schnitt = e.entwurf.lastIndexOf('\\n\\nMit freundlichen Grüßen');\nconst antwort = (schnitt >= 0 ? e.entwurf.slice(0, schnitt) : e.entwurf).trim();\nlet alsNotiz = false;\ntry {\n  alsNotiz = $('Entwurf als interne Notiz speichern').isExecuted === true;\n} catch (fehler) {\n  alsNotiz = false;\n}\nconst entwurf = e.modus === 'entwurf' && !alsNotiz;\nconst art = entwurf ? 'Mail-Entwurf zur Freigabe in Zammad' : 'Interne Notiz in Zammad';\nconst link = 'https://ticket.emue365.de/#ticket/zoom/' + t.id;\nconst zeilen = [\n  'Die KI hat Ticket #' + t.number + ' beantwortet.',\n  '',\n  'Ticket: #' + t.number + ' ' + t.title,\n  'Link: ' + link,\n  'Ablage: ' + art,\n  'Antwort an: ' + (e.replyTo || 'unbekannt'),\n  '',\n  'Antwort der KI:',\n  '',\n  antwort,\n];\nif (e.hinweise.length > 0) {\n  zeilen.push('', 'Interne Hinweise:', ...e.hinweise.map((h) => '- ' + h));\n}\nconst abschnitte = [\n  felder([['Ticket', '#' + t.number], ['Antwort an', e.replyTo || 'unbekannt'], ['Ablage', art]]),\n  knopf('Ticket in Zammad öffnen', link, FARBEN.indigo),\n  box(absaetze(antwort), FARBEN.indigo, 'Antwort der KI'),\n];\nif (e.hinweise.length > 0) abschnitte.push(box(liste(e.hinweise), FARBEN.amber, 'Interne Hinweise'));\nconst html = layout({\n  label: 'Zammad · KI-Antwort',\n  farbe: FARBEN.indigo,\n  titel: 'Ticket #' + t.number + ': ' + t.title,\n  badge: entwurf ? 'Entwurf wartet auf Freigabe' : 'Interne Notiz',\n  vorschau: antwort.split('\\n')[0],\n  abschnitte,\n});\nreturn { json: { teamsChat: 'zammad', mailAn: MAIL_AN, mailVon: MAIL_VON, betreff: 'KI-Antwort zu Ticket #' + t.number + ': ' + t.title, text: mitId(zeilen.join('\\n')), mailLayout: html } };\n"
       }
     },
     {
@@ -842,6 +842,12 @@
               "name": "text",
               "value": "={{ 'Ticket #' + $('Antwortentwurf extrahieren').item.json.ticket.number + ': ' + $('Antwortentwurf extrahieren').item.json.ticket.title }}",
               "type": "string"
+            },
+            {
+              "id": "ad2496e9-c6fd-432a-986f-4320b7b970f3",
+              "name": "teamsChat",
+              "value": "zammad",
+              "type": "string"
             }
           ]
         },
@@ -928,6 +934,12 @@
               "id": "26db2e8c-9f5b-51e2-b2f7-91cc2d419afb",
               "name": "text",
               "value": "={{ (() => { if ($json.fehler) return String($json.fehler).slice(0, 400); let t = '?'; try { t = $('Antwortentwurf extrahieren').item.json.ticket.number; } catch (e) {} const f = $json.error ? ($json.error.message || JSON.stringify($json.error)) : 'unbekannter Fehler'; return 'Ticket #' + t + ': Speichern in Zammad fehlgeschlagen (' + String(f).slice(0, 300) + ')'; })() }}",
+              "type": "string"
+            },
+            {
+              "id": "cff9a8d2-0a6e-4250-b3d1-d4a83f120d2a",
+              "name": "teamsChat",
+              "value": "zammad",
               "type": "string"
             }
           ]
@@ -1097,6 +1109,12 @@
               "name": "text",
               "value": "={{ (() => { let t = '?'; try { t = $('Antwortentwurf extrahieren').item.json.ticket.number; } catch (e) {} const f = $json.error ? ($json.error.message || JSON.stringify($json.error)) : 'unbekannter Fehler'; return 'Ticket #' + t + ': Abschluss-Mail (KI-Antwort) konnte nicht gesendet werden (' + String(f).slice(0, 300) + '). Zammad-Entwurf/Notiz wurde trotzdem gespeichert.'; })() }}",
               "type": "string"
+            },
+            {
+              "id": "a795a418-062c-45df-b673-ae1cded7d2ee",
+              "name": "teamsChat",
+              "value": "zammad",
+              "type": "string"
             }
           ]
         },
@@ -1183,6 +1201,12 @@
               "id": "55a73534-b67c-530e-93e9-abb5cd7a6146",
               "name": "text",
               "value": "={{ (() => { let t = '?'; try { t = $('Antwortentwurf extrahieren').item.json.ticket.number; } catch (e) {} const f = $json.error ? ($json.error.message || JSON.stringify($json.error)) : 'unbekannter Fehler'; return 'Ticket #' + t + ': Anhang konnte nicht angehängt werden, bitte von Hand anhängen (' + String(f).slice(0, 300) + ')'; })() }}",
+              "type": "string"
+            },
+            {
+              "id": "aa86e2b0-d3b5-444c-bfb5-66c7b2a61496",
+              "name": "teamsChat",
+              "value": "zammad",
               "type": "string"
             }
           ]

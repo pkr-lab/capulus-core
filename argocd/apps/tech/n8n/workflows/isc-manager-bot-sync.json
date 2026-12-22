@@ -274,6 +274,12 @@
               "name": "status",
               "value": "={{ (($('ISC-Manager-Bot abgleichen').first().json.warnings || []).length) ? 'warning' : 'success' }}",
               "type": "string"
+            },
+            {
+              "id": "bd1fe4b3-e477-4b69-910e-4d65d36dc52d",
+              "name": "teamsChat",
+              "value": "seminare",
+              "type": "string"
             }
           ]
         },
@@ -361,6 +367,12 @@
               "name": "text",
               "value": "={{ 'Quelle: ' + $('Eingaben pruefen').first().json.quelle + ' | Fehler ' + ($('ISC-Manager-Bot abgleichen').first().json.errorCode || 'UNBEKANNT') + ' im Schritt ' + ($('ISC-Manager-Bot abgleichen').first().json.step || '-') + ' | ' + ($('ISC-Manager-Bot abgleichen').first().json.error || 'keine Antwort vom Bot') }}",
               "type": "string"
+            },
+            {
+              "id": "db14ba26-34cd-4f3f-9ccd-88f71df86e5b",
+              "name": "teamsChat",
+              "value": "seminare",
+              "type": "string"
             }
           ]
         },
@@ -447,6 +459,12 @@
               "id": "a0105dc5-78c3-52df-b453-971acebd3e4c",
               "name": "text",
               "value": "={{ 'Quelle: ' + $('Eingaben pruefen').first().json.quelle + ' | ' + $('Eingaben pruefen').first().json.fehler.join('; ') }}",
+              "type": "string"
+            },
+            {
+              "id": "800e92e8-d09c-4aa8-a986-a75bb7fbc885",
+              "name": "teamsChat",
+              "value": "seminare",
               "type": "string"
             }
           ]
