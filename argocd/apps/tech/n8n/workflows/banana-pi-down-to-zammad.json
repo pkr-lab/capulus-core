@@ -206,6 +206,12 @@
               "name": "ntfy",
               "value": false,
               "type": "boolean"
+            },
+            {
+              "id": "2f6e199a-34d5-497a-95ec-a9f22d6e653d",
+              "name": "teamsChat",
+              "value": "betrieb",
+              "type": "string"
             }
           ]
         },

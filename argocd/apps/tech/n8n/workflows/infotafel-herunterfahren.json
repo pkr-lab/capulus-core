@@ -113,6 +113,12 @@
               "name": "ntfy",
               "value": false,
               "type": "boolean"
+            },
+            {
+              "id": "91e2ffc7-8b4e-4c4f-9569-c4558acfba98",
+              "name": "teamsChat",
+              "value": "betrieb",
+              "type": "string"
             }
           ]
         },
@@ -199,6 +205,12 @@
               "id": "85339d7a-85ed-5ad7-983f-6877e03adb86",
               "name": "text",
               "value": "={{ $json.message }}",
+              "type": "string"
+            },
+            {
+              "id": "c0444ff9-01ab-4937-9a7d-c286e504ee9c",
+              "name": "teamsChat",
+              "value": "betrieb",
               "type": "string"
             }
           ]

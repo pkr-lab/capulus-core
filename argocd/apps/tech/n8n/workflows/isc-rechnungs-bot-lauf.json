@@ -187,6 +187,12 @@
               "name": "mail",
               "value": "={{ $json.fehler ? '' : 'false' }}",
               "type": "string"
+            },
+            {
+              "id": "bec8252e-66e4-4c9a-a4ae-a6cd37201ec0",
+              "name": "teamsChat",
+              "value": "seminare",
+              "type": "string"
             }
           ]
         },
