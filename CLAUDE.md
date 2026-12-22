@@ -10,12 +10,12 @@ provisioniert [capulus-ansible](https://github.com/pkr-lab/capulus-ansible), die
 
 - **Keine Kommentare im Code.** Gilt für YAML, Helm-Templates, Ansible, Shell, Python, Go, TS, Workflows.
   Einzige Ausnahme: der Versions-Kommentar `# vX.Y.Z` hinter der Commit-SHA in `uses:`-Zeilen der Workflows (Renovate und Dependabot lesen ihn).
-  Begründungen, Fallstricke und Vorfall-Regeln gehören in das passende Doc unter `capulus-core/6-hintergruende/` im Repo
-  [pkr-lab-docs](https://github.com/pkr-lab/pkr-lab-docs) (Zuordnung Pfad → Doc: `60000-uebersicht.md`, Tabelle „Von der Datei zum Eintrag“).
+  Begründungen, Fallstricke und Vorfall-Regeln gehören in das passende Doc unter `capulus/capulus-core/09000_Hintergruende/` im Repo
+  [pkr-lab-docs](https://github.com/pkr-lab/pkr-lab-docs) (Zuordnung Pfad → Doc: `09001_Uebersicht.md`, Tabelle „Von der Datei zum Eintrag“).
 - **Doku liegt nicht in diesem Repo, sondern in [pkr-lab-docs](https://github.com/pkr-lab/pkr-lab-docs).** Jede Codeänderung bekommt
-  dort einen PR: Fach-Doc (was/wie) in der passenden Kategorie unter `capulus-core/` aktualisieren oder neu anlegen, Hintergrund
-  (warum) in `6-hintergruende/`. Konventionen stehen in der `CLAUDE.md` von pkr-lab-docs. wiki-docs-sync spiegelt dieses Repo nach Wiki.js.
-- **Vor dem Ändern einer Stelle den Eintrag in `capulus-core/6-hintergruende/` (pkr-lab-docs) lesen.** Die meisten Eigenheiten existieren,
+  dort einen PR: Fach-Doc (was/wie) im passenden Bereich unter `capulus/capulus-core/` aktualisieren oder neu anlegen, Hintergrund
+  (warum) in `09000_Hintergruende/`. Konventionen stehen in der `CLAUDE.md` von pkr-lab-docs. wiki-docs-sync spiegelt dieses Repo nach Wiki.js.
+- **Vor dem Ändern einer Stelle den Eintrag in `capulus/capulus-core/09000_Hintergruende/` (pkr-lab-docs) lesen.** Die meisten Eigenheiten existieren,
   weil der naheliegende Ansatz schon einmal gescheitert ist.
 - **Niemals Klartext-Secrets committen.** Nur `SealedSecret` (je Cluster eigener Schlüssel). gitleaks läuft in der CI.
   Neue Tokens/Passwörter in `ops/token-register.yaml` eintragen (`stored_in` muss auf existierende Dateien zeigen).
@@ -59,7 +59,7 @@ Eigener Code mit Tests: `argocd/apps/tech/carplay-api/src` (Go),
 - Hostnamen immer im Tier-Schema: `<app>.tech.homeserver`, `<app>.prod.homeserver`, `<app>.dev.homeserver` (nie flach `<app>.homeserver`).
 - Image-Tags in `values.yaml` unter `image.tag`; Renovate und `build-images.yml` bumpen sie. Selbst gebaute Images: `sha-<commit>`.
 - Ressourcen mit Feldern, die ein Controller verändert (Replicas durch HPA etc.), brauchen ggf. einen `ignoreDifferences`-Eintrag im
-  ApplicationSet-Template (Rolle `argocd`), siehe `capulus-core/6-hintergruende/60030-argocd-und-bootstrap.md` in pkr-lab-docs.
+  ApplicationSet-Template (Rolle `argocd`), siehe `capulus/capulus-core/09000_Hintergruende/09003_ArgocdUndBootstrap.md` in pkr-lab-docs.
 - Versiegeln: `printf '%s' "$WERT" | kubeseal --raw …` — **kein** Here-String/`echo` (mitversiegeltes `\n` hat schon Ausfälle verursacht).
 
 ---
@@ -85,7 +85,7 @@ Nur die betroffenen Teile prüfen, nicht immer alles.
 
 ## Doku-Konventionen
 
-Siehe `CLAUDE.md` in [pkr-lab-docs](https://github.com/pkr-lab/pkr-lab-docs): Dateinamen mit Hex-ID und Kategorie, Doc-Typen, Link-Regeln.
+Siehe `CLAUDE.md` in [pkr-lab-docs](https://github.com/pkr-lab/pkr-lab-docs): Namensschema `AABBB_Name` (Bereich und Gruppe, z. B. `02000_Tech/02100_Isc/`), Doc-Typen, Link-Regeln.
 
 ---
 
@@ -112,7 +112,7 @@ Siehe `CLAUDE.md` in [pkr-lab-docs](https://github.com/pkr-lab/pkr-lab-docs): Da
 
 ## Effizient arbeiten
 
-- Erst `capulus-core/6-hintergruende/60000-uebersicht.md` in pkr-lab-docs → passendes Hintergrund-Doc → dann den Code. Das spart Fehlversuche.
+- Erst `capulus/capulus-core/09000_Hintergruende/09001_Uebersicht.md` in pkr-lab-docs → passendes Hintergrund-Doc → dann den Code. Das spart Fehlversuche.
 - Charts unter `argocd/apps/*/*/charts/*.tgz` sind vendorte Abhängigkeiten — nicht durchsuchen oder ändern.
 - `kubectl` gegen echte Cluster funktioniert aus der Cloud-Sandbox nicht (kein Zugriff aufs LAN/Tailnet).
   Solche Schritte als Befehl für den Nutzer formulieren statt sie zu versuchen.

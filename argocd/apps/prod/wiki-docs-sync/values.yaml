@@ -23,7 +23,7 @@ github:
     - "CLAUDE.md"
     - "LICENSE"
     - "CHANGELOG.md"
-    - "capulus-core/archiv/**"
+    - "capulus/capulus-core/0c000_Archiv/**"
   tokenSecretName: "github-api-token"
   tokenSecretKey: token
 
