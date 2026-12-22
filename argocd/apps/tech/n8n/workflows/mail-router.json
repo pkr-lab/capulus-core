@@ -3,28 +3,35 @@
   "nodes": [
     {
       "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "minutes",
-              "minutesInterval": 1
-            }
-          ]
+        "mailbox": "INBOX",
+        "postProcessAction": "nothing",
+        "format": "simple",
+        "downloadAttachments": false,
+        "options": {
+          "customEmailConfig": "[\"UNSEEN\"]",
+          "forceReconnect": 60,
+          "trackLastMessageId": true
         }
       },
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
       "position": [
         0,
         0
       ],
-      "id": "mr-zeit",
-      "name": "Jede Minute"
+      "id": "mr-trigger",
+      "name": "Neue Mail im Posteingang",
+      "credentials": {
+        "imap": {
+          "id": "pWlRjzswA4IeR0IW",
+          "name": "Netcup Automation"
+        }
+      }
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const STARTDATUM = '2026-12-22T00:00:00+01:00';\nconst TESTMODUS = true;\nreturn [{\n  json: {\n    startdatum: STARTDATUM,\n    testmodus: TESTMODUS,\n    erlaubterAbsender: 'peter.kretzer@dlrg.org',\n    keyDatei: 'KeyFile.json',\n    tokenHash: '40017cc218239cdee08b396dfd4536cc945d3b994722c53ac8d83d9fd7393a19',\n    unklarOrdner: 'Unklar',\n    ntfyThema: 'mail-router',\n    authPruefen: true,\n    authDomain: 'dlrg.org',\n    marker: [\n      { text: 'HOMEPAGE1002011', regel: 'homepage' },\n      { text: 'INSTAGRAM1002011', regel: 'instagram' },\n      { text: '1002011MATTERNEWS', regel: 'matter' },\n      { text: '1002011TaskCreation', regel: 'task' },\n      { text: 'ipad1002011', regel: 'ipads' }\n    ],\n    regeln: {\n      homepage: { ordner: 'ISC-NEWS', ort: 'homepage', aktiv: true },\n      instagram: { ordner: 'Instagram', ort: 'instagram', aktiv: true },\n      matter: { ordner: 'matter', ort: 'matter', aktiv: true },\n      task: { ordner: 'task', ort: 'task', aktiv: true },\n      ipads: { ordner: 'Ausbildung-Ipads', ort: 'ipads', aktiv: true },\n      newperson: { ordner: 'NewPerson', ort: 'newperson', aktiv: false },\n      newuebertrag: { ordner: 'NewUebertrag', ort: 'newuebertrag', aktiv: false },\n      whatsapp: { ordner: 'WhatsApp-Kanal', ort: 'whatsapp', aktiv: true }\n    }\n  }\n}];"
+        "jsCode": "const STARTDATUM = '2026-12-22T00:00:00+01:00';\nconst TESTMODUS = false;\nreturn [{\n  json: {\n    startdatum: STARTDATUM,\n    testmodus: TESTMODUS,\n    erlaubterAbsender: 'peter.kretzer@dlrg.org',\n    keyDatei: 'KeyFile.json',\n    tokenHash: '40017cc218239cdee08b396dfd4536cc945d3b994722c53ac8d83d9fd7393a19',\n    unklarOrdner: 'Unklar',\n    ntfyThema: 'mail-router',\n    authPruefen: true,\n    authDomain: 'dlrg.org',\n    marker: [\n      { text: 'HOMEPAGE1002011', regel: 'homepage' },\n      { text: 'INSTAGRAM1002011', regel: 'instagram' },\n      { text: '1002011MATTERNEWS', regel: 'matter' },\n      { text: '1002011TaskCreation', regel: 'task' },\n      { text: 'ipad1002011', regel: 'ipads' }\n    ],\n    regeln: {\n      homepage: { ordner: 'ISC-NEWS', ort: 'homepage', aktiv: true },\n      instagram: { ordner: 'Instagram', ort: 'instagram', aktiv: true },\n      matter: { ordner: 'matter', ort: 'matter', aktiv: true },\n      task: { ordner: 'task', ort: 'task', aktiv: true },\n      ipads: { ordner: 'Ausbildung-Ipads', ort: 'ipads', aktiv: true },\n      newperson: { ordner: 'NewPerson', ort: 'newperson', aktiv: false },\n      newuebertrag: { ordner: 'NewUebertrag', ort: 'newuebertrag', aktiv: false },\n      whatsapp: { ordner: 'WhatsApp-Kanal', ort: 'whatsapp', aktiv: true }\n    }\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -302,7 +309,7 @@
   ],
   "pinData": {},
   "connections": {
-    "Jede Minute": {
+    "Neue Mail im Posteingang": {
       "main": [
         [
           {
