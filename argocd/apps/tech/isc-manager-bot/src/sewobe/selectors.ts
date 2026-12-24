@@ -3,11 +3,11 @@ export const SEWOBE = {
     form: 'form[name="formular"]',
     user: "#USERNAME",
     pass: "#PASSWORT",
-    submitText: "Anmelden",
+    submitText: /^\s*anmelden\s*$/i,
   },
   twoFactor: {
     input: 'input[name="2FA"]',
-    submitText: "Anmeldecode prüfen",
+    submitText: /anmeldecode\s+prüfen/i,
   },
   search: "#SEARCH",
   logout: "#logout",
@@ -41,7 +41,7 @@ export const SEWOBE = {
     mitgliedsdatenFrame: 'iframe[src*="widget_finanzdaten"]',
     mitgliedsdatenTabelle: "table.sgm_maskeform",
     eintrittZeile: "tr",
-    eintrittLabel: /^\s*Eintritt:/,
+    eintrittLabel: /^\s*eintritt\s*:/i,
     eintrittWert: "td.sgm_maskeform_value",
   },
 } as const;

@@ -127,3 +127,12 @@ test("Logger maskiert registrierte Passwörter", () => {
   logger.registerSecret("geheimes-passwort");
   assert.equal(logger.redact("Fehler mit geheimes-passwort"), "Fehler mit ***");
 });
+
+test("Parser: Spalten werden über data-field gefunden, auch wenn die Überschrift umbenannt ist", () => {
+  const felder = ["nachname", "vorname", "rolle_bez", "status", "bestaetigtTn", "hasRechnung", "bestaetigtVerwalter", "bezahlt"];
+  const zeile = { anmNr: "1", zellen: ["Beispiel", "Erika", "Teilnehmer", "Bestätigt", "Ja", "Nein", "Ja", "Nein"].map((t) => ({ t, f: null })) };
+  const ergebnis = parseTeilnehmer(felder.map((_, i) => `Umbenannt ${i}`), [zeile], felder);
+  assert.equal(ergebnis?.[0]?.nachname, "Beispiel");
+  assert.equal(ergebnis?.[0]?.verwalter, true);
+  assert.equal(ergebnis?.[0]?.rechnung, false);
+});

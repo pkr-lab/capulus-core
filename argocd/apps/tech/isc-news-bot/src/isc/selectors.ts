@@ -4,7 +4,7 @@ export const SEL = {
     user: 'input[name="auth[user]"]',
     pass: "#passwordInput",
     stayLoggedIn: "#stayLoggedInBig",
-    submitText: "Anmelden",
+    submit: 'button[type="submit"], input[type="submit"]',
   },
   logout: "#LogoutButton",
   gliederung: {
@@ -45,7 +45,7 @@ export const SEL = {
     social: 'a[href="#tab-social"]',
   },
   typeBlocks: ["#nt0", "#nt1", "#nt2"],
-  successText: "Erfolgreich gespeichert!",
+  successText: /erfolgreich\s+gespeichert/i,
   media: {
     disallowResize: 'input#disallowResizeImage[name="disallowResizeImage"]',
     firstAssetOnlyTeaser: 'input#firstAssetOnlyTeaser[name="firstAssetOnlyTeaser"]',

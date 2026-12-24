@@ -50,6 +50,7 @@ export type SeminarStand = { seminar: SeminarDaten; teilnehmer: Teilnehmer[] };
 type RohListe = {
   seminar: RohSeminar;
   kopf: string[];
+  felder: string[];
   zeilen: RohZeile[];
   fuss: string;
   keineEintraege: boolean;
@@ -74,6 +75,7 @@ export async function ladeSeminarStand(page: Page, cfg: Config, seminarId: strin
         kopfText: text(document.querySelector(sel.seminarKopf)).slice(0, 4000),
       },
       kopf: Array.from(document.querySelectorAll(sel.kopf)).map((th) => text(th)),
+      felder: Array.from(document.querySelectorAll(sel.kopf)).map((th) => th.getAttribute("data-field") ?? ""),
       zeilen: zeilen
         .filter((zeile) => !zeile.classList.contains(sel.keineEintraege))
         .map((zeile) => ({
@@ -93,7 +95,7 @@ export async function ladeSeminarStand(page: Page, cfg: Config, seminarId: strin
     throw new IscBotError("FORM_CHANGED", "Meldeschluss, Beginn oder Zahlungsziel des Seminars nicht lesbar", { step });
   }
   const gueltig = roh.zeilen.filter((zeile) => zeile.anmNr !== "");
-  const teilnehmer = roh.keineEintraege && gueltig.length === 0 ? [] : parseTeilnehmer(roh.kopf, gueltig);
+  const teilnehmer = roh.keineEintraege && gueltig.length === 0 ? [] : parseTeilnehmer(roh.kopf, gueltig, roh.felder);
   if (!teilnehmer) {
     throw new IscBotError("FORM_CHANGED", "Spalten der Teilnehmerliste nicht erkannt", { step });
   }
@@ -214,11 +216,12 @@ export async function ladeRechnungen(page: Page, cfg: Config, seminarId: string,
     const text = (el: Element): string => (el instanceof HTMLElement ? el.innerText : (el.textContent ?? ""));
     return {
       kopf: Array.from(document.querySelectorAll(sel.kopf)).map((th) => text(th)),
+      felder: Array.from(document.querySelectorAll(sel.kopf)).map((th) => th.getAttribute("data-field") ?? ""),
       zeilen: Array.from(document.querySelectorAll(sel.zeilen)).map((zeile) => Array.from(zeile.querySelectorAll("td")).map((td) => text(td))),
       fuss: text(document.querySelector(sel.fuss) ?? document.body),
     };
   }, SEL.finanzen);
-  const rechnungen = parseRechnungsZeilen(roh.kopf, roh.zeilen);
+  const rechnungen = parseRechnungsZeilen(roh.kopf, roh.zeilen, roh.felder);
   const gesamt = parseGesamtzeilen(roh.fuss);
   if (gesamt !== undefined && gesamt > rechnungen.length) {
     throw new IscBotError("FORM_CHANGED", `Rechnungsliste unvollständig: ${rechnungen.length} von ${gesamt} Zeilen sichtbar`, { step });

@@ -58,6 +58,7 @@ export type MockOptions = {
   trainingGruppen?: unknown[];
   trainingOhneService?: boolean;
   trainingFalscheAnsicht?: boolean;
+  trainingOhneSpaltenmenue?: boolean;
   trainingOhneTabelle?: boolean;
   personenEmails?: Record<number, string[]>;
 };
@@ -223,7 +224,7 @@ export function loginPage(failed: boolean): string {
   <input type="text" name="auth[user]">
   <input type="password" id="passwordInput" name="auth[pass]">
   <input type="checkbox" id="stayLoggedInBig" name="auth[stayLoggedIn]" checked>
-  <button type="submit">Anmelden</button>
+  <button type="submit" value="Anmelden">Login</button>
 </form>${alert}`);
 }
 
@@ -332,7 +333,7 @@ function trainingPage(options: MockOptions, korrigiert: boolean): string {
     ["mitglied", "Mitglied"],
     ["managerId", "DLRG-Manager-ID"],
   ] as const;
-  const sichtbar = options.trainingFalscheAnsicht ? ["nachname"] : ["nachname", "vorname", "managerId"];
+  const sichtbar = options.trainingFalscheAnsicht || options.trainingOhneSpaltenmenue ? ["nachname"] : ["nachname", "vorname", "managerId"];
   const gruppe = falsch ? "Kartei-Leichen" : "Alle aktiven Gruppen";
   const tabelle = options.trainingOhneTabelle
     ? ""
@@ -342,7 +343,7 @@ function trainingPage(options: MockOptions, korrigiert: boolean): string {
 </div>
 <div class="bootstrap-table">
 <div class="fixed-table-toolbar">
-  <div class="keep-open btn-group">
+  <div class="${options.trainingOhneSpaltenmenue ? "umgebaut" : "keep-open btn-group"}">
     <button type="button" title="Spalten auswählen" aria-label="Spalten auswählen" id="spaltenknopf">Spalten auswählen</button>
     <div class="dropdown-menu" id="spaltenmenue" style="display:none">${spalten
       .map(([feld, name]) => `<label><input type="checkbox" data-field="${feld}"${sichtbar.includes(feld) ? " checked" : ""}> <span>${name}</span></label>`)

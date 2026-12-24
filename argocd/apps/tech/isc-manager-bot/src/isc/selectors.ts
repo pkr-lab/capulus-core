@@ -4,7 +4,7 @@ export const ISC = {
     user: 'input[name="auth[user]"]',
     pass: "#passwordInput",
     stayLoggedIn: "#stayLoggedInBig",
-    submitText: "Anmelden",
+    submit: 'button[type="submit"], input[type="submit"]',
   },
   logout: "#LogoutButton",
   gliederung: {
@@ -36,7 +36,8 @@ export const ISC = {
     id: "#personmembershipform [name=mitgliedschaftsId]",
     nummer: "#personmembershipform #mitgliedsnummer",
     eintritt: "#personmembershipform #eintritt",
-    newButton: "Neue Mitgliedschaft",
+    newButton: '[onclick*="newMembershipForm"]',
+    newButtonText: /neue\s+mitgliedschaft/i,
     form: "#personmembershipform",
     gliederung: "#personmembershipform #gliederung",
     edv: "#personmembershipform #gliederungedvnummer",
@@ -55,7 +56,8 @@ export const ISC = {
   address: {
     rows: '[id^="personlocationrow"]',
     editButton: '[onclick*="mergeDataAndLocationForm"]',
-    newButton: "Neue Adresse",
+    newButton: '[onclick*="resetLocationForm"]',
+    newButtonText: /neue\s+(adresse|anschrift)/i,
     form: "#personlocationform",
     typ: "#personlocationform #typ",
     locId: "#personlocationform #locId",
