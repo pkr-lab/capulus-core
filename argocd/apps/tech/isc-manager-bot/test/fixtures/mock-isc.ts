@@ -164,7 +164,7 @@ ${inner}</body></html>`;
 <form name="Login" method="post" action="/login">
 <input name="auth[user]" type="text"><input id="passwordInput" name="auth[pass]" type="password">
 <input id="stayLoggedInBig" type="checkbox" name="stay" checked>
-<button type="submit">Anmelden</button></form></body></html>`;
+<button type="submit" value="Anmelden">Login</button></form></body></html>`;
   }
 
   function countrySelect(): string {

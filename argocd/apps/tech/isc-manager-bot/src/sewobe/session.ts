@@ -14,7 +14,7 @@ async function readHierarchie(page: Page): Promise<string[]> {
 async function submitTwoFactor(page: Page, code: string, cfg: Config): Promise<void> {
   await page.locator(SEWOBE.twoFactor.input).first().fill(code, { timeout: cfg.stepTimeoutMs });
   await clickAndSettle(page, () =>
-    page.getByRole("button", { name: SEWOBE.twoFactor.submitText, exact: true }).click({ timeout: cfg.stepTimeoutMs }),
+    page.getByRole("button", { name: SEWOBE.twoFactor.submitText }).click({ timeout: cfg.stepTimeoutMs }),
   );
 }
 
@@ -33,7 +33,7 @@ export async function sewobeLogin(page: Page, cfg: Config, totp: TotpSource): Pr
     await page.locator(SEWOBE.login.user).fill(cfg.sewobeUsername, { timeout: cfg.stepTimeoutMs });
     await page.locator(SEWOBE.login.pass).fill(cfg.sewobePassword, { timeout: cfg.stepTimeoutMs });
     await clickAndSettle(page, () =>
-      page.getByRole("button", { name: SEWOBE.login.submitText, exact: true }).click({ timeout: cfg.stepTimeoutMs }),
+      page.getByRole("button", { name: SEWOBE.login.submitText }).click({ timeout: cfg.stepTimeoutMs }),
     );
 
     const afterPassword = await waitForFirst([search, twoFactor, loginForm], cfg.stepTimeoutMs);

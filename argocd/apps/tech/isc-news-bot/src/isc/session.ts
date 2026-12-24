@@ -39,7 +39,7 @@ export async function login(page: Page, cfg: IscSessionConfig, step = "login"): 
   if ((await stayLoggedIn.count()) > 0 && (await stayLoggedIn.first().isChecked())) {
     await stayLoggedIn.first().uncheck({ timeout: cfg.stepTimeoutMs });
   }
-  await loginForm.getByRole("button", { name: SEL.login.submitText }).click({ timeout: cfg.stepTimeoutMs });
+  await loginForm.locator(SEL.login.submit).first().click({ timeout: cfg.stepTimeoutMs });
 
   const after = await waitForFirst([logout, loginForm], cfg.stepTimeoutMs);
   if (after === 0) return;

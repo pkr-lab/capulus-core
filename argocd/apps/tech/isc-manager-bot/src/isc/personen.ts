@@ -1,4 +1,4 @@
-import type { Page } from "playwright";
+import type { Page, Locator } from "playwright";
 import type { Config } from "../config.js";
 import { BotError } from "../errors.js";
 import { isPlaywrightTimeout, requireAttached, requireVisible, waitForFirst } from "../pw.js";
@@ -308,7 +308,7 @@ export async function saveAddress(page: Page, cfg: Config, uid: string, kind: "u
     const current = await readAddress(page, cfg);
     if (!current) throw new BotError("FORM_CHANGED", "Bestehende Adresse im ISC nicht mehr auffindbar", { step });
   } else {
-    await page.locator("button, a").filter({ hasText: ISC.address.newButton }).first().click({ timeout: cfg.stepTimeoutMs });
+    await neuKnopf(page, ISC.address.newButton, ISC.address.newButtonText).click({ timeout: cfg.stepTimeoutMs });
     await requireVisible(page.locator(ISC.address.strasse), cfg.stepTimeoutMs, "Adressformular", step);
     await setSelectValue(page, ISC.address.typ, ISC.address.privateTypeValue);
   }
@@ -337,6 +337,10 @@ export async function saveAddress(page: Page, cfg: Config, uid: string, kind: "u
   if (mismatch.length > 0) {
     throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern eine andere Adresse als gesetzt", { step, details: mismatch });
   }
+}
+
+function neuKnopf(page: Page, selector: string, text: RegExp): Locator {
+  return page.locator(selector).or(page.locator("button, a").filter({ hasText: text })).filter({ visible: true }).first();
 }
 
 async function stepAction<T>(step: string, what: string, action: () => Promise<T>): Promise<T> {
@@ -376,7 +380,7 @@ export async function saveMembership(page: Page, cfg: Config, uid: string, kind:
     await openMembershipForEdit(page, cfg, current.id);
   } else {
     await stepAction(step, "Klick auf Neue Mitgliedschaft", () =>
-      page.locator("button, a").filter({ hasText: ISC.membership.newButton }).first().click({ timeout: cfg.stepTimeoutMs }),
+      neuKnopf(page, ISC.membership.newButton, ISC.membership.newButtonText).click({ timeout: cfg.stepTimeoutMs }),
     );
     await requireVisible(page.locator(ISC.membership.gliederung), cfg.stepTimeoutMs, "Mitgliedschaftsformular", step);
     await pickGliederung(page, cfg, ISC.membership.gliederung, ISC.membership.edv, step);

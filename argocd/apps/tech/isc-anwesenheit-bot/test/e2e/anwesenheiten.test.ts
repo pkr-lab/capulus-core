@@ -107,6 +107,19 @@ test("POST /anwesenheiten: falsche Ansicht wird hergestellt (Gruppe, Filter, Spa
   }
 });
 
+test("POST /anwesenheiten: fehlt das Spaltenmenü, werden die Daten trotzdem gelesen", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const mock = await startMockIsc({ trainingTeilnehmer: MOCK_TEILNEHMER, trainingGruppen: MOCK_GRUPPEN, trainingOhneSpaltenmenue: true });
+  const cfg = testConfig(mock.baseUrl, { stepTimeoutMs: 3_000 });
+  const runner = new AnwesenheitRunner(cfg, launchChromium, new RunLock(cfg.lockWaitMs), silent);
+  try {
+    const ergebnis = await runner.anwesenheiten({ managerIds: [ID_ERIKA], tage: 180, heute: "2026-12-17" });
+    assert.equal(ergebnis.ok, true);
+  } finally {
+    await mock.close();
+  }
+});
+
 test("POST /anwesenheiten: fehlt die Teilnehmertabelle, kommt FORM_CHANGED im Schritt ansicht", { timeout: RUN_TIMEOUT }, async (t) => {
   if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
   await withServer({ trainingOhneTabelle: true }, async (base) => {

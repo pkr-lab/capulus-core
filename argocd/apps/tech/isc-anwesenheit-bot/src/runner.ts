@@ -75,6 +75,9 @@ export class AnwesenheitRunner implements AnwesenheitApi {
       const personen = normalisierePersonen(daten.teilnehmer);
       const ergebnisse = auswerten(personen, daten.gruppen, query);
       const durationMs = Date.now() - started;
+      if (daten.hinweise.length > 0) {
+        this.log.warn("Ansicht der Teilnehmerliste nicht vollständig hergestellt", { hinweise: daten.hinweise });
+      }
       if (daten.tabellenzeilen !== personen.length) {
         this.log.warn("Tabelle und Teilnehmerliste weichen ab", { tabellenzeilen: daten.tabellenzeilen, personen: personen.length });
       }

@@ -5,6 +5,7 @@ import type { Config } from "./config.js";
 const TRAINING_SEITE = "/apps/training?page=gruppen&ID=-1";
 const TEILNEHMER_SERVICE = "/apps/training?page=teilnehmerService";
 const ALLE_GRUPPEN = "Alle aktiven Gruppen";
+const ALLE_GRUPPEN_MUSTER = /^\s*alle\s+(aktiven?\s+)?gruppen\s*$/i;
 const GRUPPEN_KNOPF = 'button[role="combobox"]';
 const TEILNEHMER_TABELLE = ".bootstrap-table:has(#teilnehmerListe)";
 const SPALTEN = [
@@ -63,40 +64,45 @@ async function warteAufTabelle(page: Page, cfg: TrainingConfig, step: string): P
   }
 }
 
-export async function ansichtHerstellen(page: Page, cfg: TrainingConfig, step = "ansicht"): Promise<number> {
+export async function ansichtHerstellen(page: Page, cfg: TrainingConfig, step = "ansicht"): Promise<{ zeilen: number; hinweise: string[] }> {
   await warteAufTabelle(page, cfg, step);
 
-  if ((await gruppenAuswahl(page)) !== ALLE_GRUPPEN) {
+  if (!ALLE_GRUPPEN_MUSTER.test(await gruppenAuswahl(page))) {
     await page.locator(GRUPPEN_KNOPF).first().click({ timeout: cfg.stepTimeoutMs });
-    await page.getByRole("option", { name: ALLE_GRUPPEN, exact: true }).click({ timeout: cfg.stepTimeoutMs });
+    await page.getByRole("option", { name: ALLE_GRUPPEN_MUSTER }).click({ timeout: cfg.stepTimeoutMs });
     await page.waitForLoadState("domcontentloaded");
     await warteAufTabelle(page, cfg, step);
     const gewaehlt = await gruppenAuswahl(page);
-    if (gewaehlt !== ALLE_GRUPPEN) {
+    if (!ALLE_GRUPPEN_MUSTER.test(gewaehlt)) {
       throw new IscBotError("FORM_CHANGED", `Gruppenauswahl zeigt „${gewaehlt}“ statt „${ALLE_GRUPPEN}“`, { step });
     }
   }
 
-  await page.locator(`${TEILNEHMER_TABELLE} button[name="clearSearch"]`).first().click({ timeout: cfg.stepTimeoutMs });
+  const hinweise: string[] = [];
+  try {
+    await page.locator(`${TEILNEHMER_TABELLE} button[name="clearSearch"]`).first().click({ timeout: cfg.stepTimeoutMs });
+  } catch (error) {
+    if (!isPlaywrightTimeout(error)) throw error;
+    hinweise.push("Suche lässt sich nicht zurücksetzen");
+  }
 
-  const spaltenKnopf = page.locator(`${TEILNEHMER_TABELLE} .fixed-table-toolbar button[title="Spalten"]`).first();
+  const spaltenKnopf = page.locator(`${TEILNEHMER_TABELLE} .fixed-table-toolbar .keep-open > button`).first();
   for (const { feld, name } of SPALTEN) {
     const kopf = page.locator(`#teilnehmerListe th[data-field="${feld}"]`);
     if (await kopf.first().isVisible()) continue;
     const kasten = page.locator(`${TEILNEHMER_TABELLE} .dropdown-menu input[data-field="${feld}"]`).first();
-    if (!(await kasten.isVisible())) await spaltenKnopf.click({ timeout: cfg.stepTimeoutMs });
     try {
+      if (!(await kasten.isVisible())) await spaltenKnopf.click({ timeout: cfg.stepTimeoutMs });
       await kasten.check({ timeout: cfg.stepTimeoutMs });
+      await page.keyboard.press("Escape");
     } catch (error) {
-      if (isPlaywrightTimeout(error)) throw new IscBotError("FORM_CHANGED", `Spalte „${name}“ lässt sich nicht einschalten`, { step });
-      throw error;
+      if (!isPlaywrightTimeout(error)) throw error;
+      hinweise.push(`Spalte „${name}“ lässt sich nicht einschalten`);
+      break;
     }
-    await page.keyboard.press("Escape");
-    if (!(await kopf.first().isVisible())) {
-      throw new IscBotError("FORM_CHANGED", `Spalte „${name}“ ist trotz Auswahl nicht sichtbar`, { step });
-    }
+    if (!(await kopf.first().isVisible())) hinweise.push(`Spalte „${name}“ ist trotz Auswahl nicht sichtbar`);
   }
-  return zaehleGeladeneZeilen(page, cfg);
+  return { zeilen: await zaehleGeladeneZeilen(page, cfg), hinweise };
 }
 
 async function zaehleGeladeneZeilen(page: Page, cfg: TrainingConfig): Promise<number> {
@@ -116,7 +122,7 @@ export async function ladeTrainingsdaten(
   page: Page,
   cfg: TrainingConfig,
   step = "training",
-): Promise<{ teilnehmer: unknown[]; gruppen: unknown[]; tabellenzeilen: number }> {
+): Promise<{ teilnehmer: unknown[]; gruppen: unknown[]; tabellenzeilen: number; hinweise: string[] }> {
   await page.goto(`${cfg.iscBaseUrl}${TRAINING_SEITE}`, { waitUntil: "domcontentloaded" });
   try {
     await page.waitForFunction(() => typeof (window as unknown as Record<string, unknown>).dlrg_DoPost === "function", null, {
@@ -128,8 +134,8 @@ export async function ladeTrainingsdaten(
     }
     throw error;
   }
-  const tabellenzeilen = await ansichtHerstellen(page, cfg);
+  const { zeilen: tabellenzeilen, hinweise } = await ansichtHerstellen(page, cfg);
   const teilnehmer = await rufeService(page, cfg, TEILNEHMER_SERVICE, "loadTeilnehmerListe", "loadTeilnehmerListe", step);
   const gruppen = await rufeService(page, cfg, ANWESENHEIT_SERVICE, "", "gruppenAnwesenheiten", step);
-  return { teilnehmer, gruppen, tabellenzeilen };
+  return { teilnehmer, gruppen, tabellenzeilen, hinweise };
 }
