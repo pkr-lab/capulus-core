@@ -79,13 +79,13 @@ export async function ansichtHerstellen(page: Page, cfg: TrainingConfig, step = 
 
   await page.locator(`${TEILNEHMER_TABELLE} button[name="clearSearch"]`).first().click({ timeout: cfg.stepTimeoutMs });
 
-  const spaltenKnopf = page.locator(`${TEILNEHMER_TABELLE} .fixed-table-toolbar button[title="Spalten"]`).first();
+  const spaltenKnopf = page.locator(`${TEILNEHMER_TABELLE} .fixed-table-toolbar .keep-open > button`).first();
   for (const { feld, name } of SPALTEN) {
     const kopf = page.locator(`#teilnehmerListe th[data-field="${feld}"]`);
     if (await kopf.first().isVisible()) continue;
     const kasten = page.locator(`${TEILNEHMER_TABELLE} .dropdown-menu input[data-field="${feld}"]`).first();
-    if (!(await kasten.isVisible())) await spaltenKnopf.click({ timeout: cfg.stepTimeoutMs });
     try {
+      if (!(await kasten.isVisible())) await spaltenKnopf.click({ timeout: cfg.stepTimeoutMs });
       await kasten.check({ timeout: cfg.stepTimeoutMs });
     } catch (error) {
       if (isPlaywrightTimeout(error)) throw new IscBotError("FORM_CHANGED", `Spalte „${name}“ lässt sich nicht einschalten`, { step });

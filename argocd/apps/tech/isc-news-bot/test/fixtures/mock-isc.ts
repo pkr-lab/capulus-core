@@ -332,7 +332,7 @@ function trainingPage(options: MockOptions, korrigiert: boolean): string {
     ["mitglied", "Mitglied"],
     ["managerId", "DLRG-Manager-ID"],
   ] as const;
-  const sichtbar = falsch ? ["nachname"] : ["nachname", "vorname", "managerId"];
+  const sichtbar = options.trainingFalscheAnsicht ? ["nachname"] : ["nachname", "vorname", "managerId"];
   const gruppe = falsch ? "Kartei-Leichen" : "Alle aktiven Gruppen";
   const tabelle = options.trainingOhneTabelle
     ? ""
@@ -343,13 +343,13 @@ function trainingPage(options: MockOptions, korrigiert: boolean): string {
 <div class="bootstrap-table">
 <div class="fixed-table-toolbar">
   <div class="keep-open btn-group">
-    <button type="button" title="Spalten" aria-label="Spalten" id="spaltenknopf">Spalten</button>
+    <button type="button" title="Spalten auswählen" aria-label="Spalten auswählen" id="spaltenknopf">Spalten auswählen</button>
     <div class="dropdown-menu" id="spaltenmenue" style="display:none">${spalten
       .map(([feld, name]) => `<label><input type="checkbox" data-field="${feld}"${sichtbar.includes(feld) ? " checked" : ""}> <span>${name}</span></label>`)
       .join("")}</div>
   </div>
   <input type="search" placeholder="Suchen" value="${falsch ? "xyz" : ""}" id="suche">
-  <button type="button" name="clearSearch" title="Lösche Filter" id="filterweg">Lösche Filter</button>
+  <button type="button" name="clearSearch" title="Suche zurücksetzen" id="filterweg">Suche zurücksetzen</button>
 </div>
 <table id="teilnehmerListe"><thead><tr>${spalten
       .map(([feld, name]) => `<th data-field="${feld}"${sichtbar.includes(feld) ? "" : ' style="display:none"'}>${name}</th>`)
