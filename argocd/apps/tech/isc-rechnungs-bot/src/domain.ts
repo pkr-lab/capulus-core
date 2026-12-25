@@ -1,4 +1,5 @@
 import { addTage, tageZwischen, tagAlsText, type Jetzt, type Tag } from "./datum.js";
+import type { GebuehrWahl } from "./gebuehr.js";
 
 export const STATUS_BESTAETIGT = "Bestätigt durch Verwalter";
 export const STATUS_BESTAETIGT_ID = "5";
@@ -13,6 +14,7 @@ export type Teilnehmer = {
   rechnung: boolean;
   verwalter: boolean;
   bezahlt: boolean;
+  gliederung: string;
 };
 
 export type SeminarDaten = {
@@ -32,6 +34,7 @@ export type Plan = {
   grund: string;
   neuerStatus?: string;
   zahlungsziel?: number;
+  gebuehrVorschlag?: string;
   nachruecker: boolean;
 };
 
@@ -78,6 +81,7 @@ export type EntscheidungsEingabe = {
   seminar: SeminarDaten;
   teilnehmer: Teilnehmer;
   hatGebuehr: boolean | undefined;
+  gebuehrWahl?: GebuehrWahl | undefined;
   jetzt: Jetzt;
   regeln: Regeln;
 };
@@ -105,12 +109,14 @@ export function entscheide(eingabe: EntscheidungsEingabe): Plan {
 }
 
 function planRechnung(eingabe: EntscheidungsEingabe, aktion: "rechnung" | "rechnung_und_bestaetigung", grund: string, nachruecker: boolean): Plan {
-  const { seminar, hatGebuehr, jetzt, regeln } = eingabe;
-  if (hatGebuehr === false) return manuell("keine Gebühr zugeordnet, Rechnung nicht möglich", nachruecker);
+  const { seminar, hatGebuehr, gebuehrWahl, jetzt, regeln } = eingabe;
+  const vorschlag = hatGebuehr === false ? gebuehrWahl?.gebuehr : undefined;
+  if (hatGebuehr === false && !vorschlag) return manuell(gebuehrWahl?.grund ?? "keine Gebühr zugeordnet, Rechnung nicht möglich", nachruecker);
   const ziel = zielTage(seminar, regeln, jetzt);
   return {
     aktion,
-    grund,
+    grund: vorschlag ? `${grund}, ${gebuehrWahl?.grund}` : grund,
+    ...(vorschlag ? { gebuehrVorschlag: vorschlag } : {}),
     ...(aktion === "rechnung_und_bestaetigung" ? { neuerStatus: STATUS_BESTAETIGT } : {}),
     ...(ziel !== undefined ? { zahlungsziel: ziel } : {}),
     nachruecker,

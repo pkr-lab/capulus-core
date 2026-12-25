@@ -6,6 +6,7 @@ export type SeminarListenEintrag = {
   beginn: string;
   status: string;
   anmeldungen: number;
+  fachbereich: string;
 };
 
 export type Fenster = { von: Tag; bis: Tag };

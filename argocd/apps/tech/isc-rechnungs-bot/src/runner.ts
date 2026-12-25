@@ -13,6 +13,7 @@ import {
   type Logger,
   type RunLock,
 } from "./basis.js";
+import { waehleGebuehr } from "./gebuehr.js";
 import { jetztBerlin, tagAlsText, type Jetzt } from "./datum.js";
 import {
   STATUS_BESTAETIGT_ID,
@@ -26,7 +27,7 @@ import {
   type SeminarDaten,
   type Teilnehmer,
 } from "./domain.js";
-import { ladeHatGebuehr, ladeRechnungsNummern, ladeSeminarListe, ladeSeminarStand } from "./isc/lesen.js";
+import { ladeGebuehren, ladeRechnungsNummern, ladeSeminarListe, ladeSeminarStand } from "./isc/lesen.js";
 import { legeRechnungAn, setzeStatus, setzeZahlungsziel } from "./isc/schreiben.js";
 import { sperreSchreibzugriffe } from "./nurlesen.js";
 import { fenster, jahreIm, waehleSeminare, type SeminarListenEintrag } from "./seminare.js";
@@ -44,6 +45,7 @@ export type AktionBericht = {
   alterStatus: string;
   neuerStatus?: string;
   zahlungsziel?: number;
+  gebuehrVorschlag?: string;
   nachruecker: boolean;
   grund: string;
   errorCode?: ErrorCode;
@@ -187,10 +189,11 @@ export class RechnungsRunner {
       if (kostenfrei) return bericht;
       for (const person of teilnehmer) {
         try {
-          const hatGebuehr = brauchtGebuehr(person) ? await ladeHatGebuehr(page, this.cfg, eintrag.id, person.anmNr) : undefined;
-          const plan = entscheide({ seminar, teilnehmer: person, hatGebuehr, jetzt, regeln: this.cfg });
-          const ergebnis: Ergebnis = plan.aktion === "keine" ? "uebersprungen" : plan.aktion === "manuell" ? "manuell" : "geplant";
-          bericht.aktionen.push({ ...this.stammdaten(person), ergebnis, ...plan });
+          const plan = await this.plane(page, eintrag, seminar, person, jetzt);
+          const vonHand = plan.aktion === "manuell" || (this.cfg.modus === "active" && plan.gebuehrVorschlag !== undefined);
+          const ergebnis: Ergebnis = plan.aktion === "keine" ? "uebersprungen" : vonHand ? "manuell" : "geplant";
+          const hinweis = this.cfg.modus === "active" && plan.gebuehrVorschlag ? { grund: `Gebühr „${plan.gebuehrVorschlag}“ bitte im ISC zuordnen` } : {};
+          bericht.aktionen.push({ ...this.stammdaten(person), ergebnis, ...plan, ...hinweis });
           this.log.info("Aktion", { seminarId: eintrag.id, anmNr: person.anmNr, aktion: plan.aktion, ergebnis, zahlungsziel: plan.zahlungsziel ?? null });
         } catch (error) {
           bericht.aktionen.push({
@@ -205,7 +208,7 @@ export class RechnungsRunner {
           this.log.error("Teilnehmer konnte nicht gelesen werden", { seminarId: eintrag.id, anmNr: person.anmNr, errorCode: errorCodeOf(error) });
         }
       }
-      if (this.cfg.modus === "active") await this.fuehreAus(page, eintrag.id, seminar, bericht, jetzt);
+      if (this.cfg.modus === "active") await this.fuehreAus(page, eintrag, seminar, bericht, jetzt);
       return bericht;
     } catch (error) {
       this.log.error("Seminar konnte nicht gelesen werden", { seminarId: eintrag.id, errorCode: errorCodeOf(error) });
@@ -213,14 +216,15 @@ export class RechnungsRunner {
     }
   }
 
-  private async fuehreAus(page: Page, seminarId: string, seminar: SeminarDaten, bericht: SeminarBericht, jetzt: Jetzt): Promise<void> {
+  private async fuehreAus(page: Page, eintrag: SeminarListenEintrag, seminar: SeminarDaten, bericht: SeminarBericht, jetzt: Jetzt): Promise<void> {
+    const seminarId = eintrag.id;
     const original = seminar.zahlungsziel;
     const ziel = { aktuell: original };
     try {
       for (const aktion of bericht.aktionen) {
         if (aktion.ergebnis !== "geplant") continue;
         try {
-          await this.fuehreEinzelnAus(page, seminarId, aktion, jetzt, ziel);
+          await this.fuehreEinzelnAus(page, eintrag, aktion, jetzt, ziel);
           aktion.ergebnis = "ausgefuehrt";
         } catch (error) {
           const code = errorCodeOf(error);
@@ -243,8 +247,9 @@ export class RechnungsRunner {
     }
   }
 
-  private async fuehreEinzelnAus(page: Page, seminarId: string, aktion: AktionBericht, jetzt: Jetzt, ziel: { aktuell: number }): Promise<void> {
-    const plan = await this.planeNeu(page, seminarId, aktion.anmNr, jetzt);
+  private async fuehreEinzelnAus(page: Page, eintrag: SeminarListenEintrag, aktion: AktionBericht, jetzt: Jetzt, ziel: { aktuell: number }): Promise<void> {
+    const seminarId = eintrag.id;
+    const plan = await this.planeNeu(page, eintrag, aktion.anmNr, jetzt);
     if (plan.aktion !== aktion.aktion) {
       throw new IscBotError("STATE_CHANGED", `geplant ${aktion.aktion}, jetzt ${plan.aktion}`, { step: "pruefen" });
     }
@@ -269,12 +274,17 @@ export class RechnungsRunner {
     }
   }
 
-  private async planeNeu(page: Page, seminarId: string, anmNr: string, jetzt: Jetzt): Promise<Plan> {
-    const { seminar, teilnehmer } = await ladeSeminarStand(page, this.cfg, seminarId, "pruefen");
+  private async planeNeu(page: Page, eintrag: SeminarListenEintrag, anmNr: string, jetzt: Jetzt): Promise<Plan> {
+    const { seminar, teilnehmer } = await ladeSeminarStand(page, this.cfg, eintrag.id, "pruefen");
     const person = teilnehmer.find((kandidat) => kandidat.anmNr === anmNr);
     if (!person) throw new IscBotError("STATE_CHANGED", "Teilnehmer steht nicht mehr in der Liste", { step: "pruefen" });
-    const hatGebuehr = brauchtGebuehr(person) ? await ladeHatGebuehr(page, this.cfg, seminarId, anmNr) : undefined;
-    return entscheide({ seminar, teilnehmer: person, hatGebuehr, jetzt, regeln: this.cfg });
+    return this.plane(page, eintrag, seminar, person, jetzt);
+  }
+
+  private async plane(page: Page, eintrag: SeminarListenEintrag, seminar: SeminarDaten, person: Teilnehmer, jetzt: Jetzt): Promise<Plan> {
+    const stand = brauchtGebuehr(person) ? await ladeGebuehren(page, this.cfg, eintrag.id, person.anmNr) : undefined;
+    const gebuehrWahl = stand && !stand.zugeordnet ? waehleGebuehr(stand.angeboten, person.gliederung, eintrag.fachbereich) : undefined;
+    return entscheide({ seminar, teilnehmer: person, hatGebuehr: stand?.zugeordnet, gebuehrWahl, jetzt, regeln: this.cfg });
   }
 
   private stammdaten(teilnehmer: Teilnehmer): Pick<AktionBericht, "anmNr" | "teilnehmer" | "alterStatus"> {

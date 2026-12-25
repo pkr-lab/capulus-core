@@ -102,6 +102,23 @@ test("Kostenfreie Seminare ergeben keine Aktion, ein defektes Seminar stoppt die
   );
 });
 
+test("Ohne zugeordnete Gebühr wird nach Gliederung und Fachbereich vorgeschlagen, ohne etwas zu ändern", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const gebuehren = ["RL/EG/JET OG Andernach (0,00€)", "Teilnahmegebühr (35,00€)"];
+  const teilnehmer = [
+    { vorname: "Andernach", gliederung: "Andernach e.V.", ohneGebuehr: true },
+    { vorname: "Boppard", gliederung: "Boppard e.V.", ohneGebuehr: true },
+  ];
+  await laufe([{ id: "700", start: "2027-03-10", fachbereich: "Medizin", gebuehren, teilnehmer }], (ergebnis, mock) => {
+    assert.deepEqual(
+      ergebnis.seminare[0]?.aktionen.map((a) => [a.ergebnis, a.gebuehrVorschlag]),
+      [["geplant", gebuehren[0]], ["geplant", gebuehren[1]]],
+      JSON.stringify(ergebnis),
+    );
+    assert.deepEqual(mock.schreibaufrufe, []);
+  });
+});
+
 test("Falsche Zugangsdaten: Lauf scheitert sauber", { timeout: RUN_TIMEOUT }, async (t) => {
   if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
   await laufe(

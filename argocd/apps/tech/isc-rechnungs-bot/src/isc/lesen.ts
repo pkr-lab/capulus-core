@@ -123,11 +123,18 @@ export async function ladeSeminarListe(page: Page, cfg: Config, jahre: number[],
   return eintraege;
 }
 
-export async function ladeHatGebuehr(page: Page, cfg: Config, seminarId: string, anmNr: string, step = "gebuehr"): Promise<boolean> {
+export type GebuehrStand = { zugeordnet: boolean; angeboten: string[] };
+
+export async function ladeGebuehren(page: Page, cfg: Config, seminarId: string, anmNr: string, step = "gebuehr"): Promise<GebuehrStand> {
   await page.goto(teilnehmerUrl(cfg.iscBaseUrl, seminarId, anmNr), { waitUntil: "domcontentloaded" });
   await requireAttached(page.locator(SEL.teilnehmer.rechnungForm), cfg.stepTimeoutMs, SEL.teilnehmer.rechnungForm, step);
   await page.waitForLoadState("load", { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
-  return (await page.locator(SEL.teilnehmer.rechnungForm).first().locator(SEL.teilnehmer.gewaehlteGebuehr).count()) > 0;
+  const formular = page.locator(SEL.teilnehmer.rechnungForm).first();
+  const angeboten = await formular.locator(`${SEL.teilnehmer.position} option`).allTextContents();
+  return {
+    zugeordnet: (await formular.locator(SEL.teilnehmer.gewaehlteGebuehr).count()) > 0,
+    angeboten: angeboten.map((text) => text.replace(/\s+/g, " ").trim()),
+  };
 }
 
 export async function ladeZahlungsziel(page: Page, cfg: Config, seminarId: string, step = "zahlungsziel-lesen"): Promise<number> {

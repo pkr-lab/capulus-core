@@ -79,7 +79,7 @@ test("Parser: Seminar, Gesamtzeilen, Seminarliste", () => {
   assert.equal(parseSeminar({ meldeDatum: "", meldeZeit: "", zahlungsziel: "14", kopfText: "" }), undefined);
   assert.equal(parseGesamtzeilen(" Zeige Zeile 1 bis 2 von 2 Zeilen. "), 2);
   const liste = parseSeminarListe(JSON.stringify([{ id: 1, titel: " A  B ", start: "2027-01-12", status_text: "aktiv", anzahlTnAngemeldetExclWarteliste: 3 }]));
-  assert.deepEqual(liste, [{ id: "1", beginn: "2027-01-12", anmeldungen: 3, titel: "A B", status: "aktiv" }]);
+  assert.deepEqual(liste, [{ id: "1", beginn: "2027-01-12", anmeldungen: 3, titel: "A B", status: "aktiv", fachbereich: "" }]);
   assert.equal(parseSeminarListe(""), undefined);
   assert.equal(parseSeminarListe(JSON.stringify([{ id: 1 }])), undefined);
 });
@@ -91,8 +91,8 @@ test("Logger maskiert registrierte Passwörter", () => {
 });
 
 test("Parser: Spalten werden über data-field gefunden, auch wenn die Überschrift umbenannt ist", () => {
-  const felder = ["nachname", "vorname", "rolle_bez", "status", "bestaetigtTn", "hasRechnung", "bestaetigtVerwalter", "bezahlt"];
-  const zeile = { anmNr: "1", zellen: ["Beispiel", "Erika", "Teilnehmer", "Bestätigt", "Ja", "Nein", "Ja", "Nein"].map((t) => ({ t, f: null })) };
+  const felder = ["nachname", "vorname", "rolle_bez", "status", "bestaetigtTn", "hasRechnung", "bestaetigtVerwalter", "bezahlt", "gld_bez"];
+  const zeile = { anmNr: "1", zellen: ["Beispiel", "Erika", "Teilnehmer", "Bestätigt", "Ja", "Nein", "Ja", "Nein", "Andernach e.V."].map((t) => ({ t, f: null })) };
   const ergebnis = parseTeilnehmer(felder.map((_, i) => `Umbenannt ${i}`), [zeile], felder);
   assert.equal(ergebnis?.[0]?.nachname, "Beispiel");
   assert.equal(ergebnis?.[0]?.verwalter, true);

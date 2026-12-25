@@ -14,6 +14,7 @@ export type MockTeilnehmer = {
   verwalter?: boolean;
   bezahlt?: boolean;
   ohneGebuehr?: boolean;
+  gliederung?: string;
   statusFehler?: boolean;
 };
 
@@ -25,6 +26,8 @@ export type MockSeminar = {
   meldeschluss?: { datum: string; zeit: string };
   zahlungsziel?: number;
   kostenfrei?: boolean;
+  fachbereich?: string;
+  gebuehren?: string[];
   teilnehmer?: MockTeilnehmer[];
   ersteListeLeer?: boolean;
   defekt?: boolean;
@@ -64,7 +67,7 @@ export async function startMockIsc(seminare: MockSeminar[]): Promise<MockIsc> {
     JSON.stringify(
       mitNummern
         .filter((s) => s.start.startsWith(jahr))
-        .map((s) => ({ id: Number(s.id), titel: s.titel ?? `Seminar ${s.id}`, start: s.start, status_text: s.status ?? "aktiv", anzahlTnAngemeldetExclWarteliste: s.teilnehmer.length })),
+        .map((s) => ({ id: Number(s.id), titel: s.titel ?? `Seminar ${s.id}`, start: s.start, status_text: s.status ?? "aktiv", fachbereich: s.fachbereich ?? "Ausbildung", anzahlTnAngemeldetExclWarteliste: s.teilnehmer.length })),
     );
 
   const seminarSeite = (s: (typeof mitNummern)[number]): string => {
@@ -73,7 +76,7 @@ export async function startMockIsc(seminare: MockSeminar[]): Promise<MockIsc> {
     const fuellen = !(s.ersteListeLeer === true && aufruf === 1);
     const zeilen = s.teilnehmer
       .map(
-        (t) => `<tr><td><input type="checkbox" name="teilnehmerAuswahlAusTeilnehmerList[]" value="${t.anmNr}"></td><td>1</td><td>${esc(t.nachname)}</td><td>${esc(t.vorname)}</td><td>30</td><td></td><td>${esc(t.rolle)}</td><td>${esc(t.status)}</td>${ja(false)}${ja(t.rechnung === true)}${ja(t.verwalter === true)}${ja(t.bezahlt === true)}</tr>`,
+        (t) => `<tr><td><input type="checkbox" name="teilnehmerAuswahlAusTeilnehmerList[]" value="${t.anmNr}"></td><td>1</td><td>${esc(t.nachname)}</td><td>${esc(t.vorname)}</td><td>30</td><td>${esc(t.gliederung ?? "")}</td><td>${esc(t.rolle)}</td><td>${esc(t.status)}</td>${ja(false)}${ja(t.rechnung === true)}${ja(t.verwalter === true)}${ja(t.bezahlt === true)}</tr>`,
       )
       .join("");
     const meldeschluss = s.meldeschluss ?? { datum: "2026-12-31", zeit: "18:00" };
@@ -101,10 +104,10 @@ ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHT
     );
   };
 
-  const teilnehmerSeite = (t: (typeof mitNummern)[number]["teilnehmer"][number]): string =>
+  const teilnehmerSeite = (t: (typeof mitNummern)[number]["teilnehmer"][number], gebuehren: string[] = []): string =>
     layout(`<main><div id="tnTabFinanzen">${t.rechnung ? "1002011-SEMAPP-2026-12-001" : ""}
 <form id="teilnehmerRechnungAnlegen" method="post">
-<select name="rechnungsposition[]" multiple><option value="1" ${t.ohneGebuehr ? "" : "selected"}>Teilnehmende (90,00€)</option></select>
+<select name="rechnungsposition[]" multiple><option value="1" ${t.ohneGebuehr ? "" : "selected"}>Teilnehmende (90,00€)</option>${gebuehren.map((g) => `<option>${esc(g)}</option>`).join("")}</select>
 <input type="submit" name="teilnehmerFormRechnungAnlegenSubmit" value="Rechnung anlegen"></form></div></main>`);
 
   const server = http.createServer((req, res) => {
@@ -175,7 +178,7 @@ ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHT
     const anmNr = url.searchParams.get("anm_nr");
     if (anmNr) {
       const t = finde(anmNr);
-      return t ? senden(200, teilnehmerSeite(t)) : senden(404, "nicht gefunden");
+      return t ? senden(200, teilnehmerSeite(t, seminar.gebuehren)) : senden(404, "nicht gefunden");
     }
     return senden(200, seminarSeite(seminar));
   });
