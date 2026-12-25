@@ -41,7 +41,7 @@
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ testlauf: $('Manuell starten').isExecuted }) }}",
+        "jsonBody": "={{ JSON.stringify({ testlauf: $execution.mode !== 'production' }) }}",
         "options": {
           "timeout": 3600000,
           "response": {
