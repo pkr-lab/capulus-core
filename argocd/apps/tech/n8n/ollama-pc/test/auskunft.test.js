@@ -72,3 +72,10 @@ test('Ticket-Workflow stößt die ISC-Auskunft ohne Warten an und nutzt nur lese
   assert.equal(schalter.value, false);
   for (const node of unter.nodes) assert.ok(unter.connections[node.name] || node.name === 'Shared Draft ersetzen', node.name);
 });
+
+test('typische Formulierungen aus den Tickets passieren den Stichwortfilter', async () => {
+  for (const text of ['Ich habe alles hochgeladen', 'Ist das Geld angekommen?', 'Ist die Zahlung eingegangen?', 'Ich habe noch keine Zusage', 'Bin ich registriert?']) {
+    const ergebnis = await erkenne({}, { mail: { ...mail, subject: 'Frage', text } }, antworte('{"statusfrage": true}'));
+    assert.equal(ergebnis.frage, true, text);
+  }
+});

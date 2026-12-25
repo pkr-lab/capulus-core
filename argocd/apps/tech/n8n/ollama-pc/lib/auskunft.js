@@ -2,7 +2,7 @@
 
 const { ensureReady, chat } = require('./ollama');
 
-const STICHWORTE = /angemeldet|anmeldung|bestätig|bestaetig|warteliste|unterlagen|vollständig|fehlt|alles da|nachweis|voraussetzung|rechnung|bezahlt|überwiesen|ueberwiesen|teilnahme/i;
+const STICHWORTE = /angemeldet|anmeldung|bestätig|bestaetig|warteliste|unterlagen|vollständig|fehlt|alles da|nachweis|voraussetzung|rechnung|bezahlt|überwiesen|ueberwiesen|überweis|teilnahme|hochgeladen|angekommen|eingegangen|zusage|registriert/i;
 const NAME = /^\p{L}[\p{L}\p{M} .'’-]{0,59}$/u;
 const ADRESSE = /[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+/;
 const MAX_PERSONEN = 3;
