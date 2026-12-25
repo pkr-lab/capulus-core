@@ -89,3 +89,16 @@ test("Eine Platzhalter-Anschrift macht ein Paar nicht prüfpflichtig", () => {
   );
   assert.equal(ergebnis.kandidaten.length, 1);
 });
+
+test("Ein abweichender Zweitname ist nur bei gleicher Anschrift sicher", () => {
+  const zeile = (id: string, name: string, wohnort: string) => ({ id, name, geburtsdatum: "01.02.2000", wohnort, gliederungen: ["OG Andernach e.V."] });
+  const sicher = (a: [string, string], b: [string, string]) =>
+    teileEin([zeile("1", ...a), zeile("2", ...b)], "OG Andernach").kandidaten.length === 1;
+  const weg = "Robert-Koch-Straße 10, 56626 Andernach";
+  assert.ok(sicher(["Muster, Kim Alex", weg], ["Muster, Kim", "Robert-Koch Str. 10, 56626 Andernach"]));
+  assert.ok(sicher(["Muster, Kim-Lee", weg], ["Muster, Kim Lee", weg]));
+  assert.ok(!sicher(["Muster, Kim Alex", weg], ["Muster, Kim", ""]));
+  assert.ok(!sicher(["Muster, Kim Alex", weg], ["Muster, Kim", "Ringstr. 1, 56626 Andernach"]));
+  assert.ok(!sicher(["Muster, Kim Alex", weg], ["Muster, Kim Luca", weg]));
+  assert.ok(!sicher(["Muster-Meier, Kim", weg], ["Muster, Kim", weg]));
+});

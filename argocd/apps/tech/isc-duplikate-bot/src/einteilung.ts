@@ -58,11 +58,26 @@ export function alsPerson(zeile: ListenZeile, gliederungName: string): Person {
   };
 }
 
+function nurZweitname(personen: Person[]): boolean {
+  const [a, b, ...weitere] = personen;
+  if (!a || !b || weitere.length > 0) return false;
+  const teile = (text: string) => text.split(/[ -]+/);
+  const eins = namensteile(a.name);
+  const zwei = namensteile(b.name);
+  const [kurz, lang] = [teile(eins.vorname), teile(zwei.vorname)].sort((x, y) => x.length - y.length) as [string[], string[]];
+  return (
+    teile(eins.nachname).join(" ") === teile(zwei.nachname).join(" ") &&
+    kurz.every((teil, i) => teil === lang[i]) &&
+    anschrift(a.wohnort) !== "" &&
+    anschrift(a.wohnort) === anschrift(b.wohnort)
+  );
+}
+
 export function pruefGruende(personen: Person[]): string[] {
   const gruende: string[] = [];
   if (personen.length > 2) gruende.push(`${personen.length} Datensätze`);
   if (personen.some((p) => p.geburtsdatum === PLATZHALTER_DATUM || p.geburtsdatum === "")) gruende.push("kein echtes Geburtsdatum");
-  if (new Set(personen.map((p) => glatt(p.name))).size > 1) gruende.push("Namen weichen ab");
+  if (new Set(personen.map((p) => glatt(p.name))).size > 1 && !nurZweitname(personen)) gruende.push("Namen weichen ab");
   if (new Set(personen.map((p) => anschrift(p.wohnort)).filter((a) => a !== "")).size > 1) gruende.push("Anschriften weichen ab");
   if (personen.some((p) => p.fremdeGliederung)) gruende.push("Mitglied in anderer Gliederung");
   if (!personen.some((p) => p.eigenesMitglied)) gruende.push("kein Datensatz mit eigener Mitgliedschaft");
