@@ -12,6 +12,7 @@ import {
   sendJson,
   type Logger,
 } from "./basis.js";
+import { parseAusbildungQuery } from "./ausbildung.js";
 import type { AnwesenheitApi } from "./runner.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -49,7 +50,13 @@ export function createServer(deps: ServerDeps): http.Server {
         req.resume();
         return sendJson(res, 401, { ok: false, error: "Nicht autorisiert" });
       }
-      if (req.method === "POST" && (url.pathname === "/anwesenheiten" || url.pathname === "/emails")) {
+      const abfragen: Record<string, (body: unknown) => ReturnType<AnwesenheitApi["anwesenheiten" | "emails" | "ausbildungsstunden"]>> = {
+        "/anwesenheiten": (body) => runner.anwesenheiten(parseAnwesenheitenQuery(body)),
+        "/emails": (body) => runner.emails(parseEmailsQuery(body)),
+        "/ausbildungsstunden": (body) => runner.ausbildungsstunden(parseAusbildungQuery(body)),
+      };
+      const abfrage = req.method === "POST" && Object.hasOwn(abfragen, url.pathname) ? abfragen[url.pathname] : undefined;
+      if (abfrage) {
         const roh = await readBody(req, MAX_BODY_BYTES);
         let body: unknown;
         try {
@@ -57,8 +64,7 @@ export function createServer(deps: ServerDeps): http.Server {
         } catch {
           throw new ValidationError(`Ungültige Abfrage für ${url.pathname}`, ["Body ist kein gültiges JSON"]);
         }
-        const result =
-          url.pathname === "/emails" ? await runner.emails(parseEmailsQuery(body)) : await runner.anwesenheiten(parseAnwesenheitenQuery(body));
+        const result = await abfrage(body);
         if (result.ok) return sendJson(res, 200, result);
         return sendJson(res, HTTP_STATUS_BY_CODE[result.errorCode], result);
       }

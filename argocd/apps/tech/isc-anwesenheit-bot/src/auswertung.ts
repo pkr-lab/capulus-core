@@ -16,11 +16,11 @@ export type Ergebnis =
       letzterBesuch: string | null;
     };
 
-function datumInBerlin(sekunden: number): string {
+export function datumInBerlin(sekunden: number): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(sekunden * 1000));
 }
 
-function istObjekt(wert: unknown): wert is Record<string, unknown> {
+export function istObjekt(wert: unknown): wert is Record<string, unknown> {
   return typeof wert === "object" && wert !== null && !Array.isArray(wert);
 }
 

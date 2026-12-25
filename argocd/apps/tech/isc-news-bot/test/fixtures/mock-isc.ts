@@ -61,6 +61,8 @@ export type MockOptions = {
   trainingOhneSpaltenmenue?: boolean;
   trainingOhneTabelle?: boolean;
   personenEmails?: Record<number, string[]>;
+  seminarListe?: Array<{ start: string } & Record<string, unknown>>;
+  seminarTermine?: Record<string, string[]>;
 };
 
 export type MockIsc = {
@@ -459,6 +461,16 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
         return sendJson(200, options.urkunden ?? []);
       });
       return;
+    }
+    if (url.pathname === "/apps/seminar" && url.searchParams.get("page") === "restAdminUebersicht") {
+      const jahr = url.searchParams.get("planungUebersichtFilterJahr") ?? "";
+      return sendJson(200, (options.seminarListe ?? []).filter((s) => s.start.startsWith(jahr)));
+    }
+    if (url.pathname === "/apps/seminar" && url.searchParams.get("page") === "planung" && req.method === "GET") {
+      const id = url.searchParams.get("id");
+      if (!id) return send(200, layout(`<table id="LehrgangUebersicht" data-url="/apps/seminar?page=restAdminUebersicht"></table>`));
+      const koepfe = ["Name", ...(options.seminarTermine?.[id] ?? [])].map((k) => `<th>${esc(k)}</th>`).join("");
+      return send(200, layout(`<table id="seminarPlanungTeilnehmerAnwesenheitUebersicht"><thead><tr>${koepfe}</tr></thead></table>`));
     }
     if (url.pathname === "/__ansicht") {
       ansichtLog.push(`${url.searchParams.get("spalten")}|${url.searchParams.get("suche")}`);
