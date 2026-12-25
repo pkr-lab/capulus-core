@@ -6,6 +6,7 @@ const ERLAUBT: Record<string, string | null> = {
   restAdminUebersicht: "seminarAdminList",
   restPlanungTeilnehmer: null,
   restVoraussetzungen: "offenetn",
+  restNachweise: "list",
 };
 
 export function istLesend(methode: string, url: string): boolean {

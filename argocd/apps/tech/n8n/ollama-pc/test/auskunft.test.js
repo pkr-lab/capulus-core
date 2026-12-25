@@ -79,3 +79,13 @@ test('typische Formulierungen aus den Tickets passieren den Stichwortfilter', as
     assert.equal(ergebnis.frage, true, text);
   }
 });
+
+test('fehlende Angaben werden benannt statt geraten', () => {
+  const offen = { ...treffer('name'), rechnung: null, bezahlt: null, voraussetzungen: null };
+  const mit = aufbereiten({ anfrage: { personen: [] }, ergebnis: { ok: true, geprueft: 1, treffer: [offen] } });
+  assert.doesNotMatch(mit.notizHtml, /Rechnung erstellt|Zahlung eingegangen/);
+  assert.match(mit.notizHtml, /Voraussetzungen: nicht lesbar/);
+  assert.match(mit.notizHtml, /Teilnehmerseite war nicht lesbar/);
+  const ohne = aufbereiten({ anfrage: { personen: [] }, ergebnis: { ok: true, geprueft: 1, unvollstaendig: true, treffer: [] } });
+  assert.match(ohne.notizHtml, /Bitte im ISC nachsehen/);
+});
