@@ -27,7 +27,7 @@ const mail = (subject, from, fileName) => ({
 
 const aufteilen = (mails) => run('Anhänge aufteilen', { refs: { 'Nachweis-Mail empfangen': mails } });
 
-const dok = { json: { cfg: { modell: 'm', ollamaUrl: 'http://pc' }, seminar: '2027-CK01', datei: 'Muster_Erika_EH.pdf', art: 'pdf' } };
+const dok = { json: { cfg: { modell: 'm', ollamaUrl: 'http://pc' }, seminar: '2027-0018', datei: 'Muster_Erika_EH.pdf', art: 'pdf' } };
 
 const auswerten = async (antwort, datei = dok.json.datei) => {
   const [ergebnis] = await run('Auswerten', {
@@ -54,11 +54,11 @@ const gelesen = (abweichend = {}) => ({
 
 test('nur Mails vom erwarteten Absender mit passendem Betreff', async () => {
   const ergebnis = await aufteilen([
-    mail('Nachweis | 2027-CK01 | a.pdf', 'Peter <peter.kretzer@dlrg.org>', 'a.pdf'),
-    mail('Nachweis | 2027-CK01 | b.pdf', 'peter.kretzer@dlrg.org <fremd@example.org>', 'b.pdf'),
+    mail('Nachweis | 2027-0018 | a.pdf', 'Peter <peter.kretzer@dlrg.org>', 'a.pdf'),
+    mail('Nachweis | 2027-0018 | b.pdf', 'peter.kretzer@dlrg.org <fremd@example.org>', 'b.pdf'),
     mail('Re: Nachweis', 'peter.kretzer@dlrg.org', 'c.pdf'),
   ]);
-  assert.deepEqual(ergebnis.map((e) => [e.json.seminar, e.json.datei, e.json.art]), [['2027-CK01', 'a.pdf', 'pdf']]);
+  assert.deepEqual(ergebnis.map((e) => [e.json.seminar, e.json.datei, e.json.art]), [['2027-0018', 'a.pdf', 'pdf']]);
 });
 
 test('Dateiarten und fehlender Anhang', async () => {
@@ -142,9 +142,9 @@ test('Modellfehler wird als Prüffall gemeldet', async () => {
 
 test('Meldung gruppiert nach Seminar und zählt Prüffälle', async () => {
   const eintrag = (seminar, hinweise) => ({ json: { seminar, datei: 'd.pdf', ok: false, hinweise } });
-  const [ergebnis] = await run('Meldung bauen', { input: [eintrag('2027-CK02', []), eintrag('2027-CK01', ['unklar'])] });
+  const [ergebnis] = await run('Meldung bauen', { input: [eintrag('2027-CK02', []), eintrag('2027-0018', ['unklar'])] });
   assert.equal(ergebnis.json.titel, 'Neue Nachweise: 2, davon 1 zu prüfen');
-  assert.ok(ergebnis.json.text.indexOf('2027-CK01') < ergebnis.json.text.indexOf('2027-CK02'));
+  assert.ok(ergebnis.json.text.indexOf('2027-0018') < ergebnis.json.text.indexOf('2027-CK02'));
 });
 
 test('aus Bildern gelesene Angaben sind immer zu vergleichen', async () => {
@@ -162,7 +162,7 @@ test('nur verarbeitete Mails werden sofort gelöscht', async () => {
 });
 
 test('Crashkurs: Vollständigkeit je Person', async () => {
-  const datei = (typ, titel, alter = 3) => ({ json: { seminar: '2027-CK01', person: 'Erika Muster', datei: titel, typ, titel, alter, ok: false, hinweise: [] } });
+  const datei = (typ, titel, alter = 3) => ({ json: { seminar: '2027-0018', person: 'Erika Muster', datei: titel, typ, titel, alter, ok: false, hinweise: [] } });
   const theorie = Array.from({ length: 11 }, (_, i) => datei('dlrg_elearning', 'Modul ' + i));
   const meldung = async (input) => (await run('Meldung bauen', { input }))[0].json;
 
@@ -172,4 +172,10 @@ test('Crashkurs: Vollständigkeit je Person', async () => {
   const lueckig = await meldung([...theorie.slice(1), theorie[1], datei('erste_hilfe', 'EH', 30)]);
   assert.match(lueckig.titel, /1 unvollständig/);
   assert.match(lueckig.text, /Online-Theorie 10 von 11, Erste Hilfe \(höchstens 2 Jahre alt\), Selbsterklärung/);
+});
+
+test('Ordner mit ISC-Seminarnummer wird erkannt', async () => {
+  const [ergebnis] = await aufteilen([mail('Nachweis | 2026-0004 | Erika Muster', 'peter.kretzer@dlrg.org', 'Erika_Muster_Zertifikat (1).pdf')]);
+  assert.equal(ergebnis.json.seminar, '2026-0004');
+  assert.equal(ergebnis.json.person, 'Erika Muster');
 });
