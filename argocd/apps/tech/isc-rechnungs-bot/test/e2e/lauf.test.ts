@@ -119,6 +119,35 @@ test("Ohne zugeordnete Gebühr wird nach Gliederung und Fachbereich vorgeschlage
   });
 });
 
+test("Active: ohne ISC-Regel wird die Gebühr zugeordnet, dann die Rechnung angelegt", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const gebuehren = ["Teilnahmegebühr (35,00€)", "DLRG Mayen-Koblenz (17,50€)"];
+  const teilnehmer = [{ vorname: "Boppard", gliederung: "Boppard e.V.", ohneGebuehr: true, verwalter: true }];
+  await laufe(
+    [{ id: "700", start: "2027-03-10", fachbereich: "Medizin", gebuehren, teilnehmer }],
+    (ergebnis, mock) => {
+      assert.equal(ergebnis.seminare[0]?.aktionen[0]?.ergebnis, "ausgefuehrt", JSON.stringify(ergebnis));
+      const ohneZiel = mock.schreibaufrufe.filter((a) => !a.startsWith("zahlungsziel:"));
+      assert.deepEqual(ohneZiel, [`gebuehr:7000:${gebuehren[0]}`, "rechnung:7000"]);
+    },
+    { modus: "active" },
+  );
+});
+
+test("ISC-Regeln nach Rolle gehen vor, auch Mitglieder und Einsatzgruppe werden abgerechnet", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const gebuehren = ["Externe (100,00€)", "Mitglied (40,00€)"];
+  const iscGebuehren = [
+    { bezeichnung: "Externe", zuweisungModusShortText: "Regel", vergleichswertId1: 30, wert1: "1", reihenfolgePruefung: 0 },
+    { bezeichnung: "Mitglied", zuweisungModusShortText: "Regel", vergleichswertId1: 30, wert1: "550", reihenfolgePruefung: 1 },
+  ];
+  const teilnehmer = [{ vorname: "Mitglied", rolle: "Mitglied DLRG Andernach e. V.", gliederung: "Boppard e.V.", ohneGebuehr: true }];
+  await laufe([{ id: "800", start: "2027-03-10", gebuehren, iscGebuehren, teilnehmer }], (ergebnis, mock) => {
+    assert.equal(ergebnis.seminare[0]?.aktionen[0]?.gebuehrVorschlag, gebuehren[1], JSON.stringify(ergebnis));
+    assert.deepEqual(mock.schreibaufrufe, []);
+  });
+});
+
 test("Falsche Zugangsdaten: Lauf scheitert sauber", { timeout: RUN_TIMEOUT }, async (t) => {
   if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
   await laufe(

@@ -50,8 +50,10 @@ export function alterStatus(teilnehmer: Teilnehmer): string {
   return teile.join(", ");
 }
 
+const ABGERECHNETE_ROLLEN = /^(Teilnehmender$|Mitglied DLRG Andernach|Einsatzgruppen)/;
+
 export function istTeilnehmender(teilnehmer: Teilnehmer): boolean {
-  return teilnehmer.rolle === "Teilnehmender" && teilnehmer.status === "aktiv";
+  return ABGERECHNETE_ROLLEN.test(teilnehmer.rolle) && teilnehmer.status === "aktiv";
 }
 
 export function brauchtGebuehr(teilnehmer: Teilnehmer): boolean {
@@ -90,7 +92,7 @@ export function entscheide(eingabe: EntscheidungsEingabe): Plan {
   const { seminar, teilnehmer, hatGebuehr, jetzt } = eingabe;
   const nachruecker = istNachruecker(seminar, jetzt);
 
-  if (teilnehmer.rolle !== "Teilnehmender") return keine(`Rolle ${teilnehmer.rolle || "unbekannt"} wird nicht abgerechnet`, nachruecker);
+  if (!ABGERECHNETE_ROLLEN.test(teilnehmer.rolle)) return keine(`Rolle ${teilnehmer.rolle || "unbekannt"} wird nicht abgerechnet`, nachruecker);
   if (teilnehmer.status !== "aktiv") return keine(`Status ${teilnehmer.status || "unbekannt"} ist nicht aktiv`, nachruecker);
 
   if (teilnehmer.verwalter) {

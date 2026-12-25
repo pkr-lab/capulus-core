@@ -13,7 +13,7 @@ import {
   type Logger,
   type RunLock,
 } from "./basis.js";
-import { waehleGebuehr } from "./gebuehr.js";
+import { waehleGebuehr, type GebuehrWahl } from "./gebuehr.js";
 import { jetztBerlin, tagAlsText, type Jetzt } from "./datum.js";
 import {
   STATUS_BESTAETIGT_ID,
@@ -27,8 +27,9 @@ import {
   type SeminarDaten,
   type Teilnehmer,
 } from "./domain.js";
-import { ladeGebuehren, ladeRechnungsNummern, ladeSeminarListe, ladeSeminarStand } from "./isc/lesen.js";
-import { legeRechnungAn, setzeStatus, setzeZahlungsziel } from "./isc/schreiben.js";
+import { ladeGebuehren, ladeIscRegeln, ladeRechnungsNummern, ladeSeminarListe, ladeSeminarStand } from "./isc/lesen.js";
+import { legeRechnungAn, ordneGebuehrZu, setzeStatus, setzeZahlungsziel } from "./isc/schreiben.js";
+import { hatIscRegeln, waehleNachIscRegeln } from "./regeln.js";
 import { sperreSchreibzugriffe } from "./nurlesen.js";
 import { fenster, jahreIm, waehleSeminare, type SeminarListenEintrag } from "./seminare.js";
 import type { ParsedLauf } from "./validation.js";
@@ -190,10 +191,8 @@ export class RechnungsRunner {
       for (const person of teilnehmer) {
         try {
           const plan = await this.plane(page, eintrag, seminar, person, jetzt);
-          const vonHand = plan.aktion === "manuell" || (this.cfg.modus === "active" && plan.gebuehrVorschlag !== undefined);
-          const ergebnis: Ergebnis = plan.aktion === "keine" ? "uebersprungen" : vonHand ? "manuell" : "geplant";
-          const hinweis = this.cfg.modus === "active" && plan.gebuehrVorschlag ? { grund: `Gebühr „${plan.gebuehrVorschlag}“ bitte im ISC zuordnen` } : {};
-          bericht.aktionen.push({ ...this.stammdaten(person), ergebnis, ...plan, ...hinweis });
+          const ergebnis: Ergebnis = plan.aktion === "keine" ? "uebersprungen" : plan.aktion === "manuell" ? "manuell" : "geplant";
+          bericht.aktionen.push({ ...this.stammdaten(person), ergebnis, ...plan });
           this.log.info("Aktion", { seminarId: eintrag.id, anmNr: person.anmNr, aktion: plan.aktion, ergebnis, zahlungsziel: plan.zahlungsziel ?? null });
         } catch (error) {
           bericht.aktionen.push({
@@ -253,11 +252,21 @@ export class RechnungsRunner {
     if (plan.aktion !== aktion.aktion) {
       throw new IscBotError("STATE_CHANGED", `geplant ${aktion.aktion}, jetzt ${plan.aktion}`, { step: "pruefen" });
     }
+    if (plan.gebuehrVorschlag !== aktion.gebuehrVorschlag) {
+      throw new IscBotError("STATE_CHANGED", "Gebühr hat sich seit der Planung geändert", { step: "pruefen" });
+    }
 
     if (plan.aktion === "rechnung_und_bestaetigung" || plan.aktion === "rechnung") {
       if (plan.zahlungsziel !== undefined && ziel.aktuell !== plan.zahlungsziel) {
         ziel.aktuell = plan.zahlungsziel;
         await setzeZahlungsziel(page, this.cfg, seminarId, plan.zahlungsziel);
+      }
+      if (plan.gebuehrVorschlag) {
+        await ordneGebuehrZu(page, this.cfg, seminarId, aktion.anmNr, plan.gebuehrVorschlag);
+        const stand = await ladeGebuehren(page, this.cfg, seminarId, aktion.anmNr, "gebuehr-pruefen");
+        if (stand.gewaehlt.length !== 1 || stand.gewaehlt[0] !== plan.gebuehrVorschlag) {
+          throw new IscBotError("SAVE_UNCONFIRMED", "Gebühr ist nach dem Zuordnen nicht wie erwartet hinterlegt", { step: "gebuehr-zuordnen" });
+        }
       }
       await legeRechnungAn(page, this.cfg, seminarId, aktion.anmNr);
       if ((await ladeRechnungsNummern(page, this.cfg, seminarId, aktion.anmNr)).length === 0) {
@@ -283,7 +292,13 @@ export class RechnungsRunner {
 
   private async plane(page: Page, eintrag: SeminarListenEintrag, seminar: SeminarDaten, person: Teilnehmer, jetzt: Jetzt): Promise<Plan> {
     const stand = brauchtGebuehr(person) ? await ladeGebuehren(page, this.cfg, eintrag.id, person.anmNr) : undefined;
-    const gebuehrWahl = stand && !stand.zugeordnet ? waehleGebuehr(stand.angeboten, person.gliederung, eintrag.fachbereich) : undefined;
+    let gebuehrWahl: GebuehrWahl | undefined;
+    if (stand && !stand.zugeordnet) {
+      const regeln = await ladeIscRegeln(page, this.cfg, eintrag.id);
+      gebuehrWahl = hatIscRegeln(regeln)
+        ? waehleNachIscRegeln(regeln, person.rolle, stand.angeboten)
+        : waehleGebuehr(stand.angeboten, person.gliederung, eintrag.fachbereich);
+    }
     return entscheide({ seminar, teilnehmer: person, hatGebuehr: stand?.zugeordnet, gebuehrWahl, jetzt, regeln: this.cfg });
   }
 

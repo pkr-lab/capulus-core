@@ -12,6 +12,14 @@ export const SEL = {
     seminarKopf: "main",
     kostenfrei: 'input[name="kostenfrei"]:checked',
   },
+  details: {
+    gebuehrToken: "#gebuehrcsrf",
+    regelRolle: "#SeminarDetailGebuehrenRegelRolle",
+  },
+  gebuehrDialog: {
+    auswahl: "#zielgebuehrid__",
+    zuordnen: 'button[name="gebuehrTeilnehmer"]',
+  },
   planung: {
     tabelle: "#LehrgangUebersicht",
   },

@@ -15,6 +15,7 @@ export type MockTeilnehmer = {
   bezahlt?: boolean;
   ohneGebuehr?: boolean;
   gliederung?: string;
+  zugeordnet?: string;
   statusFehler?: boolean;
 };
 
@@ -28,6 +29,7 @@ export type MockSeminar = {
   kostenfrei?: boolean;
   fachbereich?: string;
   gebuehren?: string[];
+  iscGebuehren?: Record<string, unknown>[];
   teilnehmer?: MockTeilnehmer[];
   ersteListeLeer?: boolean;
   defekt?: boolean;
@@ -86,10 +88,14 @@ export async function startMockIsc(seminare: MockSeminar[]): Promise<MockIsc> {
 <div>Datum:<br>${t}.${m}.${j}</div>
 <input type="date" id="LehrgangDetailsMeldeschlussDatum" value="${meldeschluss.datum}">
 <input type="time" id="LehrgangDetailsMeldeschlussZeit" value="${meldeschluss.zeit}">
+<input type="hidden" id="gebuehrcsrf" value="abc">
+<select id="SeminarDetailGebuehrenRegelRolle"><option value="">-</option><option value="1">Teilnehmender</option><option value="550">Mitglied DLRG Andernach e. V.</option><option value="551">Einsatzgruppen-/JET-/Riegenleitermitglied</option></select>
 <input type="number" id="fin_zahlungsziel" value="${s.zahlungsziel ?? 14}" onchange="fetch('/apps/seminar?page=restFinanzen&lehrgang_id=${s.id}', {method:'PUT', body: 'fin_zahlungsziel=' + this.value})">
 <input type="radio" name="kostenfrei" value="1" ${s.kostenfrei ? "checked" : ""}><input type="radio" name="kostenfrei" value="0" ${s.kostenfrei ? "" : "checked"}>
 <form method="post" action="/apps/seminar?page=planung&id=${s.id}&sub=lehrgangTabTeilnehmer">
 <table id="seminarTeilnehmerEventsTable"><thead><tr><th></th><th>Nr</th><th>Nachname</th><th>Vorname</th><th>Alter</th><th>Gliederung</th><th>Rolle Teilnehmender</th><th>Status aktiv</th><th>Bestätigt Tn nein</th><th>Rechnung nein</th><th>Verwalter nein</th><th>Bezahlt nein</th></tr></thead><tbody id="tn-body"><tr class="no-records-found"><td colspan="12">Keine passenden Ergebnisse gefunden</td></tr></tbody></table>
+<select id="zielgebuehrid__" name="zielgebuehrid[]" multiple>${(s.gebuehren ?? []).map((g) => `<option>${esc(g)}</option>`).join("")}</select>
+<button type="submit" name="gebuehrTeilnehmer" value="zuordnen">Nur Gebühr zuordnen</button>
 <button type="button" onclick="document.getElementById('SeminarModalTnChangeStatus').style.display='block'">Status setzen</button>
 <div id="SeminarModalTnChangeStatus" style="display:none">
 <select id="teilnehmerStatusWechselNeuerStatus" name="status"><option value="">-</option><option value="5">Bestätigt durch Verwalter</option></select>
@@ -107,7 +113,7 @@ ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHT
   const teilnehmerSeite = (t: (typeof mitNummern)[number]["teilnehmer"][number], gebuehren: string[] = []): string =>
     layout(`<main><div id="tnTabFinanzen">${t.rechnung ? "1002011-SEMAPP-2026-12-001" : ""}
 <form id="teilnehmerRechnungAnlegen" method="post">
-<select name="rechnungsposition[]" multiple><option value="1" ${t.ohneGebuehr ? "" : "selected"}>Teilnehmende (90,00€)</option>${gebuehren.map((g) => `<option>${esc(g)}</option>`).join("")}</select>
+<select name="rechnungsposition[]" multiple><option value="1" ${t.ohneGebuehr ? "" : "selected"}>Teilnehmende (90,00€)</option>${gebuehren.map((g) => `<option ${t.zugeordnet === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>
 <input type="submit" name="teilnehmerFormRechnungAnlegenSubmit" value="Rechnung anlegen"></form></div></main>`);
 
   const server = http.createServer((req, res) => {
@@ -152,6 +158,13 @@ ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHT
           const t = finde(anmNr);
           if (t) t.rechnung = true;
           schreibaufrufe.push(`rechnung:${anmNr}`);
+        } else if (body.get("gebuehrTeilnehmer") === "zuordnen") {
+          for (const nr of body.getAll("teilnehmerAuswahlAusTeilnehmerList[]")) {
+            const gebuehr = body.get("zielgebuehrid[]") ?? "";
+            const t = finde(nr);
+            if (t) t.zugeordnet = gebuehr;
+            schreibaufrufe.push(`gebuehr:${nr}:${gebuehr}`);
+          }
         } else {
           for (const nr of body.getAll("teilnehmerAuswahlAusTeilnehmerList[]")) {
             schreibaufrufe.push(`status:${nr}:${body.get("status")}:${body.get("mail")}`);
@@ -168,6 +181,10 @@ ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHT
     if (seite === "restAdminUebersicht") {
       if (req.headers["x-requested-with"] !== "XMLHttpRequest") return senden(200, "");
       return senden(200, liste(url.searchParams.get("planungUebersichtFilterJahr") ?? ""));
+    }
+    if (seite === "restGebuehren") {
+      const s = mitNummern.find((x) => x.id === url.searchParams.get("lehrgang_id"));
+      return senden(200, JSON.stringify(s?.iscGebuehren ?? []));
     }
     if (seite !== "planung") return senden(404, "nicht gefunden");
     if (!id) return senden(200, planungSeite());

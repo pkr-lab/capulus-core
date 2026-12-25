@@ -64,18 +64,7 @@ export async function legeRechnungAn(page: Page, cfg: Config, seminarId: string,
   await absendenUndWarten(page, () => anlegen.evaluate((knopf) => (knopf as HTMLInputElement).click()), cfg.stepTimeoutMs);
 }
 
-export async function setzeStatus(
-  page: Page,
-  cfg: Config,
-  seminarId: string,
-  anmNr: string,
-  statusId: string,
-  mail: boolean,
-  step = "status",
-): Promise<void> {
-  if (!/^\d+$/.test(anmNr) || !/^\d+$/.test(statusId)) {
-    throw new IscBotError("VALIDATION_FAILED", "Anmeldenummer oder Status ungültig", { step });
-  }
+async function waehleNurTeilnehmer(page: Page, cfg: Config, seminarId: string, anmNr: string, step: string): Promise<void> {
   await page.goto(listeUrl(cfg.iscBaseUrl, seminarId), { waitUntil: "domcontentloaded" });
   pruefeSeite(page, seminarId, step);
   await warteAufTeilnehmerzeilen(page, cfg, step);
@@ -100,6 +89,46 @@ export async function setzeStatus(
   if (ausgewaehlt.length !== 1 || ausgewaehlt[0] !== anmNr) {
     throw new IscBotError("STATE_CHANGED", "Auswahl in der Teilnehmerliste ist nicht eindeutig", { step });
   }
+}
+
+export async function ordneGebuehrZu(page: Page, cfg: Config, seminarId: string, anmNr: string, gebuehr: string, step = "gebuehr-zuordnen"): Promise<void> {
+  if (!/^\d+$/.test(anmNr)) throw new IscBotError("VALIDATION_FAILED", "Anmeldenummer ungültig", { step });
+  await waehleNurTeilnehmer(page, cfg, seminarId, anmNr, step);
+  await requireAttached(page.locator(SEL.gebuehrDialog.auswahl), cfg.stepTimeoutMs, SEL.gebuehrDialog.auswahl, step);
+
+  const gesetzt = await page.evaluate(
+    ({ auswahlSel, name }) => {
+      const feld = document.querySelector(auswahlSel) as HTMLSelectElement | null;
+      if (!feld) return false;
+      const optionen = Array.from(feld.options);
+      const passend = optionen.filter((o) => (o.textContent ?? "").replace(/\s+/g, " ").trim() === name);
+      if (passend.length !== 1) return false;
+      for (const option of optionen) option.selected = option === passend[0];
+      feld.dispatchEvent(new Event("change", { bubbles: true }));
+      return feld.selectedOptions.length === 1;
+    },
+    { auswahlSel: SEL.gebuehrDialog.auswahl, name: gebuehr },
+  );
+  if (!gesetzt) throw new IscBotError("FORM_CHANGED", `Gebühr „${gebuehr}“ steht im Dialog nicht eindeutig zur Auswahl`, { step });
+
+  const zuordnen = page.locator(SEL.gebuehrDialog.zuordnen).first();
+  await requireAttached(zuordnen, cfg.stepTimeoutMs, SEL.gebuehrDialog.zuordnen, step);
+  await absendenUndWarten(page, () => zuordnen.evaluate((knopf) => (knopf as HTMLElement).click()), cfg.stepTimeoutMs);
+}
+
+export async function setzeStatus(
+  page: Page,
+  cfg: Config,
+  seminarId: string,
+  anmNr: string,
+  statusId: string,
+  mail: boolean,
+  step = "status",
+): Promise<void> {
+  if (!/^\d+$/.test(anmNr) || !/^\d+$/.test(statusId)) {
+    throw new IscBotError("VALIDATION_FAILED", "Anmeldenummer oder Status ungültig", { step });
+  }
+  await waehleNurTeilnehmer(page, cfg, seminarId, anmNr, step);
 
   await requireAttached(page.locator(SEL.status.oeffnen), cfg.stepTimeoutMs, SEL.status.oeffnen, step);
   await page.locator(SEL.status.oeffnen).first().evaluate((knopf) => (knopf as HTMLElement).click());
