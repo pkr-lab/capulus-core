@@ -32,8 +32,9 @@ test("Kraulkurs: Gebühren ohne OG-Namen und ohne Teilnahmegebühr", () => {
   assert.equal(waehleGebuehr(kraul, "Andernach e.V.", "Ausbildung").gebuehr, undefined);
   assert.equal(waehleGebuehr(kraul, "Andernach e.V.", "Medizin").gebuehr, kraul[2]);
   assert.equal(waehleGebuehr(kraul.slice(0, 2), "Andernach e.V.", "Ausbildung").gebuehr, kraul[1]);
-  assert.equal(waehleGebuehr(kraul, "Boppard e.V.", "Ausbildung").gebuehr, undefined);
-  assert.equal(waehleGebuehr(kraul, "Boppard e.V.", "Medizin").gebuehr, undefined);
+  assert.equal(waehleGebuehr(kraul, "Boppard e.V.", "Ausbildung").gebuehr, kraul[0]);
+  assert.equal(waehleGebuehr(kraul, "", "Medizin").gebuehr, kraul[0]);
+  assert.equal(waehleGebuehr([kraul[0] as string], "Andernach e.V.", "Ausbildung").gebuehr, undefined);
 });
 
 test("Gebührenwahl bleibt offen, wenn sie nicht eindeutig ist", () => {
