@@ -16,6 +16,7 @@ export type MockTeilnehmer = {
   ohneGebuehr?: boolean;
   gliederung?: string;
   zugeordnet?: string;
+  gebuehrVerschwindet?: boolean;
   statusFehler?: boolean;
 };
 
@@ -195,7 +196,10 @@ ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHT
     const anmNr = url.searchParams.get("anm_nr");
     if (anmNr) {
       const t = finde(anmNr);
-      return t ? senden(200, teilnehmerSeite(t, seminar.gebuehren)) : senden(404, "nicht gefunden");
+      if (!t) return senden(404, "nicht gefunden");
+      const seite = teilnehmerSeite(t, seminar.gebuehren);
+      if (t.gebuehrVerschwindet) t.ohneGebuehr = true;
+      return senden(200, seite);
     }
     return senden(200, seminarSeite(seminar));
   });

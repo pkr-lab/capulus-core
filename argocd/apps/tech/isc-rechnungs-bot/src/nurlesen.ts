@@ -1,13 +1,13 @@
 import type { BrowserContext } from "playwright";
 import type { Logger } from "./basis.js";
 
-const SCHREIBENDE_AKTION = /^(save|delete|remove|send|set|add|create|update|storno|cancel)/i;
+const LESENDE_AKTIONEN = new Set(["edit", "list", "offenetn", "seminarAdminList"]);
 
 export function istLesend(methode: string, url: string): boolean {
   if (methode !== "GET" && methode !== "HEAD") return false;
   const { searchParams } = new URL(url);
   if (searchParams.has("actionMain")) return false;
-  return !searchParams.getAll("action").some((action) => SCHREIBENDE_AKTION.test(action));
+  return searchParams.getAll("action").every((action) => LESENDE_AKTIONEN.has(action));
 }
 
 export async function sperreSchreibzugriffe(context: BrowserContext, log: Logger): Promise<() => number> {

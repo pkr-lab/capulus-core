@@ -134,6 +134,20 @@ test("Active: ohne ISC-Regel wird die Gebühr zugeordnet, dann die Rechnung ange
   );
 });
 
+test("Active: verschwindet die Gebühr zwischen Planung und Ausführung, passiert nichts", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const teilnehmer = [{ vorname: "Wechsel", gebuehrVerschwindet: true }];
+  await laufe(
+    [{ id: "900", start: "2027-03-10", gebuehren: ["Teilnahmegebühr (35,00€)"], teilnehmer }],
+    (ergebnis, mock) => {
+      const aktion = ergebnis.seminare[0]?.aktionen[0];
+      assert.deepEqual([aktion?.ergebnis, aktion?.errorCode], ["uebersprungen", "STATE_CHANGED"], JSON.stringify(ergebnis));
+      assert.deepEqual(mock.schreibaufrufe, []);
+    },
+    { modus: "active" },
+  );
+});
+
 test("ISC-Regeln nach Rolle gehen vor, auch Mitglieder und Einsatzgruppe werden abgerechnet", { timeout: RUN_TIMEOUT }, async (t) => {
   if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
   const gebuehren = ["Externe (100,00€)", "Mitglied (40,00€)"];

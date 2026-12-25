@@ -50,9 +50,13 @@ test("Gebührenwahl bleibt offen, wenn sie nicht eindeutig ist", () => {
   assert.equal(waehleGebuehr([TEILNAHME, MAYEN, "OG Mayen (10,00€)"], "Mayen e.V.", "Ausbildung").gebuehr, undefined);
 });
 
-test("Lesesperre blockiert auch schreibende Aufrufe per GET", () => {
+test("Lesesperre lässt per GET nur bekannte Lese-Aktionen durch", () => {
   const basis = "https://isc.test/apps/seminar?page=planung&";
   assert.equal(istLesend("GET", basis + "action=edit&id=1"), true);
   assert.equal(istLesend("GET", basis + "sub=lehrgangTabFinanzen&action=saverechnungfromanmnr&anmNrFuerRechnung=1"), false);
+  assert.equal(istLesend("GET", basis + "action=seminarAdminList"), true);
+  assert.equal(istLesend("GET", basis + "action=list&action=saverechnungfromedvnummer"), false);
+  assert.equal(istLesend("GET", basis + "action=editrechnung"), false);
+  assert.equal(istLesend("GET", basis + "action=unbekannt"), false);
   assert.equal(istLesend("POST", basis), false);
 });
