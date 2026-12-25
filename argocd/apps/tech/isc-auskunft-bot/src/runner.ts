@@ -13,7 +13,7 @@ import {
   type RunLock,
 } from "./basis.js";
 import { gleicheEmail, passtName, type Anfrage } from "./abgleich.js";
-import { ladeDetail, ladeSeminare, ladeZeilen, type Seminar, type Voraussetzung, type Zeile } from "./isc.js";
+import { ladeDetail, ladeSeminare, ladeZeilen, type Detail, type Seminar, type Voraussetzung, type Zeile } from "./isc.js";
 import { sperreSchreibzugriffe } from "./nurlesen.js";
 
 export type Treffer = Omit<Zeile, "anmNr"> & {
@@ -21,7 +21,7 @@ export type Treffer = Omit<Zeile, "anmNr"> & {
   seminarId: string;
   titel: string;
   beginn: string;
-  voraussetzungen: Voraussetzung[];
+  voraussetzungen: Voraussetzung[] | null;
 };
 
 export type AuskunftResult = {
@@ -102,6 +102,11 @@ export class AuskunftRunner {
     }
   }
 
+  private meldeFehler(text: string, seminarId: string, step: string, error: unknown): void {
+    const meldung = this.log.redact(error instanceof Error ? error.message.split("\n")[0]! : String(error));
+    this.log.error(text, { seminarId, step, meldung });
+  }
+
   private async durchlauf(
     context: BrowserContext,
     page: Page,
@@ -133,20 +138,26 @@ export class AuskunftRunner {
         );
         for (const { anmNr, ...zeile } of passende) {
           state.step = "teilnehmer";
-          const detail = await ladeDetail(page, this.cfg, seminar.id, anmNr);
+          let detail: Detail | undefined;
+          try {
+            detail = await ladeDetail(page, this.cfg, seminar.id, anmNr);
+          } catch (error) {
+            unvollstaendig = true;
+            this.meldeFehler("Teilnehmerseite konnte nicht gelesen werden", seminar.id, state.step, error);
+          }
           treffer.push({
-            sicherheit: gleicheEmail(anfrage.email, detail.emails) ? "email" : "name",
+            sicherheit: detail && gleicheEmail(anfrage.email, detail.emails) ? "email" : "name",
             seminarId: seminar.id,
             titel: seminar.titel,
             beginn: seminar.beginn.split("-").reverse().join("."),
             ...zeile,
-            voraussetzungen: detail.voraussetzungen,
+            voraussetzungen: detail?.voraussetzungen ?? null,
           });
         }
         geprueft += 1;
       } catch (error) {
         unvollstaendig = true;
-        this.log.error("Seminar konnte nicht gelesen werden", { seminarId: seminar.id, step: state.step });
+        this.meldeFehler("Seminar konnte nicht gelesen werden", seminar.id, state.step, error);
       }
     }
     if (seminare.length > 0 && geprueft === 0) throw new IscBotError("FORM_CHANGED", "Kein Seminar lesbar", { step: state.step });

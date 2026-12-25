@@ -68,18 +68,23 @@ async function erkenne(config, input, { log = () => {}, frage = chat, bereit = e
 
 const escapeHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const jaNein = (wert) => (wert ? 'ja' : 'nein');
+const bekannt = (wert) => wert !== null && wert !== undefined;
 
 function zeilen(t) {
-  const offen = t.voraussetzungen.filter((v) => !v.erfuellt).map((v) => v.text);
+  const offen = (t.voraussetzungen || []).filter((v) => !v.erfuellt).map((v) => v.text);
   return [
     `Kurs: ${t.titel} (Beginn ${t.beginn})`,
     `Teilnehmende Person: ${t.vorname} ${t.nachname}`,
     `Status der Anmeldung: ${t.status}`,
     `Anmeldung bestätigt: ${jaNein(t.bestaetigtVerwalter)}`,
-    `Rechnung erstellt: ${jaNein(t.rechnung)}`,
-    `Zahlung eingegangen: ${jaNein(t.bezahlt)}`,
-    offen.length ? `Noch offene Voraussetzungen: ${offen.join('; ')}` : 'Offene Voraussetzungen: keine',
-  ];
+    bekannt(t.rechnung) && `Rechnung erstellt: ${jaNein(t.rechnung)}`,
+    bekannt(t.bezahlt) && `Zahlung eingegangen: ${jaNein(t.bezahlt)}`,
+    !t.voraussetzungen
+      ? 'Voraussetzungen: nicht lesbar'
+      : offen.length
+        ? `Noch offene Voraussetzungen: ${offen.join('; ')}`
+        : 'Offene Voraussetzungen: keine',
+  ].filter(Boolean);
 }
 
 function aufbereiten({ anfrage, ergebnis, jetzt = new Date() }) {
@@ -92,13 +97,17 @@ function aufbereiten({ anfrage, ergebnis, jetzt = new Date() }) {
   const kopf = [`Nachgeschlagen am ${stand} im ISC, App Seminar (nur lesend)`, `Gesucht: ${gesucht}`];
   if (!ok) kopf.push(`Abfrage fehlgeschlagen: ${(ergebnis && ergebnis.errorCode) || 'keine Antwort'}`);
   else kopf.push(`Geprüfte Seminare: ${ergebnis.geprueft}${ergebnis.unvollstaendig ? ' (unvollständig, nicht alle lesbar)' : ''}`);
-  if (ok && !treffer.length) kopf.push('Keine Anmeldung zu diesem Namen gefunden.');
+  if (ok && !treffer.length) {
+    kopf.push(ergebnis.unvollstaendig ? 'In den lesbaren Seminaren nichts gefunden. Bitte im ISC nachsehen.' : 'Keine Anmeldung zu diesem Namen gefunden.');
+  }
 
   const bloecke = treffer.map((t) => {
     const herkunft =
       t.sicherheit === 'email'
         ? 'E-Mail-Adresse passt zum Absender'
-        : 'ACHTUNG: nur der Name passt, die E-Mail-Adresse nicht. Vor Auskunft prüfen.';
+        : t.voraussetzungen
+          ? 'ACHTUNG: nur der Name passt, die E-Mail-Adresse nicht. Vor Auskunft prüfen.'
+          : 'ACHTUNG: nur der Name passt, die Teilnehmerseite war nicht lesbar. Vor Auskunft prüfen.';
     const inhalt = [...zeilen(t), herkunft, `Fundstelle: Seminar ${t.seminarId}, Reiter Teilnehmer und Voraussetzungen`];
     return `<p>${inhalt.map(escapeHtml).join('<br>')}</p>`;
   });

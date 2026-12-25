@@ -6,7 +6,8 @@ const PLANUNG = "#LehrgangUebersicht";
 const LISTE = "#seminarTeilnehmerEventsTable";
 const AUSWAHL = 'input[name="teilnehmerAuswahlAusTeilnehmerList[]"]';
 const VORAUS = "#teilnehmerVoraussetzungNachweisliste";
-const SPALTEN = ["nachname", "vorname", "status", "bestaetigtTn", "bestaetigtVerwalter", "hasRechnung", "bezahlt"] as const;
+const PFLICHT = ["nachname", "vorname", "status", "bestaetigtTn", "bestaetigtVerwalter"] as const;
+const SPALTEN = [...PFLICHT, "hasRechnung", "bezahlt"] as const;
 
 export type Seminar = { id: string; titel: string; beginn: string; anmeldungen: number };
 export type Zeile = {
@@ -16,8 +17,8 @@ export type Zeile = {
   status: string;
   bestaetigtTn: boolean;
   bestaetigtVerwalter: boolean;
-  rechnung: boolean;
-  bezahlt: boolean;
+  rechnung: boolean | null;
+  bezahlt: boolean | null;
 };
 export type Voraussetzung = { text: string; erfuellt: boolean };
 export type Detail = { emails: string[]; voraussetzungen: Voraussetzung[] };
@@ -73,19 +74,19 @@ export async function ladeZeilen(page: Page, cfg: Config, seminarId: string): Pr
   if (vergroessert) await page.waitForTimeout(cfg.listeSettleMs);
 
   const roh = await page.evaluate(
-    ({ tabelle, auswahl, spalten }) => {
+    ({ tabelle, auswahl, spalten, pflicht }) => {
       const felder = Array.from(document.querySelectorAll(`${tabelle} thead th`)).map((th) => th.getAttribute("data-field") ?? "");
-      if (spalten.some((feld) => !felder.includes(feld))) return undefined;
+      if (pflicht.some((feld) => !felder.includes(feld))) return undefined;
       return Array.from(document.querySelectorAll<HTMLTableRowElement>(`${tabelle} tbody tr`)).map((zeile) => {
         const werte: Record<string, string> = { anmNr: zeile.querySelector<HTMLInputElement>(auswahl)?.value ?? "" };
-        for (const feld of spalten) {
+        for (const feld of spalten.filter((f) => felder.includes(f))) {
           const zelle = zeile.cells[felder.indexOf(feld)];
           werte[feld] = (zelle?.querySelector("span.d-none")?.textContent ?? zelle?.textContent ?? "").replace(/\s+/g, " ").trim();
         }
         return werte;
       });
     },
-    { tabelle: LISTE, auswahl: AUSWAHL, spalten: [...SPALTEN] },
+    { tabelle: LISTE, auswahl: AUSWAHL, spalten: [...SPALTEN], pflicht: [...PFLICHT] },
   );
   if (!roh) throw new IscBotError("FORM_CHANGED", "Spalten der Teilnehmerliste nicht erkannt", { step: "liste" });
   const ja = (wert: string | undefined): boolean => wert?.toLowerCase() === "ja";
@@ -98,34 +99,58 @@ export async function ladeZeilen(page: Page, cfg: Config, seminarId: string): Pr
       status: w.status!,
       bestaetigtTn: ja(w.bestaetigtTn),
       bestaetigtVerwalter: ja(w.bestaetigtVerwalter),
-      rechnung: ja(w.hasRechnung),
-      bezahlt: ja(w.bezahlt),
+      rechnung: w.hasRechnung === undefined ? null : ja(w.hasRechnung),
+      bezahlt: w.bezahlt === undefined ? null : ja(w.bezahlt),
     }));
 }
 
+function eintraege(daten: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(daten) || daten.some((eintrag) => !eintrag || typeof eintrag !== "object")) {
+    throw new IscBotError("FORM_CHANGED", "Voraussetzungen nicht erkannt", { step: "teilnehmer" });
+  }
+  return daten as Record<string, unknown>[];
+}
+
+function bezeichnung(eintrag: unknown): string {
+  const text = (eintrag as { beschreibungPublic?: unknown } | undefined)?.beschreibungPublic;
+  if (typeof text !== "string" || !text.trim()) {
+    throw new IscBotError("FORM_CHANGED", "Bezeichnung einer Voraussetzung fehlt", { step: "teilnehmer" });
+  }
+  return text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+}
+
+export function werteVoraussetzungen(nachweise: unknown, offene: unknown): Voraussetzung[] {
+  const erfasst = eintraege(nachweise).map((nachweis) => {
+    if (typeof nachweis.isErfuellt !== "boolean") {
+      throw new IscBotError("FORM_CHANGED", "Stand einer Voraussetzung fehlt", { step: "teilnehmer" });
+    }
+    return { text: bezeichnung(nachweis.voraussetzungZuErbringen), erfuellt: nachweis.isErfuellt };
+  });
+  const gruppen = new Map<unknown, string[]>();
+  eintraege(offene).forEach((offen, index) => {
+    const schluessel = offen.gruppenSchluessel ?? `einzeln-${index}`;
+    gruppen.set(schluessel, [...(gruppen.get(schluessel) ?? []), bezeichnung(offen)]);
+  });
+  const fehlend = [...gruppen.values()].map((texte) => ({ text: texte.join(" oder "), erfuellt: false }));
+  return [...erfasst, ...fehlend];
+}
+
 export async function ladeDetail(page: Page, cfg: Config, seminarId: string, anmNr: string): Promise<Detail> {
-  const antwort = page.waitForResponse((r) => r.url().includes("page=restVoraussetzungen"), { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
+  const warte = (abfrage: string) =>
+    page
+      .waitForResponse((r) => r.url().includes(abfrage), { timeout: cfg.stepTimeoutMs })
+      .then((r) => r.json() as Promise<unknown>)
+      .catch(() => undefined);
+  const nachweise = warte("page=restNachweise&action=list");
+  const offene = warte("page=restVoraussetzungen&action=offenetn");
   await page.goto(`${cfg.iscBaseUrl}/apps/seminar?page=planung&id=${seminarId}&anm_nr=${anmNr}`, { waitUntil: "domcontentloaded" });
   await requireAttached(page.locator(VORAUS), cfg.stepTimeoutMs, VORAUS, "teilnehmer");
-  if (!(await antwort)) throw new IscBotError("FORM_CHANGED", "Voraussetzungen wurden nicht geladen", { step: "teilnehmer" });
-  await requireAttached(page.locator(`${VORAUS} tbody tr`).first(), cfg.stepTimeoutMs, VORAUS, "teilnehmer");
+  const voraussetzungen = werteVoraussetzungen(await nachweise, await offene);
 
-  const roh = await page.evaluate((tabelle) => {
-    const kopf = Array.from(document.querySelectorAll(`${tabelle} thead th`)).map((th) => (th.textContent ?? "").trim());
-    const text = kopf.findIndex((k) => k.startsWith("Voraussetzung"));
-    const erfuellt = kopf.findIndex((k) => k.startsWith("Erfüllt"));
-    const emails = Array.from(document.querySelectorAll('#personcontactform [id^="personcontactrow"]'))
+  const emails = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('#personcontactform [id^="personcontactrow"]'))
       .filter((z) => z.querySelector<HTMLSelectElement>("select[name$='[contact_type]']")?.value === "3")
-      .map((z) => z.querySelector<HTMLInputElement>("[name$='[contact_entry]']")?.value ?? "");
-    if (text < 0 || erfuellt < 0) return { emails, voraussetzungen: undefined };
-    const voraussetzungen = Array.from(document.querySelectorAll<HTMLTableRowElement>(`${tabelle} tbody tr`))
-      .filter((z) => !z.classList.contains("no-records-found"))
-      .map((z) => ({
-        text: (z.cells[text]?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
-        erfuellt: (z.cells[erfuellt]?.textContent ?? "").trim().toLowerCase() === "ja",
-      }));
-    return { emails, voraussetzungen };
-  }, VORAUS);
-  if (!roh.voraussetzungen) throw new IscBotError("FORM_CHANGED", "Spalten der Voraussetzungen nicht erkannt", { step: "teilnehmer" });
-  return { emails: roh.emails, voraussetzungen: roh.voraussetzungen };
+      .map((z) => z.querySelector<HTMLInputElement>("[name$='[contact_entry]']")?.value ?? ""),
+  );
+  return { emails, voraussetzungen };
 }

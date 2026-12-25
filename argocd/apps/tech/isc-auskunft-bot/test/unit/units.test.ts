@@ -10,6 +10,9 @@ test("Sperre erlaubt nur die bekannten Lesezugriffe", () => {
   assert.ok(istLesend("GET", seite("page=planung&id=1&sub=lehrgangTabTeilnehmer")));
   assert.ok(istLesend("GET", seite("page=restPlanungTeilnehmer&lehrgang=1&format=json")));
   assert.ok(istLesend("GET", seite("page=restVoraussetzungen&action=offenetn&anm_nr=1&lid=1")));
+  assert.ok(istLesend("GET", seite("page=restNachweise&action=list&anm_nr=1&lehrgangId=1")));
+  assert.ok(!istLesend("GET", seite("page=restNachweise&anm_nr=1&id=2")));
+  assert.ok(!istLesend("POST", seite("page=restNachweise&action=list&anm_nr=1")));
   assert.ok(istLesend("GET", "https://dlrg.net/static/app.js"));
   for (const query of [
     "page=planung&id=1&sub=lehrgangTabFinanzen&action=saverechnungfromanmnr&anmNrFuerRechnung=2",
