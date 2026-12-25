@@ -38,6 +38,7 @@ provisioniert [capulus-ansible](https://github.com/pkr-lab/capulus-ansible), die
 | `argocd/bootstrap/` | Hub-ApplicationSet + AppProjects (generiert) |
 | `argocd/bootstrap-prod/` | PROD-AppProject + ApplicationSets (handgeschrieben), `migrations/` |
 | `argocd/promotion.yaml` | Gates und Smoke-Checks der Promotion ENTW → TECH → PROD |
+| `images/` | Gemeinsame Basis-Images (`playwright-chromium`), gebaut von `build-base-images.yml`; liegt bewusst außerhalb von `argocd/apps/` |
 | `pki/` | Root-CA `homeserver-root-ca.pem` (Quelle der Wahrheit, Kopien in capulus-ansible und capulus-ios) |
 | `scripts/` | Promotion, Doc-Link-Check, Token-Register-Check, Versiegel-Helfer (`reseal-for-prod.sh`, `seal-*.sh`), `bump-image-tag.py` |
 | `.github/workflows/` | `ci.yml` (Pflicht-Gate), `build-images.yml`, Promotion-/Sync-Workflows, Renovate, Release |

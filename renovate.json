@@ -29,6 +29,13 @@
   "customManagers": [
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^images/playwright-chromium/Dockerfile$/"],
+      "matchStrings": ["ARG PLAYWRIGHT_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "playwright",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
       "description": "Tailscale-Client in den Workflows (Eingabe `version` von tailscale/github-action), siehe https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/6-hintergruende/600a0-ci-workflows-und-skripte.md.",
       "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
       "matchStrings": ["tags: tag:ci\\s+version: (?<currentValue>[0-9.]+)"],
@@ -78,6 +85,12 @@
       "description": "ISC-Bots: das Playwright-Basisimage muss zur npm-Version von playwright passen, sonst fehlt der erwartete Chromium-Build und /readyz bleibt 503. Das MCR-Image liefert keinen Release-Zeitpunkt, daher keine Wartezeit, damit es gemeinsam mit dem npm-Paket angehoben wird.",
       "matchPackageNames": ["mcr.microsoft.com/playwright", "playwright"],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "Playwright-Basisimage: Ubuntu bleibt auf 24.04, damit Systempakete und Schriften zum bisherigen MCR-Image passen.",
+      "matchFileNames": ["images/playwright-chromium/**"],
+      "matchPackageNames": ["ubuntu"],
+      "allowedVersions": "24.04"
     },
     {
       "description": "Postgres-Major-Updates (alle Apps) entstehen erst nach Freigabe im Dependency Dashboard und dann als Entwurfs-PR mit Warnhinweis: ein Major braucht pg_upgrade oder Dump/Restore, ein bloesser Tag-Wechsel laesst den Pod mit 'database files are incompatible with server' in den CrashLoop laufen. Der PR dient als Erinnerung, gemergt wird erst zusammen mit der Migration.",
