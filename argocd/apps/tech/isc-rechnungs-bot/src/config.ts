@@ -7,7 +7,7 @@ export type Config = IscSessionConfig & {
   apiToken: string;
   modus: Modus;
   statusMail: boolean;
-  vorlaufTage: number;
+  rueckblickTage: number;
   horizontTage: number;
   faelligVorBeginnTage: number | undefined;
   listeSettleMs: number;
@@ -20,7 +20,7 @@ const DEFAULTS = {
   port: 8080,
   iscBaseUrl: "https://dlrg.net",
   gliederungEdv: "1002011",
-  vorlaufTage: 14,
+  rueckblickTage: 14,
   horizontTage: 400,
   faelligVorBeginnTage: 1,
   listeSettleMs: 4000,
@@ -49,9 +49,8 @@ function statusMailAusEnv(env: NodeJS.ProcessEnv): boolean {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  const vorlaufTage = intFromEnv(env, "VORLAUF_TAGE", DEFAULTS.vorlaufTage, 0);
+  const rueckblickTage = intFromEnv(env, "RUECKBLICK_TAGE", DEFAULTS.rueckblickTage, 0);
   const horizontTage = intFromEnv(env, "HORIZONT_TAGE", DEFAULTS.horizontTage, 1);
-  if (horizontTage < vorlaufTage) throw new ConfigError("HORIZONT_TAGE darf nicht kleiner als VORLAUF_TAGE sein");
   const baseUrl = (env.ISC_BASE_URL ?? DEFAULTS.iscBaseUrl).replace(/\/+$/, "");
   if (!/^https:\/\//.test(baseUrl) && env.ALLOW_HTTP_ISC !== "true") {
     throw new ConfigError("ISC_BASE_URL muss mit https:// beginnen");
@@ -65,7 +64,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     gliederungEdv: env.GLIEDERUNG_EDV?.trim() || DEFAULTS.gliederungEdv,
     modus: modusAusEnv(env),
     statusMail: statusMailAusEnv(env),
-    vorlaufTage,
+    rueckblickTage,
     horizontTage,
     faelligVorBeginnTage: faelligVorBeginn(env),
     listeSettleMs: intFromEnv(env, "LISTE_SETTLE_MS", DEFAULTS.listeSettleMs, 0),

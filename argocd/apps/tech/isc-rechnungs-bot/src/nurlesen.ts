@@ -1,9 +1,13 @@
 import type { BrowserContext } from "playwright";
 import type { Logger } from "./basis.js";
 
+const LESENDE_AKTIONEN = new Set(["edit", "list", "offenetn", "seminarAdminList"]);
+
 export function istLesend(methode: string, url: string): boolean {
   if (methode !== "GET" && methode !== "HEAD") return false;
-  return !new URL(url).searchParams.has("actionMain");
+  const { searchParams } = new URL(url);
+  if (searchParams.has("actionMain")) return false;
+  return searchParams.getAll("action").every((action) => LESENDE_AKTIONEN.has(action));
 }
 
 export async function sperreSchreibzugriffe(context: BrowserContext, log: Logger): Promise<() => number> {

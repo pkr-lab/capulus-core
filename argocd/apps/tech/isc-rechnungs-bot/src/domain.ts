@@ -1,4 +1,5 @@
 import { addTage, tageZwischen, tagAlsText, type Jetzt, type Tag } from "./datum.js";
+import type { GebuehrWahl } from "./gebuehr.js";
 
 export const STATUS_BESTAETIGT = "Bestätigt durch Verwalter";
 export const STATUS_BESTAETIGT_ID = "5";
@@ -13,6 +14,7 @@ export type Teilnehmer = {
   rechnung: boolean;
   verwalter: boolean;
   bezahlt: boolean;
+  gliederung: string;
 };
 
 export type SeminarDaten = {
@@ -25,13 +27,14 @@ export type Regeln = {
   faelligVorBeginnTage: number | undefined;
 };
 
-export type AktionArt = "rechnung_und_bestaetigung" | "bestaetigung" | "keine" | "manuell";
+export type AktionArt = "rechnung_und_bestaetigung" | "rechnung" | "bestaetigung" | "keine" | "manuell";
 
 export type Plan = {
   aktion: AktionArt;
   grund: string;
   neuerStatus?: string;
   zahlungsziel?: number;
+  gebuehrVorschlag?: string;
   nachruecker: boolean;
 };
 
@@ -47,12 +50,14 @@ export function alterStatus(teilnehmer: Teilnehmer): string {
   return teile.join(", ");
 }
 
+const ABGERECHNETE_ROLLEN = new Set(["Teilnehmender", "Mitglied DLRG Andernach e. V.", "Einsatzgruppen-/JET-/Riegenleitermitglied"]);
+
 export function istTeilnehmender(teilnehmer: Teilnehmer): boolean {
-  return teilnehmer.rolle === "Teilnehmender" && teilnehmer.status === "aktiv";
+  return ABGERECHNETE_ROLLEN.has(teilnehmer.rolle) && teilnehmer.status === "aktiv";
 }
 
 export function brauchtGebuehr(teilnehmer: Teilnehmer): boolean {
-  return istTeilnehmender(teilnehmer) && !teilnehmer.verwalter && !teilnehmer.rechnung;
+  return istTeilnehmender(teilnehmer) && !teilnehmer.rechnung && !(teilnehmer.verwalter && teilnehmer.bezahlt);
 }
 
 export function istNachruecker(seminar: SeminarDaten, jetzt: Jetzt): boolean {
@@ -78,21 +83,22 @@ export type EntscheidungsEingabe = {
   seminar: SeminarDaten;
   teilnehmer: Teilnehmer;
   hatGebuehr: boolean | undefined;
+  gebuehrWahl?: GebuehrWahl | undefined;
   jetzt: Jetzt;
   regeln: Regeln;
 };
 
 export function entscheide(eingabe: EntscheidungsEingabe): Plan {
-  const { seminar, teilnehmer, hatGebuehr, jetzt, regeln } = eingabe;
+  const { seminar, teilnehmer, hatGebuehr, jetzt } = eingabe;
   const nachruecker = istNachruecker(seminar, jetzt);
 
-  if (teilnehmer.rolle !== "Teilnehmender") return keine(`Rolle ${teilnehmer.rolle || "unbekannt"} wird nicht abgerechnet`, nachruecker);
+  if (!ABGERECHNETE_ROLLEN.has(teilnehmer.rolle)) return keine(`Rolle ${teilnehmer.rolle || "unbekannt"} wird nicht abgerechnet`, nachruecker);
   if (teilnehmer.status !== "aktiv") return keine(`Status ${teilnehmer.status || "unbekannt"} ist nicht aktiv`, nachruecker);
 
   if (teilnehmer.verwalter) {
     if (teilnehmer.bezahlt) return keine("bereits bezahlt", nachruecker);
-    if (!teilnehmer.rechnung) return manuell("bestätigt, aber ohne Rechnung", nachruecker);
-    return keine("Rechnung vorhanden und bestätigt", nachruecker);
+    if (teilnehmer.rechnung) return keine("Rechnung vorhanden und bestätigt", nachruecker);
+    return planRechnung(eingabe, "rechnung", "bestätigt, aber ohne Rechnung", nachruecker);
   }
 
   if (teilnehmer.rechnung) {
@@ -100,12 +106,20 @@ export function entscheide(eingabe: EntscheidungsEingabe): Plan {
     return { aktion: "bestaetigung", grund: "Rechnung vorhanden, Bestätigung fehlt", neuerStatus: STATUS_BESTAETIGT, nachruecker };
   }
 
-  if (hatGebuehr === false) return manuell("keine Gebühr zugeordnet, Rechnung nicht möglich", nachruecker);
+  const grund = nachruecker ? "nach dem Meldeschluss bestätigt, sofortige Zahlung" : "Rechnung anlegen und bestätigen";
+  return planRechnung(eingabe, "rechnung_und_bestaetigung", grund, nachruecker);
+}
+
+function planRechnung(eingabe: EntscheidungsEingabe, aktion: "rechnung" | "rechnung_und_bestaetigung", grund: string, nachruecker: boolean): Plan {
+  const { seminar, hatGebuehr, gebuehrWahl, jetzt, regeln } = eingabe;
+  const vorschlag = hatGebuehr === false ? gebuehrWahl?.gebuehr : undefined;
+  if (hatGebuehr === false && !vorschlag) return manuell(gebuehrWahl?.grund ?? "keine Gebühr zugeordnet, Rechnung nicht möglich", nachruecker);
   const ziel = zielTage(seminar, regeln, jetzt);
   return {
-    aktion: "rechnung_und_bestaetigung",
-    grund: nachruecker ? "nach dem Meldeschluss bestätigt, sofortige Zahlung" : "Rechnung anlegen und bestätigen",
-    neuerStatus: STATUS_BESTAETIGT,
+    aktion,
+    grund: vorschlag ? `${grund}, ${gebuehrWahl?.grund}` : grund,
+    ...(vorschlag ? { gebuehrVorschlag: vorschlag } : {}),
+    ...(aktion === "rechnung_und_bestaetigung" ? { neuerStatus: STATUS_BESTAETIGT } : {}),
     ...(ziel !== undefined ? { zahlungsziel: ziel } : {}),
     nachruecker,
   };

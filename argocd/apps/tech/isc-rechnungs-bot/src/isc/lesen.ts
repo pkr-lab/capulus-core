@@ -3,6 +3,7 @@ import type { Config } from "../config.js";
 import { IscBotError, isPlaywrightTimeout, requireAttached } from "../basis.js";
 import type { SeminarDaten, Teilnehmer } from "../domain.js";
 import { parseGesamtzeilen, parseRechnungsNummern, parseSeminar, parseSeminarListe, parseTeilnehmer, type RohSeminar, type RohZeile } from "../parse.js";
+import { parseIscGebuehren, type IscRegeln } from "../regeln.js";
 import type { SeminarListenEintrag } from "../seminare.js";
 import { detailsUrl, listeUrl, planungUrl, SEL, teilnehmerUrl } from "./selectors.js";
 
@@ -123,11 +124,39 @@ export async function ladeSeminarListe(page: Page, cfg: Config, jahre: number[],
   return eintraege;
 }
 
-export async function ladeHatGebuehr(page: Page, cfg: Config, seminarId: string, anmNr: string, step = "gebuehr"): Promise<boolean> {
+export type GebuehrStand = { zugeordnet: boolean; angeboten: string[]; gewaehlt: string[] };
+
+export async function ladeGebuehren(page: Page, cfg: Config, seminarId: string, anmNr: string, step = "gebuehr"): Promise<GebuehrStand> {
   await page.goto(teilnehmerUrl(cfg.iscBaseUrl, seminarId, anmNr), { waitUntil: "domcontentloaded" });
   await requireAttached(page.locator(SEL.teilnehmer.rechnungForm), cfg.stepTimeoutMs, SEL.teilnehmer.rechnungForm, step);
   await page.waitForLoadState("load", { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
-  return (await page.locator(SEL.teilnehmer.rechnungForm).first().locator(SEL.teilnehmer.gewaehlteGebuehr).count()) > 0;
+  const formular = page.locator(SEL.teilnehmer.rechnungForm).first();
+  const bereinigt = (texte: string[]): string[] => texte.map((text) => text.replace(/\s+/g, " ").trim());
+  const gewaehlt = bereinigt(await formular.locator(SEL.teilnehmer.gewaehlteGebuehr).allTextContents());
+  return {
+    zugeordnet: gewaehlt.length > 0,
+    angeboten: bereinigt(await formular.locator(`${SEL.teilnehmer.position} option`).allTextContents()),
+    gewaehlt,
+  };
+}
+
+export async function ladeIscRegeln(page: Page, cfg: Config, seminarId: string, step = "gebuehrenregeln"): Promise<IscRegeln> {
+  await page.goto(detailsUrl(cfg.iscBaseUrl, seminarId), { waitUntil: "domcontentloaded" });
+  await requireAttached(page.locator(SEL.details.gebuehrToken), cfg.stepTimeoutMs, SEL.details.gebuehrToken, step);
+  const roh = await page.evaluate(
+    async ({ sel, id }) => {
+      const token = (document.querySelector(sel.gebuehrToken) as HTMLInputElement | null)?.value ?? "";
+      const rollen = Array.from(document.querySelectorAll(`${sel.regelRolle} option`)).map((o) => [(o.textContent ?? "").trim(), (o as HTMLOptionElement).value]);
+      const url = new URL("/apps/seminar", location.href);
+      url.search = new URLSearchParams({ page: "restGebuehren", noheader: "1", format: "json", action: "list", lehrgang_id: id, csrf: token }).toString();
+      const antwort = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+      return { text: antwort.ok ? await antwort.text() : undefined, rollen };
+    },
+    { sel: SEL.details, id: seminarId },
+  );
+  const gebuehren = parseIscGebuehren(roh.text);
+  if (!gebuehren) throw new IscBotError("FORM_CHANGED", "Gebühren des Seminars nicht lesbar", { step });
+  return { gebuehren, rollen: Object.fromEntries(roh.rollen.filter(([, wert]) => wert)) };
 }
 
 export async function ladeZahlungsziel(page: Page, cfg: Config, seminarId: string, step = "zahlungsziel-lesen"): Promise<number> {

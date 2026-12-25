@@ -10,7 +10,7 @@ data:
   GLIEDERUNG_EDV: {{ .Values.config.gliederungEdv | quote }}
   MODUS: {{ .Values.config.modus | quote }}
   STATUS_MAIL: {{ .Values.config.statusMail | quote }}
-  VORLAUF_TAGE: {{ .Values.config.vorlaufTage | quote }}
+  RUECKBLICK_TAGE: {{ .Values.config.rueckblickTage | quote }}
   HORIZONT_TAGE: {{ .Values.config.horizontTage | quote }}
   FAELLIG_VOR_BEGINN_TAGE: {{ .Values.config.faelligVorBeginnTage | quote }}
   LISTE_SETTLE_MS: {{ .Values.config.listeSettleMs | quote }}

@@ -21,6 +21,7 @@ const SPALTEN = {
   rechnung: ["hasRechnung", "Rechnung"],
   verwalter: ["bestaetigtVerwalter", "Verwalter"],
   bezahlt: ["bezahlt", "Bezahlt"],
+  gliederung: ["gld_bez", "Gliederung"],
 } as const;
 
 export function normalisiere(text: string): string {
@@ -74,6 +75,7 @@ export function parseTeilnehmer(kopf: string[], zeilen: RohZeile[], felder: stri
       rechnung: flag("rechnung"),
       verwalter: flag("verwalter"),
       bezahlt: flag("bezahlt"),
+      gliederung: text("gliederung"),
     };
   });
 }
@@ -101,7 +103,7 @@ export function parseSeminarListe(text: string | undefined): SeminarListenEintra
     const beginn = String(zeile?.start ?? "");
     const anmeldungen = Number(zeile?.anzahlTnAngemeldetExclWarteliste);
     if (!/^\d{1,12}$/.test(id) || !parseIsoTag(beginn) || !Number.isFinite(anmeldungen)) return undefined;
-    eintraege.push({ id, beginn, anmeldungen, titel: normalisiere(String(zeile.titel ?? "")), status: String(zeile.status_text ?? "") });
+    eintraege.push({ id, beginn, anmeldungen, titel: normalisiere(String(zeile.titel ?? "")), status: String(zeile.status_text ?? ""), fachbereich: normalisiere(String(zeile.fachbereich ?? "")) });
   }
   return eintraege;
 }
