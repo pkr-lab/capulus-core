@@ -749,6 +749,36 @@
   owner: peter
   blast_radius: "Bearer-Token der API isc-rechnungs-bot: wer es hat, kann ueber den Dienst Teilnehmernamen und Rechnungsstand der kommenden Seminare abfragen und im Modus active einen Lauf ausloesen, der Rechnungen anlegt und verschickt. Nur n8n kennt es (Header-Auth-Credential)."
 
+- id: isc-auskunft-bot-isc-login
+  service: isc-auskunft-bot
+  kind: password
+  stored_in:
+    - argocd/apps/tech/isc-auskunft-bot/templates/sealedsecret.yaml
+  issued: "2026-12-25"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02106_IscAuskunftBot/index.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): derselbe Umfang wie beim Rechnungs-Bot. Der Auskunft-Bot selbst laesst nur eine feste Liste lesender Aufrufe zu."
+
+- id: isc-auskunft-bot-api-token
+  service: isc-auskunft-bot
+  kind: api-token
+  stored_in:
+    - argocd/apps/tech/isc-auskunft-bot/templates/sealedsecret.yaml
+  issued: "2026-12-25"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02106_IscAuskunftBot/index.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Bearer-Token der API isc-auskunft-bot: wer es hat, kann zu Name und E-Mail-Adresse den Anmeldestand in den Seminaren abfragen. Nur n8n kennt es (Header-Auth-Credential)."
+
 - id: isc-abzeichen-bot-isc-login
   service: isc-abzeichen-bot
   kind: password

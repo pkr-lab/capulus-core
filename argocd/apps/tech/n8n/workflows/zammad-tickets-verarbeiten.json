@@ -1246,6 +1246,85 @@
           "waitForSubWorkflow": false
         }
       }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const e = $('Kurslinks in Entwurf einfügen').item.json;\nconst eingabe = $('LLM-Eingabe bauen').item.json;\nif (eingabe.ticket.group_id !== 2) return { json: { ticketId: null } };\nreturn { json: { ticketId: e.ticket.id, groupId: e.ticket.group_id, payloadB64: eingabe.payloadB64, entwurfHtml: e.entwurfHtml, anhaenge: e.anhaenge } };"
+      },
+      "id": "f39d3fb0-2cc3-5419-a00b-b857af511bb0",
+      "name": "ISC-Auskunft vorbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        12560,
+        1604
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "gruppe",
+              "leftValue": "={{ !!$json.ticketId }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4f30c49e-ad4d-525f-87b0-500b3c9d154a",
+      "name": "Ausbildungs-Ticket?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        12780,
+        1604
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "04pFlPivyZu4jqFN",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "ca694ad5-1b08-54d9-86e0-63823884f450",
+      "name": "ISC-Auskunft anstoßen",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        13000,
+        1604
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "pinData": {},
@@ -1439,6 +1518,11 @@
         [
           {
             "node": "Time Saved",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ISC-Auskunft vorbereiten",
             "type": "main",
             "index": 0
           }
@@ -1784,6 +1868,29 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "ISC-Auskunft vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Ausbildungs-Ticket?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ausbildungs-Ticket?": {
+      "main": [
+        [
+          {
+            "node": "ISC-Auskunft anstoßen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },

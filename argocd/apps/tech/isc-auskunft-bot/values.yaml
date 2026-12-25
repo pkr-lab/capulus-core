@@ -1,0 +1,91 @@
+---
+replicaCount: 0
+
+image:
+  repository: ghcr.io/pkr-lab/isc-auskunft-bot
+  tag: "sha-0000000"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: ghcr-pull
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 8080
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 768Mi
+  limits:
+    cpu: "1"
+    memory: 2Gi
+
+tmpSizeLimit: 512Mi
+
+livenessProbe:
+  initialDelaySeconds: 10
+  periodSeconds: 30
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+readinessProbe:
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+config:
+  iscBaseUrl: "https://dlrg.net"
+  gliederungEdv: "1002011"
+  rueckblickTage: "30"
+  horizontTage: "400"
+  maxSeminare: "60"
+  listeSettleMs: "4000"
+  abfrageTimeoutMs: "600000"
+  stepTimeoutMs: "45000"
+  lockWaitMs: "600000"
+  maxBodyBytes: "8192"
+
+n8nNamespace: n8n
+n8nPodName: n8n
+uptimeKumaNamespace: uptime-kuma
+uptimeKumaPodName: uptime-kuma
+
+secrets:
+  enabled: false
+  name: isc-auskunft-bot-secrets
+  encryptedData:
+    ISC_USERNAME: ""
+    ISC_PASSWORD: ""
+    API_TOKEN: ""
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

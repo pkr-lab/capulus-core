@@ -352,7 +352,7 @@ test('Shared Draft: schlägt die Prüfung mit einem Fehler außer 404 fehl, wird
 
 test('Shared Draft: gespeicherte Entwürfe zählen in Time Saved, die Notiz ist nur noch Rückfall bei Fehlern', () => {
   const ziele = (name, ausgang) => (workflow.connections[name].main[ausgang] || []).map((c) => c.node);
-  assert.deepEqual(ziele('Shared Draft speichern', 0), ['Time Saved']);
+  assert.deepEqual(ziele('Shared Draft speichern', 0), ['Time Saved', 'ISC-Auskunft vorbereiten']);
   assert.deepEqual(ziele('Shared Draft speichern', 1), ['Entwurf als interne Notiz speichern']);
   assert.deepEqual(ziele('Time Saved', 0), ['Wartete auf Erinnerung oder Schließen?']);
   const zuNotiz = Object.entries(workflow.connections).filter(([, c]) => c.main.some((g) => g.some((v) => v.node === 'Entwurf als interne Notiz speichern'))).map(([name]) => name);

@@ -6,6 +6,7 @@ const { isUp, ps, ensureReady } = require('./lib/ollama');
 const { generateReply } = require('./lib/run');
 const { resolve, decide, loadEntries } = require('./lib/kurslinks');
 const { OllamaPcError } = require('./lib/errors');
+const { erkenne, aufbereiten, neuerEntwurf, unveraendert } = require('./lib/auskunft');
 
 function log(message) {
   process.stderr.write(`[ollama-pc] ${message}\n`);
@@ -66,7 +67,21 @@ async function main(argv) {
     print({ ok: true, results: hints.map((hint) => ({ hint, ...resolve(hint, entries), ...decide(hint, entries, { context }) })) });
     return;
   }
-  throw new OllamaPcError('USAGE', 'Aufruf: cli.js probe | ps | wake | chat | kurslink (JSON auf stdin)');
+  if (command === 'auskunft') {
+    print({ ok: true, ...(await erkenne(config, await readJsonStdin(), { log })) });
+    return;
+  }
+  if (command === 'auskunft-text') {
+    print({ ok: true, ...aufbereiten(await readJsonStdin()) });
+    return;
+  }
+  if (command === 'auskunft-entwurf') {
+    const input = await readJsonStdin();
+    const artikel = unveraendert(input.draft, input.entwurfHtml);
+    print({ ok: true, ersetzen: Boolean(artikel), new_article: artikel ? { ...artikel, body: neuerEntwurf(input) } : null });
+    return;
+  }
+  throw new OllamaPcError('USAGE', 'Aufruf: cli.js probe | ps | wake | chat | kurslink | auskunft | auskunft-text | auskunft-entwurf (JSON auf stdin)');
 }
 
 main(process.argv).catch((err) => {
