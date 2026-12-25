@@ -25,7 +25,7 @@ export type Regeln = {
   faelligVorBeginnTage: number | undefined;
 };
 
-export type AktionArt = "rechnung_und_bestaetigung" | "bestaetigung" | "keine" | "manuell";
+export type AktionArt = "rechnung_und_bestaetigung" | "rechnung" | "bestaetigung" | "keine" | "manuell";
 
 export type Plan = {
   aktion: AktionArt;
@@ -52,7 +52,7 @@ export function istTeilnehmender(teilnehmer: Teilnehmer): boolean {
 }
 
 export function brauchtGebuehr(teilnehmer: Teilnehmer): boolean {
-  return istTeilnehmender(teilnehmer) && !teilnehmer.verwalter && !teilnehmer.rechnung;
+  return istTeilnehmender(teilnehmer) && !teilnehmer.rechnung && !(teilnehmer.verwalter && teilnehmer.bezahlt);
 }
 
 export function istNachruecker(seminar: SeminarDaten, jetzt: Jetzt): boolean {
@@ -83,7 +83,7 @@ export type EntscheidungsEingabe = {
 };
 
 export function entscheide(eingabe: EntscheidungsEingabe): Plan {
-  const { seminar, teilnehmer, hatGebuehr, jetzt, regeln } = eingabe;
+  const { seminar, teilnehmer, hatGebuehr, jetzt } = eingabe;
   const nachruecker = istNachruecker(seminar, jetzt);
 
   if (teilnehmer.rolle !== "Teilnehmender") return keine(`Rolle ${teilnehmer.rolle || "unbekannt"} wird nicht abgerechnet`, nachruecker);
@@ -91,8 +91,8 @@ export function entscheide(eingabe: EntscheidungsEingabe): Plan {
 
   if (teilnehmer.verwalter) {
     if (teilnehmer.bezahlt) return keine("bereits bezahlt", nachruecker);
-    if (!teilnehmer.rechnung) return manuell("bestätigt, aber ohne Rechnung", nachruecker);
-    return keine("Rechnung vorhanden und bestätigt", nachruecker);
+    if (teilnehmer.rechnung) return keine("Rechnung vorhanden und bestätigt", nachruecker);
+    return planRechnung(eingabe, "rechnung", "bestätigt, aber ohne Rechnung", nachruecker);
   }
 
   if (teilnehmer.rechnung) {
@@ -100,12 +100,18 @@ export function entscheide(eingabe: EntscheidungsEingabe): Plan {
     return { aktion: "bestaetigung", grund: "Rechnung vorhanden, Bestätigung fehlt", neuerStatus: STATUS_BESTAETIGT, nachruecker };
   }
 
+  const grund = nachruecker ? "nach dem Meldeschluss bestätigt, sofortige Zahlung" : "Rechnung anlegen und bestätigen";
+  return planRechnung(eingabe, "rechnung_und_bestaetigung", grund, nachruecker);
+}
+
+function planRechnung(eingabe: EntscheidungsEingabe, aktion: "rechnung" | "rechnung_und_bestaetigung", grund: string, nachruecker: boolean): Plan {
+  const { seminar, hatGebuehr, jetzt, regeln } = eingabe;
   if (hatGebuehr === false) return manuell("keine Gebühr zugeordnet, Rechnung nicht möglich", nachruecker);
   const ziel = zielTage(seminar, regeln, jetzt);
   return {
-    aktion: "rechnung_und_bestaetigung",
-    grund: nachruecker ? "nach dem Meldeschluss bestätigt, sofortige Zahlung" : "Rechnung anlegen und bestätigen",
-    neuerStatus: STATUS_BESTAETIGT,
+    aktion,
+    grund,
+    ...(aktion === "rechnung_und_bestaetigung" ? { neuerStatus: STATUS_BESTAETIGT } : {}),
     ...(ziel !== undefined ? { zahlungsziel: ziel } : {}),
     nachruecker,
   };

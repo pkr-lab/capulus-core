@@ -40,10 +40,13 @@ test("Vor dem Meldeschluss: Zahlungsziel bis einen Tag vor Beginn, danach 0", ()
   assert.equal(zielTage(SEMINAR, { faelligVorBeginnTage: undefined }, jetzt(2026, 11, 10)), undefined);
 });
 
-test("Keine Erinnerung und keine Mahnung: bestätigte Teilnehmer ergeben nie eine Aktion", () => {
+test("Keine Erinnerung und keine Mahnung: bestätigte Teilnehmer mit Rechnung ergeben keine Aktion", () => {
   assert.equal(plan({ verwalter: true, rechnung: true }, jetzt(2027, 6, 1)).aktion, "keine");
   assert.equal(plan({ verwalter: true, bezahlt: true }, jetzt(2027, 6, 1)).aktion, "keine");
-  assert.equal(plan({ verwalter: true }, jetzt(2026, 11, 10)).aktion, "manuell");
+  assert.equal(plan({ verwalter: true }, jetzt(2026, 11, 10)).aktion, "rechnung");
+  assert.equal(plan({ verwalter: true }, jetzt(2026, 11, 10)).neuerStatus, undefined);
+  assert.equal(plan({ verwalter: true }, jetzt(2026, 11, 10), false).aktion, "manuell");
+  assert.equal(plan({ verwalter: true, bezahlt: true }, jetzt(2026, 11, 10)).aktion, "keine");
 });
 
 test("Vorhandene Rechnung ohne Bestätigung und fehlende Gebühr", () => {

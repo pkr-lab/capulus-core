@@ -122,7 +122,7 @@ test("Active: Rechnung und Bestätigung werden ausgeführt, Zahlungsziel wird zu
       id: "30",
       start: "2027-09-07",
       meldeschluss: { datum: "2027-08-24", zeit: "18:00" },
-      teilnehmer: [{ vorname: "Neu" }, { vorname: "Ohne", ohneGebuehr: true }, { vorname: "Fertig", rechnung: true, verwalter: true }, { vorname: "Offen", rechnung: true }],
+      teilnehmer: [{ vorname: "Neu" }, { vorname: "Ohne", ohneGebuehr: true }, { vorname: "Fertig", rechnung: true, verwalter: true }, { vorname: "Offen", rechnung: true }, { vorname: "Bestaetigt", verwalter: true }],
     },
   ]);
   try {
@@ -130,12 +130,12 @@ test("Active: Rechnung und Bestätigung werden ausgeführt, Zahlungsziel wird zu
     const runner = new RechnungsRunner(cfg, launchChromium, new RunLock(cfg.lockWaitMs), silent, () => HEUTE);
     const erster = await runner.lauf({ stichtag: undefined });
     assert.equal(erster.ok, true, JSON.stringify(erster));
-    assert.equal(erster.zaehler?.ausgefuehrt, 2, JSON.stringify(erster));
+    assert.equal(erster.zaehler?.ausgefuehrt, 3, JSON.stringify(erster));
     assert.equal(erster.seminare[0]?.zahlungszielZurueckgesetzt, true);
-    assert.deepEqual(mock.schreibaufrufe, ["zahlungsziel:255", "rechnung:300", "status:300:5:1", "status:303:5:1", "zahlungsziel:14"]);
+    assert.deepEqual(mock.schreibaufrufe, ["zahlungsziel:255", "rechnung:300", "status:300:5:1", "status:303:5:1", "rechnung:304", "zahlungsziel:14"]);
     const zweiter = await runner.lauf({ stichtag: undefined });
     assert.equal(zweiter.zaehler?.ausgefuehrt, 0);
-    assert.equal(mock.schreibaufrufe.length, 5);
+    assert.equal(mock.schreibaufrufe.length, 6);
   } finally {
     await mock.close();
   }

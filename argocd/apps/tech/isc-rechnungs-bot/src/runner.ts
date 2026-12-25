@@ -249,7 +249,7 @@ export class RechnungsRunner {
       throw new IscBotError("STATE_CHANGED", `geplant ${aktion.aktion}, jetzt ${plan.aktion}`, { step: "pruefen" });
     }
 
-    if (plan.aktion === "rechnung_und_bestaetigung") {
+    if (plan.aktion === "rechnung_und_bestaetigung" || plan.aktion === "rechnung") {
       if (plan.zahlungsziel !== undefined && ziel.aktuell !== plan.zahlungsziel) {
         ziel.aktuell = plan.zahlungsziel;
         await setzeZahlungsziel(page, this.cfg, seminarId, plan.zahlungsziel);
@@ -259,6 +259,8 @@ export class RechnungsRunner {
         throw new IscBotError("SAVE_UNCONFIRMED", "Rechnung wurde nicht angelegt", { step: "rechnung-anlegen" });
       }
     }
+
+    if (plan.aktion === "rechnung") return;
 
     await setzeStatus(page, this.cfg, seminarId, aktion.anmNr, STATUS_BESTAETIGT_ID, this.cfg.statusMail);
     const nachher = await ladeSeminarStand(page, this.cfg, seminarId, "status-pruefen");
