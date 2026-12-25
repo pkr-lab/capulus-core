@@ -1,5 +1,5 @@
 {
-  "name": "ISC-Duplikate: monatlich pruefen",
+  "name": "ISC-Duplikate: monatlich zusammenfuehren",
   "nodes": [
     {
       "parameters": {
@@ -34,11 +34,16 @@
     },
     {
       "parameters": {
-        "url": "http://isc-duplikate-bot.isc-duplikate-bot.svc.cluster.local:8080/duplikate",
+        "method": "POST",
+        "url": "http://isc-duplikate-bot.isc-duplikate-bot.svc.cluster.local:8080/automatik",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ testlauf: $('Manuell starten').isExecuted }) }}",
         "options": {
-          "timeout": 660000,
+          "timeout": 3600000,
           "response": {
             "response": {
               "neverError": true
@@ -47,7 +52,7 @@
         }
       },
       "id": "5f0d495a-35a1-5356-9315-2398b38e8b93",
-      "name": "Duplikate abrufen",
+      "name": "Automatik ausführen",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -64,7 +69,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst link = (felder) => 'https://n8n.prod.homeserver/form/isc-duplikate?' + Object.entries(felder).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');\nconst res = $input.first().json;\nif (res.ok !== true) {\n  const text = 'Fehler ' + (res.errorCode || 'UNBEKANNT') + ' im Schritt ' + (res.step || '-') + ' | ' + (res.error?.message || res.error || 'keine Antwort vom Bot');\n  return [{ json: { titel: 'ISC-Duplikate: Fehler', status: 'error', text, mailHtml: '<p>' + esc(text) + '</p>' } }];\n}\nconst person = (p) => p.name + ' (ID ' + p.id + ', ' + (p.geburtsdatum || 'ohne Datum') + (p.wohnort ? ', ' + p.wohnort : '') + (p.eigenesMitglied ? ', Mitglied' : '') + ')';\nconst html = [];\nconst text = [];\nconst block = (titel, gruppen) => {\n  if (!gruppen.length) return;\n  html.push('<h3>' + esc(titel) + ' (' + gruppen.length + ')</h3>');\n  text.push(titel + ' (' + gruppen.length + ')');\n  for (const gruppe of gruppen) {\n    const [original, ...weitere] = gruppe.personen;\n    const grund = gruppe.gruende.length ? ' | ' + gruppe.gruende.join(', ') : '';\n    const links = weitere.map((d) => '<a href=\"' + esc(link({ Original: original.id, Duplikat: d.id })) + '\">' + esc(d.id + ' in ' + original.id + ' zusammenführen') + '</a>').join('<br>');\n    html.push('<p>' + gruppe.personen.map((p) => esc(person(p))).join('<br>') + (grund ? '<br><i>' + esc(grund.slice(3)) + '</i>' : '') + '<br>' + links + '</p>');\n    text.push('- ' + gruppe.personen.map(person).join(' / ') + grund);\n  }\n};\nblock('Sichere Paare', res.sicher);\nblock('Bitte prüfen', res.pruefen);\nconst titel = 'ISC-Duplikate: ' + res.sicher.length + ' sicher, ' + res.pruefen.length + ' zu prüfen';\nconst fuss = res.gelesen + ' Datensätze gelesen. Der Link füllt nur das Formular aus, zusammengeführt wird erst nach deiner Freigabe.';\nhtml.push('<p>' + esc(fuss) + '</p>');\ntext.push(fuss);\nreturn [{ json: { titel, status: res.sicher.length + res.pruefen.length ? 'info' : 'success', text: text.join('\\n'), mailHtml: html.join('') } }];\n"
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst link = (felder) => 'https://n8n.prod.homeserver/form/isc-duplikate?' + Object.entries(felder).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');\nconst res = $input.first().json;\nif (res.ok !== true) {\n  const text = 'Fehler ' + (res.errorCode || 'UNBEKANNT') + ' im Schritt ' + (res.step || '-') + ' | ' + (res.error?.message || res.error || 'keine Antwort vom Bot');\n  return [{ json: { titel: 'ISC-Duplikate: Fehler', status: 'error', text, mailHtml: '<p>' + esc(text) + '</p>' } }];\n}\nconst person = (p) => p.name + ' (ID ' + p.id + ', ' + (p.geburtsdatum || 'ohne Datum') + (p.wohnort ? ', ' + p.wohnort : '') + (p.eigenesMitglied ? ', Mitglied' : '') + ')';\nconst html = [];\nconst text = [];\nconst block = (titel, gruppen) => {\n  if (!gruppen.length) return;\n  html.push('<h3>' + esc(titel) + ' (' + gruppen.length + ')</h3>');\n  text.push(titel + ' (' + gruppen.length + ')');\n  for (const gruppe of gruppen) {\n    const [original, ...weitere] = gruppe.personen;\n    const grund = gruppe.gruende.length ? ' | ' + gruppe.gruende.join(', ') : '';\n    const links = weitere.map((d) => '<a href=\"' + esc(link({ Original: original.id, Duplikat: d.id })) + '\">' + esc(d.id + ' in ' + original.id + ' zusammenführen') + '</a>').join('<br>');\n    html.push('<p>' + gruppe.personen.map((p) => esc(person(p))).join('<br>') + (grund ? '<br><i>' + esc(grund.slice(3)) + '</i>' : '') + '<br>' + links + '</p>');\n    text.push('- ' + gruppe.personen.map(person).join(' / ') + grund);\n  }\n};\nconst namen = { geplant: 'würde zusammengeführt', abgelehnt: 'abgelehnt', zusammengefuehrt: 'zusammengeführt, Duplikat gelöscht', teilweise: 'nur teilweise, bitte im ISC prüfen' };\nconst zeile = (e) => {\n  const was = e.ok ? namen[e.status] : 'Fehler ' + e.errorCode + ' im Schritt ' + e.step + ', bitte beide Datensätze prüfen';\n  const gruende = e.gruende?.length ? ' | ' + e.gruende.join(', ') : '';\n  const weg = (e.platzhalter || []).map((p) => p.wert).join(', ');\n  return e.name + ': ' + e.duplikat + ' in ' + e.original + ' ' + was + gruende + (weg ? ' | Platzhalter: ' + weg : '');\n};\nif (res.ergebnisse.length) {\n  const titelBlock = res.testlauf ? 'Sichere Paare (Testlauf)' : 'Sichere Paare';\n  html.push('<h3>' + titelBlock + ' (' + res.ergebnisse.length + ')</h3><p>' + res.ergebnisse.map((e) => esc(zeile(e))).join('<br>') + '</p>');\n  text.push(titelBlock, ...res.ergebnisse.map((e) => '- ' + zeile(e)));\n}\nif (res.abgebrochen) {\n  const hinweis = 'Der Lauf wurde beim ersten Problem abgebrochen.';\n  html.push('<p><b>' + hinweis + '</b></p>');\n  text.push(hinweis);\n}\nblock('Nicht bearbeitet', res.ausstehend);\nblock('Bitte prüfen', res.pruefen);\nconst fertig = res.ergebnisse.filter((e) => e.status === 'zusammengefuehrt').length;\nconst titel = 'ISC-Duplikate: ' + (res.testlauf ? 'Testlauf' : fertig + ' zusammengeführt') + ', ' + res.pruefen.length + ' zu prüfen' + (res.abgebrochen ? ', abgebrochen' : '');\nconst fuss = res.gelesen + ' Datensätze gelesen. ' + (res.testlauf ? 'Im ISC wurde nichts geändert.' : 'Sichere Paare werden automatisch zusammengeführt, alle anderen erst nach deiner Freigabe.');\nhtml.push('<p>' + esc(fuss) + '</p>');\ntext.push(fuss);\nreturn [{ json: { titel, status: res.abgebrochen ? 'error' : res.pruefen.length ? 'warning' : 'success', text: text.join('\\n'), mailHtml: html.join('') } }];\n"
       },
       "id": "b038c7a2-feef-5c32-9481-5b2a4fa04a0b",
       "name": "Bericht bauen",
@@ -178,14 +183,14 @@
       "main": [
         [
           {
-            "node": "Duplikate abrufen",
+            "node": "Automatik ausführen",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Duplikate abrufen": {
+    "Automatik ausführen": {
       "main": [
         [
           {
@@ -222,7 +227,7 @@
       "main": [
         [
           {
-            "node": "Duplikate abrufen",
+            "node": "Automatik ausführen",
             "type": "main",
             "index": 0
           }
@@ -239,7 +244,7 @@
   "active": false,
   "versionId": "620b7c82-ba17-5566-a3cb-e88d15ec9650",
   "meta": {
-    "description": "Am 1. jedes Monats und manuell: ruft den ISC-Duplikate-Bot auf (GET /duplikate, nur lesend) und schickt den Bericht per Mail. Zusammengefuehrt wird nur ueber den Workflow ISC-Duplikate: zusammenfuehren. Credential: ISC-Duplikate-Bot API-Token."
+    "description": "Am 1. jedes Monats: ruft den ISC-Duplikate-Bot auf (POST /automatik), der sichere Paare zusammenfuehrt und das Duplikat loescht. Manuell gestartet ist es ein Testlauf. Ergebnis und die Faelle zum Pruefen kommen per Mail. Credential: ISC-Duplikate-Bot API-Token."
   },
   "id": "iscDuplikatePruefen1",
   "tags": []

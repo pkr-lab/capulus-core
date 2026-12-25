@@ -47,7 +47,23 @@ export type MergeBericht = {
 
 export type MergeResult = MergeBericht | Fehlschlag;
 
+export type AutomatikEintrag = MergeResult & { original: string; duplikat: string; name: string };
+
+export type AutomatikResult =
+  | {
+      ok: true;
+      testlauf: boolean;
+      gelesen: number;
+      ergebnisse: AutomatikEintrag[];
+      ausstehend: Gruppe[];
+      pruefen: Gruppe[];
+      abgebrochen: boolean;
+      durationMs: number;
+    }
+  | Fehlschlag;
+
 export type DuplikateApi = {
+  automatik(auftrag: { testlauf: boolean }): Promise<AutomatikResult>;
   duplikate(): Promise<DuplikateResult>;
   zusammenfuehren(auftrag: Auftrag): Promise<MergeResult>;
 };
@@ -76,6 +92,39 @@ export class DuplikateRunner implements DuplikateApi {
       this.log.info("Duplikate gelesen", { gelesen: zeilen.length, sicher: sicher.length, pruefen: pruefen.length });
       return { ok: true as const, gelesen: zeilen.length, ignoriert, sicher, pruefen, durationMs: Date.now() - started };
     });
+  }
+
+  async automatik({ testlauf }: { testlauf: boolean }): Promise<AutomatikResult> {
+    const started = Date.now();
+    const liste = await this.duplikate();
+    if (!liste.ok) return liste;
+    const ergebnisse: AutomatikEintrag[] = [];
+    let abgebrochen = false;
+    let bearbeitet = 0;
+    for (const gruppe of liste.sicher) {
+      const [original, duplikat] = gruppe.personen.map((p) => p.id) as [string, string];
+      const probe = await this.zusammenfuehren({ original, duplikat, testlauf: true, stand: undefined });
+      const ergebnis =
+        testlauf || !probe.ok || probe.status !== "geplant"
+          ? probe
+          : await this.zusammenfuehren({ original, duplikat, testlauf: false, stand: probe.stand });
+      bearbeitet += 1;
+      ergebnisse.push({ ...ergebnis, original, duplikat, name: gruppe.personen[0]?.name ?? "" });
+      if (!ergebnis.ok || ergebnis.status === "teilweise") {
+        abgebrochen = true;
+        break;
+      }
+    }
+    return {
+      ok: true,
+      testlauf,
+      gelesen: liste.gelesen,
+      ergebnisse,
+      ausstehend: liste.sicher.slice(bearbeitet),
+      pruefen: liste.pruefen,
+      abgebrochen,
+      durationMs: Date.now() - started,
+    };
   }
 
   zusammenfuehren(auftrag: Auftrag): Promise<MergeResult> {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { teileEin, type ListenZeile } from "../../src/einteilung.js";
 import { platzhalter, type Vergleich } from "../../src/vergleich.js";
 import { istErlaubt } from "../../src/waechter.js";
-import { validateAuftrag } from "../../src/validation.js";
+import { validateAuftrag, validateAutomatik } from "../../src/validation.js";
 
 const EIGENE = "Ortsgruppe Andernach e.V.";
 
@@ -59,6 +59,8 @@ test("Wächter lässt nur das freigegebene Paar in der richtigen Richtung durch"
 
 test("Ein echter Lauf braucht den Stand aus dem Testlauf", () => {
   assert.equal(validateAuftrag({ original: "1", duplikat: "2" }).testlauf, true);
+  assert.equal(validateAutomatik({}).testlauf, true);
+  assert.throws(() => validateAutomatik({ testlauf: "false" }));
   assert.throws(() => validateAuftrag({ original: "1", duplikat: "2", testlauf: false }));
   assert.throws(() => validateAuftrag({ original: "1", duplikat: "1" }));
   assert.throws(() => validateAuftrag({ original: "1", duplikat: "2", testlauf: "false" }));
