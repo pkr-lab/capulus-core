@@ -1,0 +1,63 @@
+name: Build Base Images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "images/playwright-chromium/**"
+      - ".github/workflows/build-base-images.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "images/playwright-chromium/**"
+      - ".github/workflows/build-base-images.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-base-images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  playwright-chromium:
+    name: build playwright-chromium
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Determine image tag
+        id: tag
+        run: |
+          version=$(sed -n 's/^ARG PLAYWRIGHT_VERSION=//p' images/playwright-chromium/Dockerfile)
+          echo "tag=${version}-sha-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: images/playwright-chromium
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ghcr.io/pkr-lab/playwright-chromium:${{ steps.tag.outputs.tag }}
+
+      - name: Report new tag
+        if: github.event_name != 'pull_request'
+        run: |
+          {
+            echo "### playwright-chromium: neues Basis-Image gepusht"
+            echo
+            echo '```'
+            echo "ghcr.io/pkr-lab/playwright-chromium:${{ steps.tag.outputs.tag }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
