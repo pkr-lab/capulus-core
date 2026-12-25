@@ -27,3 +27,15 @@ export function validateAuftrag(body: unknown): Auftrag {
   if (details.length > 0) throw new ValidationError("Ungültige Anfrage", details);
   return { original, duplikat, testlauf, stand };
 }
+
+export function validateAutomatik(body: unknown): { testlauf: boolean } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new ValidationError("Body muss ein JSON-Objekt sein");
+  }
+  const { testlauf, ...rest } = body as Record<string, unknown>;
+  const details: string[] = [];
+  if (testlauf !== undefined && typeof testlauf !== "boolean") details.push("testlauf muss true oder false sein");
+  if (Object.keys(rest).length > 0) details.push(`Unbekannte Felder: ${Object.keys(rest).join(", ")}`);
+  if (details.length > 0) throw new ValidationError("Ungültige Anfrage", details);
+  return { testlauf: testlauf !== false };
+}

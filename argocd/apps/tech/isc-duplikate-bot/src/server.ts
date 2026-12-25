@@ -13,7 +13,7 @@ import {
   type Logger,
 } from "./basis.js";
 import type { DuplikateApi } from "./runner.js";
-import { validateAuftrag } from "./validation.js";
+import { validateAuftrag, validateAutomatik } from "./validation.js";
 
 export { chromiumInstalled };
 
@@ -53,7 +53,7 @@ export function createServer(deps: ServerDeps): http.Server {
         const result = await runner.duplikate();
         return sendJson(res, result.ok ? 200 : HTTP_STATUS_BY_CODE[result.errorCode], result);
       }
-      if (req.method === "POST" && url.pathname === "/zusammenfuehren") {
+      if (req.method === "POST" && (url.pathname === "/zusammenfuehren" || url.pathname === "/automatik")) {
         const contentType = req.headers["content-type"] ?? "";
         if (!contentType.startsWith("application/json")) {
           req.resume();
@@ -66,7 +66,10 @@ export function createServer(deps: ServerDeps): http.Server {
         } catch {
           return sendJson(res, 400, { ok: false, errorCode: "VALIDATION_FAILED", error: "Body ist kein gültiges JSON" });
         }
-        const result = await runner.zusammenfuehren(validateAuftrag(parsed));
+        const result =
+          url.pathname === "/automatik"
+            ? await runner.automatik(validateAutomatik(parsed))
+            : await runner.zusammenfuehren(validateAuftrag(parsed));
         return sendJson(res, result.ok ? 200 : HTTP_STATUS_BY_CODE[result.errorCode], result);
       }
       req.resume();

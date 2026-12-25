@@ -140,3 +140,43 @@ test("Platzhalter-Anschrift wird gelöscht und nicht übernommen", { timeout: RU
     assert.deepEqual(mock.personen[0]?.felder?.adresse ?? [], []);
   });
 });
+
+function zweiPaare(erstes: Partial<MockPerson> = {}): MockPerson[] {
+  return [
+    ...paar({}, erstes),
+    { id: "300", name: "Beispiel, Alex", gliederungen: [EIGENE] },
+    { id: "400", name: "Beispiel, Alex" },
+    { id: "500", name: "Zweifel, Jo", gliederungen: [EIGENE] },
+    { id: "600", name: "Zweifel, Jo-Marie" },
+  ];
+}
+
+test("Automatik führt nur sichere Paare zusammen, im Testlauf keines", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  await mitMock(zweiPaare(), async (runner, mock) => {
+    const probe = await runner.automatik({ testlauf: true });
+    assert.ok(probe.ok);
+    assert.deepEqual(mock.schreibaufrufe, []);
+
+    const echt = await runner.automatik({ testlauf: false });
+    assert.ok(echt.ok);
+    assert.equal(echt.abgebrochen, false);
+    assert.deepEqual(echt.ergebnisse.map((e) => e.ok && e.status), ["zusammengefuehrt", "zusammengefuehrt"]);
+    assert.equal(echt.pruefen.length, 1);
+    assert.deepEqual(mock.personen.map((p) => p.id), ["100", "300", "500", "600"]);
+  });
+});
+
+test("Automatik bricht beim ersten Problem ab", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const personen = zweiPaare({ felder: { qualifikation: ["Gold"] }, sperrt: ["Gold"], bleibt: ["Gold"] });
+  await mitMock(personen, async (runner, mock) => {
+    const echt = await runner.automatik({ testlauf: false });
+    assert.ok(echt.ok);
+    assert.equal(echt.abgebrochen, true);
+    assert.equal(echt.ergebnisse.length, 1);
+    assert.equal(echt.ausstehend.length, 1);
+    assert.ok(!mock.schreibaufrufe.some((a) => a.startsWith("loeschen")));
+    assert.equal(mock.personen.length, personen.length);
+  });
+});
