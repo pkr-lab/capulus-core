@@ -67,8 +67,8 @@
         "authentication": "basicAuth",
         "resource": "ticket",
         "title": "={{ $json.title }}",
-        "group": "Administration::n8n",
-        "customer": "noreply@support-tech.pkr-lab.de",
+        "group": "Administration::DLRG-Andernach",
+        "customer": "peter.kretzer@dlrg.org",
         "article": {
           "articleDetails": {
             "subject": "={{ $json.title }}",
