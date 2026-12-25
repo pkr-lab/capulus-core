@@ -1,0 +1,11 @@
+*
+!isc-nachweis-bot/package.json
+!isc-nachweis-bot/package-lock.json
+!isc-nachweis-bot/tsconfig.json
+!isc-nachweis-bot/src
+!isc-nachweis-bot/test
+!isc-news-bot/package.json
+!isc-news-bot/src
+!isc-news-bot/test
+!isc-auskunft-bot/package.json
+!isc-auskunft-bot/src

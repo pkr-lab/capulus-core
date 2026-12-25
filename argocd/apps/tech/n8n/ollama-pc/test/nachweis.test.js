@@ -184,3 +184,21 @@ test('Kursnummern aus den Ordnernamen 2027 werden erkannt', async () => {
   const ergebnis = await aufteilen(['2027-CK01', '2027-CK-Uni'].map((nr) => mail('Nachweis | ' + nr + ' | Erika Muster', 'peter.kretzer@dlrg.org', 'a.pdf')));
   assert.deepEqual(ergebnis.map((e) => e.json.seminar), ['2027-CK01', '2027-CK-Uni']);
 });
+
+test('nur sichere Nachweise gehen an den Nachweis-Bot', async () => {
+  const datei = (typ, extra = {}) => ({ json: { seminar: '2027-CK01', person: 'Erika Muster', datei: typ, typ, titel: typ, alter: 3, datum: '2026-01-20', ok: true, hinweise: [], ...extra } });
+  const [ergebnis] = await run('Meldung bauen', {
+    input: [datei('erste_hilfe'), datei('erste_hilfe', { datum: '2026-05-01', hinweise: ['Nachname steht nicht im Dateinamen'] }), datei('selbsterklaerung', { hinweise: ['Ausstellungsdatum nicht lesbar'], datum: null })],
+  });
+  assert.deepEqual(ergebnis.json.anmeldungen, [{ seminar: '2027-CK01', vorname: 'Erika', nachname: 'Muster', elearning: 0, ersteHilfeDatum: '2026-01-20', gesundheit: true }]);
+});
+
+test('Probelauf wird in der Meldung als solcher ausgewiesen', async () => {
+  const meldung = { 'Meldung bauen': [{ json: { titel: 'Neue Nachweise: 1', text: 'x', anmeldungen: [{}] } }] };
+  const ergaenzen = async (antwort) => (await run('Meldung ergänzen', { refs: meldung, input: [{ json: antwort }] }))[0].json;
+  const voraussetzungen = [{ aktion: 'wuerde_markieren', text: 'Erste Hilfe', grund: 'ok' }, { aktion: 'nicht_erkannt', text: 'Theorie', grund: '3 von 11' }];
+  const dry = await ergaenzen({ ok: true, modus: 'dry', ergebnisse: [{ person: 'Erika Muster', seminar: '2027-CK01', status: 'geprueft', voraussetzungen }] });
+  assert.match(dry.titel, /ISC-Probelauf/);
+  assert.match(dry.text, /nichts geändert[\s\S]*würde markiert: Erste Hilfe[\s\S]*NICHT erkannt: Theorie \(3 von 11\)/);
+  assert.match((await ergaenzen({ error: 'ECONNREFUSED' })).text, /Nachweis-Bot nicht erreichbar/);
+});

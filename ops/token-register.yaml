@@ -779,6 +779,36 @@
   owner: peter
   blast_radius: "Bearer-Token der API isc-auskunft-bot: wer es hat, kann zu Name und E-Mail-Adresse den Anmeldestand in den Seminaren abfragen. Nur n8n kennt es (Header-Auth-Credential)."
 
+- id: isc-nachweis-bot-isc-login
+  service: isc-nachweis-bot
+  kind: password
+  stored_in:
+    - argocd/apps/tech/isc-nachweis-bot/templates/sealedsecret.yaml
+  issued: "2026-12-25"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02108_NachweisErkennung/index.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): derselbe Umfang wie beim Rechnungs-Bot. Der Nachweis-Bot selbst laesst nur lesende Aufrufe und im Modus active das Abhaken von Voraussetzungen ohne Mail zu."
+
+- id: isc-nachweis-bot-api-token
+  service: isc-nachweis-bot
+  kind: api-token
+  stored_in:
+    - argocd/apps/tech/isc-nachweis-bot/templates/sealedsecret.yaml
+  issued: "2026-12-25"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02108_NachweisErkennung/index.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Bearer-Token der API isc-nachweis-bot: wer es hat, kann zu einem Namen den Stand der Voraussetzungen abfragen und im Modus active Voraussetzungen abhaken. Nur n8n kennt es (Header-Auth-Credential)."
+
 - id: isc-duplikate-bot-isc-login
   service: isc-duplikate-bot
   kind: password

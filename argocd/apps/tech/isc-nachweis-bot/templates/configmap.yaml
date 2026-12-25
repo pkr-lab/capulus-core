@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  MODUS: {{ .Values.config.modus | quote }}
+  name: {{ include "isc-nachweis-bot.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "isc-nachweis-bot.labels" . | nindent 4 }}
+data:
+  MODUS: {{ .Values.config.modus | quote }}
+  ISC_BASE_URL: {{ .Values.config.iscBaseUrl | quote }}
+  GLIEDERUNG_EDV: {{ .Values.config.gliederungEdv | quote }}
+  RUECKBLICK_TAGE: {{ .Values.config.rueckblickTage | quote }}
+  HORIZONT_TAGE: {{ .Values.config.horizontTage | quote }}
+  MAX_SEMINARE: {{ .Values.config.maxSeminare | quote }}
+  LISTE_SETTLE_MS: {{ .Values.config.listeSettleMs | quote }}
+  ABFRAGE_TIMEOUT_MS: {{ .Values.config.abfrageTimeoutMs | quote }}
+  STEP_TIMEOUT_MS: {{ .Values.config.stepTimeoutMs | quote }}
+  LOCK_WAIT_MS: {{ .Values.config.lockWaitMs | quote }}
+  MAX_BODY_BYTES: {{ .Values.config.maxBodyBytes | quote }}
