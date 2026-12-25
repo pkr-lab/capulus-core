@@ -1,9 +1,15 @@
 import type { Page } from "playwright";
 import type { Config } from "../config.js";
 import { IscBotError, requireAttached } from "../basis.js";
-import { pruefeFreigabe, pruefeSeite } from "../freigabe.js";
 import { ladeZahlungsziel, warteAufTeilnehmerzeilen } from "./lesen.js";
 import { detailsUrl, listeUrl, SEL, teilnehmerUrl } from "./selectors.js";
+
+export function pruefeSeite(page: Page, seminarId: string, step: string): void {
+  const id = new URL(page.url()).searchParams.get("id");
+  if (id !== seminarId) {
+    throw new IscBotError("STATE_CHANGED", `Geöffnete Seite gehört zu Seminar ${id ?? "unbekannt"}, erwartet ${seminarId}`, { step });
+  }
+}
 
 async function absendenUndWarten(page: Page, ausloeser: () => Promise<unknown>, warteMs: number): Promise<void> {
   const navigation = page.waitForEvent("framenavigated", { predicate: (frame) => frame === page.mainFrame(), timeout: warteMs }).catch(() => undefined);
@@ -13,12 +19,11 @@ async function absendenUndWarten(page: Page, ausloeser: () => Promise<unknown>, 
 }
 
 export async function setzeZahlungsziel(page: Page, cfg: Config, seminarId: string, tage: number, step = "zahlungsziel"): Promise<void> {
-  pruefeFreigabe(cfg, seminarId, step);
   if (!Number.isInteger(tage) || tage < 0 || tage > 3650) {
     throw new IscBotError("VALIDATION_FAILED", `Zahlungsziel ${tage} ist ungültig`, { step });
   }
   await page.goto(detailsUrl(cfg.iscBaseUrl, seminarId), { waitUntil: "domcontentloaded" });
-  pruefeSeite(page, cfg, seminarId, step);
+  pruefeSeite(page, seminarId, step);
   await requireAttached(page.locator(SEL.liste.zahlungsziel), cfg.stepTimeoutMs, SEL.liste.zahlungsziel, step);
   await page.waitForLoadState("load", { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
 
@@ -40,9 +45,8 @@ export async function setzeZahlungsziel(page: Page, cfg: Config, seminarId: stri
 }
 
 export async function legeRechnungAn(page: Page, cfg: Config, seminarId: string, anmNr: string, step = "rechnung-anlegen"): Promise<void> {
-  pruefeFreigabe(cfg, seminarId, step);
-  await page.goto(teilnehmerUrl(cfg.iscBaseUrl, seminarId, anmNr, "tnTabFinanzen"), { waitUntil: "domcontentloaded" });
-  pruefeSeite(page, cfg, seminarId, step);
+  await page.goto(teilnehmerUrl(cfg.iscBaseUrl, seminarId, anmNr), { waitUntil: "domcontentloaded" });
+  pruefeSeite(page, seminarId, step);
   await requireAttached(page.locator(SEL.teilnehmer.rechnungForm), cfg.stepTimeoutMs, SEL.teilnehmer.rechnungForm, step);
   await page.waitForLoadState("load", { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
 
@@ -69,12 +73,11 @@ export async function setzeStatus(
   mail: boolean,
   step = "status",
 ): Promise<void> {
-  pruefeFreigabe(cfg, seminarId, step);
   if (!/^\d+$/.test(anmNr) || !/^\d+$/.test(statusId)) {
     throw new IscBotError("VALIDATION_FAILED", "Anmeldenummer oder Status ungültig", { step });
   }
   await page.goto(listeUrl(cfg.iscBaseUrl, seminarId), { waitUntil: "domcontentloaded" });
-  pruefeSeite(page, cfg, seminarId, step);
+  pruefeSeite(page, seminarId, step);
   await warteAufTeilnehmerzeilen(page, cfg, step);
   await page.waitForLoadState("load", { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
 

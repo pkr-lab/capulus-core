@@ -1,19 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addTage, jetztBerlin, parseBeginn, parseDeTag, parseDeZeitpunkt, parseStichtag, tageZwischen } from "../../src/datum.js";
-import { loadConfig, parseSeminarIds } from "../../src/config.js";
-import { ConfigError, IscBotError, Logger, ValidationError } from "../../src/basis.js";
-import { pruefeFreigabe } from "../../src/freigabe.js";
+import { addTage, jetztBerlin, parseBeginn, parseDeTag, parseStichtag, tageZwischen } from "../../src/datum.js";
+import { loadConfig } from "../../src/config.js";
+import { ConfigError, Logger, ValidationError } from "../../src/basis.js";
 import { validateLaufRequest } from "../../src/validation.js";
-import {
-  parseGesamtzeilen,
-  parseHistorie,
-  parseRechnungsNummern,
-  parseRechnungsZeilen,
-  parseSeminar,
-  parseTeilnehmer,
-  spaltenIndex,
-} from "../../src/parse.js";
+import { parseGesamtzeilen, parseSeminar, parseSeminarListe, parseTeilnehmer, spaltenIndex } from "../../src/parse.js";
 
 const ENV = { API_TOKEN: "t", ISC_USERNAME: "u", ISC_PASSWORD: "p" };
 
@@ -22,7 +13,6 @@ test("Datumsfunktionen: Parsen, Rechnen über Monats- und Jahresgrenzen", () => 
   assert.equal(parseDeTag("31.02.2026"), undefined);
   assert.deepEqual(addTage({ j: 2026, m: 12, t: 30 }, 3), { j: 2027, m: 1, t: 2 });
   assert.equal(tageZwischen({ j: 2026, m: 2, t: 27 }, { j: 2026, m: 3, t: 1 }), 2);
-  assert.deepEqual(parseDeZeitpunkt("29.11.2026 - 17:09")?.tag, { t: 29, m: 11, j: 2026 });
 });
 
 test("Beginn aus der Kopfzeile: Bereich, Jahreswechsel und Einzeldatum", () => {
@@ -40,51 +30,31 @@ test("Berliner Zeit und Stichtag", () => {
   assert.equal(parseStichtag("29.11.2026"), undefined);
 });
 
-test("Konfiguration: Standardwerte, Allowlist und Schreibschutz", () => {
+test("Konfiguration: Standardwerte", () => {
   const cfg = loadConfig(ENV);
-  assert.deepEqual(cfg.seminarIds, ["388524"]);
-  assert.equal(cfg.schreibenErlaubt, false);
+  assert.equal(cfg.modus, "dry");
+  assert.equal(cfg.vorlaufTage, 14);
+  assert.equal(cfg.horizontTage, 400);
   assert.equal(cfg.faelligVorBeginnTage, 1);
-  assert.equal(cfg.erinnerungNachTagen, 1);
-  assert.equal(cfg.mahnfristTage, 14);
   assert.equal(cfg.iscBaseUrl, "https://dlrg.net");
 });
 
-test("Konfiguration: Pflichtwerte, https, Allowlist-Format", () => {
+test("Konfiguration: Pflichtwerte, https, Zeitfenster", () => {
   assert.throws(() => loadConfig({ ...ENV, ISC_PASSWORD: "" }), ConfigError);
   assert.throws(() => loadConfig({ ...ENV, ISC_BASE_URL: "http://dlrg.net" }), ConfigError);
-  assert.throws(() => loadConfig({ ...ENV, SCHREIBEN_ERLAUBT: "vielleicht" }), ConfigError);
-  assert.throws(() => parseSeminarIds("abc"), ConfigError);
-  assert.throws(() => parseSeminarIds(" , "), ConfigError);
-  assert.deepEqual(parseSeminarIds("388524, 1 ,388524"), ["388524", "1"]);
+  assert.throws(() => loadConfig({ ...ENV, VORLAUF_TAGE: "30", HORIZONT_TAGE: "10" }), ConfigError);
+  assert.equal(loadConfig({ ...ENV, MODUS: "active" }).modus, "active");
+  assert.throws(() => loadConfig({ ...ENV, MODUS: "scharf" }), ConfigError);
   assert.equal(loadConfig({ ...ENV, FAELLIG_VOR_BEGINN_TAGE: "aus" }).faelligVorBeginnTage, undefined);
 });
 
-test("Freigabe-Sperre: nur Seminare der Allowlist", () => {
-  const cfg = { seminarIds: ["388524"] };
-  assert.equal(pruefeFreigabe(cfg, "388524"), "388524");
-  assert.throws(
-    () => pruefeFreigabe(cfg, "388525"),
-    (error: unknown) => error instanceof IscBotError && error.code === "SEMINAR_NOT_ALLOWED",
-  );
-  assert.throws(() => pruefeFreigabe(cfg, "388524/../1"), IscBotError);
-  assert.throws(() => pruefeFreigabe(cfg, ""), IscBotError);
-});
-
-test("Anfrage: Dry-Run ist Standard, Schreiben braucht Freigabe, fremde Seminare werden abgelehnt", () => {
-  const cfg = { seminarIds: ["388524"], schreibenErlaubt: false };
-  assert.equal(validateLaufRequest({ seminarId: 388524 }, cfg).dryRun, true);
-  assert.equal(validateLaufRequest({ seminarId: "388524", dryRun: true, stichtag: "2026-12-01" }, cfg).stichtag?.tag.m, 12);
-  assert.throws(() => validateLaufRequest({ seminarId: 388524, dryRun: false }, cfg), ValidationError);
-  assert.doesNotThrow(() => validateLaufRequest({ seminarId: 388524, dryRun: false }, { ...cfg, schreibenErlaubt: true }));
-  assert.throws(
-    () => validateLaufRequest({ seminarId: 1, dryRun: true }, cfg),
-    (error: unknown) => error instanceof IscBotError && error.code === "SEMINAR_NOT_ALLOWED",
-  );
-  assert.throws(() => validateLaufRequest({ seminarId: 388524, dryRun: false, stichtag: "2026-12-01" }, { ...cfg, schreibenErlaubt: true }), ValidationError);
-  assert.throws(() => validateLaufRequest({ seminarId: 388524, dryRun: "nein" }, cfg), ValidationError);
-  assert.throws(() => validateLaufRequest({ seminarId: 388524, sonst: 1 }, cfg), ValidationError);
-  assert.throws(() => validateLaufRequest("x", cfg), ValidationError);
+test("Anfrage: nur stichtag, und den nur im Modus dry", () => {
+  assert.equal(validateLaufRequest({}, "active").stichtag, undefined);
+  assert.equal(validateLaufRequest({ stichtag: "2026-12-01" }, "dry").stichtag?.tag.m, 12);
+  assert.throws(() => validateLaufRequest({ stichtag: "2026-12-01" }, "active"), ValidationError);
+  assert.throws(() => validateLaufRequest({ modus: "active" }, "dry"), ValidationError);
+  assert.throws(() => validateLaufRequest({ dryRun: false }, "dry"), ValidationError);
+  assert.throws(() => validateLaufRequest("x", "dry"), ValidationError);
 });
 
 test("Parser: Teilnehmerliste mit Spalten per Überschrift", () => {
@@ -102,24 +72,16 @@ test("Parser: Teilnehmerliste mit Spalten per Überschrift", () => {
   assert.equal(spaltenIndex(kopf, "Verwalter"), 10);
 });
 
-test("Parser: Seminar, Gesamtzeilen, Historie, Rechnungsnummern, Rechnungsliste", () => {
+test("Parser: Seminar, Gesamtzeilen, Seminarliste", () => {
   const seminar = parseSeminar({ meldeDatum: "2026-01-28", meldeZeit: "08:00", zahlungsziel: "14", kopfText: "Datum:\n30.01. - 01.02.2030" });
   assert.equal(seminar?.zahlungsziel, 14);
   assert.deepEqual(seminar?.beginn, { j: 2030, m: 1, t: 30 });
   assert.equal(parseSeminar({ meldeDatum: "", meldeZeit: "", zahlungsziel: "14", kopfText: "" }), undefined);
   assert.equal(parseGesamtzeilen(" Zeige Zeile 1 bis 2 von 2 Zeilen. "), 2);
-  assert.equal(parseGesamtzeilen(" Zeige Zeile 1 bis 0 von 0 Zeile. "), 0);
-  const historie = parseHistorie([["29.11.2026 - 17:09", " aktiv", "Peter", "-", "", ""], ["", "", "", "", "", ""]]);
-  assert.equal(historie.length, 1);
-  assert.equal(historie[0]?.status, "aktiv");
-  assert.deepEqual(parseRechnungsNummern("RPA - 1002011-SEMAPP-2026-11-061 - 90 € und 1002011-SEMAPP-2026-11-061"), ["1002011-SEMAPP-2026-11-061"]);
-  const rechnungen = parseRechnungsZeilen(
-    ["Lehrgang", "Rech.Nr", "Rechnungsdatum", "Fällig", "Empfänger", "Betrag", "Status"],
-    [["RPA", "1002011-SEMAPP-2026-11-061", "29.11.2026", "13.12.2026", "Goldbeck, Lucas", "90,00 €", "offen"], ["x"]],
-  );
-  assert.equal(rechnungen.length, 1);
-  assert.deepEqual(rechnungen[0]?.faellig, { t: 13, m: 12, j: 2026 });
-  assert.equal(rechnungen[0]?.status, "offen");
+  const liste = parseSeminarListe(JSON.stringify([{ id: 1, titel: " A  B ", start: "2027-01-12", status_text: "aktiv", anzahlTnAngemeldetExclWarteliste: 3 }]));
+  assert.deepEqual(liste, [{ id: "1", beginn: "2027-01-12", anmeldungen: 3, titel: "A B", status: "aktiv" }]);
+  assert.equal(parseSeminarListe(""), undefined);
+  assert.equal(parseSeminarListe(JSON.stringify([{ id: 1 }])), undefined);
 });
 
 test("Logger maskiert registrierte Passwörter", () => {

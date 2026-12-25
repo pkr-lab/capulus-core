@@ -1,7 +1,7 @@
 import { addTage, tageZwischen, tagAlsText, type Jetzt, type Tag } from "./datum.js";
 
-export const STATUS_BESTAETIGT = { id: "5", name: "Bestätigt durch Verwalter" } as const;
-export const STATUS_ERINNERUNG = { id: "25", name: "Zahlungserinnerung" } as const;
+export const STATUS_BESTAETIGT = "Bestätigt durch Verwalter";
+export const STATUS_BESTAETIGT_ID = "5";
 
 export type Teilnehmer = {
   anmNr: string;
@@ -21,38 +21,16 @@ export type SeminarDaten = {
   zahlungsziel: number;
 };
 
-export type Rechnung = {
-  nummer: string;
-  datum: Tag;
-  faellig: Tag;
-  empfaenger: string;
-  status: string;
-};
-
-export type HistorieEintrag = {
-  minuten: number;
-  tag: Tag;
-  status: string;
-};
-
-export type Detail = {
-  rechnungsNummern: string[];
-  historie: HistorieEintrag[];
-};
-
 export type Regeln = {
   faelligVorBeginnTage: number | undefined;
-  erinnerungNachTagen: number;
-  mahnfristTage: number;
 };
 
-export type AktionArt = "rechnung_und_bestaetigung" | "bestaetigung" | "erinnerung" | "mahnung" | "keine" | "manuell";
+export type AktionArt = "rechnung_und_bestaetigung" | "bestaetigung" | "keine" | "manuell";
 
 export type Plan = {
   aktion: AktionArt;
   grund: string;
-  rechnungAnlegen: boolean;
-  status?: { id: string; name: string };
+  neuerStatus?: string;
   zahlungsziel?: number;
   nachruecker: boolean;
 };
@@ -69,14 +47,12 @@ export function alterStatus(teilnehmer: Teilnehmer): string {
   return teile.join(", ");
 }
 
-export function brauchtDetail(teilnehmer: Teilnehmer): boolean {
-  if (!istTeilnehmender(teilnehmer)) return false;
-  if (teilnehmer.verwalter) return teilnehmer.rechnung && !teilnehmer.bezahlt;
-  return teilnehmer.rechnung;
-}
-
 export function istTeilnehmender(teilnehmer: Teilnehmer): boolean {
   return teilnehmer.rolle === "Teilnehmender" && teilnehmer.status === "aktiv";
+}
+
+export function brauchtGebuehr(teilnehmer: Teilnehmer): boolean {
+  return istTeilnehmender(teilnehmer) && !teilnehmer.verwalter && !teilnehmer.rechnung;
 }
 
 export function istNachruecker(seminar: SeminarDaten, jetzt: Jetzt): boolean {
@@ -91,112 +67,46 @@ export function zielTage(seminar: SeminarDaten, regeln: Regeln, jetzt: Jetzt): n
 }
 
 function keine(grund: string, nachruecker: boolean): Plan {
-  return { aktion: "keine", grund, rechnungAnlegen: false, nachruecker };
+  return { aktion: "keine", grund, nachruecker };
 }
 
 function manuell(grund: string, nachruecker: boolean): Plan {
-  return { aktion: "manuell", grund, rechnungAnlegen: false, nachruecker };
+  return { aktion: "manuell", grund, nachruecker };
 }
 
 export type EntscheidungsEingabe = {
   seminar: SeminarDaten;
   teilnehmer: Teilnehmer;
-  detail: Detail | undefined;
-  rechnungen: Rechnung[];
+  hatGebuehr: boolean | undefined;
   jetzt: Jetzt;
   regeln: Regeln;
 };
 
-function rechnungVon(detail: Detail | undefined, rechnungen: Rechnung[]): Rechnung | undefined {
-  if (!detail) return undefined;
-  return rechnungen.find((rechnung) => detail.rechnungsNummern.includes(rechnung.nummer));
-}
-
-function erinnerungen(detail: Detail): HistorieEintrag[] {
-  return detail.historie.filter((eintrag) => eintrag.status === STATUS_ERINNERUNG.name).sort((a, b) => a.minuten - b.minuten);
-}
-
 export function entscheide(eingabe: EntscheidungsEingabe): Plan {
-  const { seminar, teilnehmer, detail, rechnungen, jetzt, regeln } = eingabe;
+  const { seminar, teilnehmer, hatGebuehr, jetzt, regeln } = eingabe;
   const nachruecker = istNachruecker(seminar, jetzt);
 
   if (teilnehmer.rolle !== "Teilnehmender") return keine(`Rolle ${teilnehmer.rolle || "unbekannt"} wird nicht abgerechnet`, nachruecker);
   if (teilnehmer.status !== "aktiv") return keine(`Status ${teilnehmer.status || "unbekannt"} ist nicht aktiv`, nachruecker);
 
-  if (!teilnehmer.verwalter) return planBestaetigung(eingabe, nachruecker);
-
-  if (teilnehmer.bezahlt) return keine("bereits bezahlt", nachruecker);
-  if (!teilnehmer.rechnung) return manuell("bestätigt, aber ohne Rechnung", nachruecker);
-  if (!detail) return manuell("Teilnehmerdetails nicht gelesen", nachruecker);
-
-  const rechnung = rechnungVon(detail, rechnungen);
-  if (!rechnung) return manuell("Rechnung des Teilnehmers nicht in der Rechnungsliste gefunden", nachruecker);
-  if (rechnung.status === "bezahlt") return keine("Rechnung ist bezahlt", nachruecker);
-
-  const bisherig = erinnerungen(detail);
-  if (bisherig.length === 0) {
-    const ab = addTage(rechnung.faellig, regeln.erinnerungNachTagen);
-    if (tageZwischen(ab, jetzt.tag) >= 0) {
-      return {
-        aktion: "erinnerung",
-        grund: `fällig seit ${tagAlsText(rechnung.faellig)}, noch keine Erinnerung`,
-        rechnungAnlegen: false,
-        status: STATUS_ERINNERUNG,
-        nachruecker,
-      };
-    }
-    return keine(`Zahlungsziel ${tagAlsText(rechnung.faellig)} noch nicht erreicht`, nachruecker);
+  if (teilnehmer.verwalter) {
+    if (teilnehmer.bezahlt) return keine("bereits bezahlt", nachruecker);
+    if (!teilnehmer.rechnung) return manuell("bestätigt, aber ohne Rechnung", nachruecker);
+    return keine("Rechnung vorhanden und bestätigt", nachruecker);
   }
-  if (bisherig.length === 1) {
-    const erste = bisherig[0];
-    if (!erste) return manuell("Erinnerung nicht lesbar", nachruecker);
-    const ab = addTage(erste.tag, regeln.mahnfristTage);
-    if (tageZwischen(ab, jetzt.tag) >= 0) {
-      return {
-        aktion: "mahnung",
-        grund: `Erinnerung vom ${tagAlsText(erste.tag)}, ${regeln.mahnfristTage} Tage Frist abgelaufen`,
-        rechnungAnlegen: false,
-        status: STATUS_ERINNERUNG,
-        nachruecker,
-      };
-    }
-    return keine(`Mahnfrist nach Erinnerung vom ${tagAlsText(erste.tag)} läuft noch`, nachruecker);
-  }
-  return keine("Erinnerung und Mahnung bereits verschickt", nachruecker);
-}
 
-function planBestaetigung(eingabe: EntscheidungsEingabe, nachruecker: boolean): Plan {
-  const { seminar, teilnehmer, detail, rechnungen, jetzt, regeln } = eingabe;
+  if (teilnehmer.rechnung) {
+    if (nachruecker) return manuell("Rechnung vorhanden, Bestätigung fehlt, Meldeschluss vorbei: Fälligkeit prüfen", nachruecker);
+    return { aktion: "bestaetigung", grund: "Rechnung vorhanden, Bestätigung fehlt", neuerStatus: STATUS_BESTAETIGT, nachruecker };
+  }
+
+  if (hatGebuehr === false) return manuell("keine Gebühr zugeordnet, Rechnung nicht möglich", nachruecker);
   const ziel = zielTage(seminar, regeln, jetzt);
-
-  if (!teilnehmer.rechnung) {
-    return {
-      aktion: "rechnung_und_bestaetigung",
-      grund: nachruecker ? "nach dem Meldeschluss bestätigt, sofortige Zahlung" : "Rechnung anlegen und bestätigen",
-      rechnungAnlegen: true,
-      status: STATUS_BESTAETIGT,
-      ...(ziel !== undefined ? { zahlungsziel: ziel } : {}),
-      nachruecker,
-    };
-  }
-
-  if (nachruecker) {
-    if (!detail) return manuell("Teilnehmerdetails nicht gelesen", nachruecker);
-    const rechnung = rechnungVon(detail, rechnungen);
-    if (!rechnung) return manuell("Rechnung existiert schon, ist aber nicht in der Rechnungsliste", nachruecker);
-    if (tageZwischen(jetzt.tag, rechnung.faellig) > 0) {
-      return manuell(
-        `Rechnung existiert schon mit Fälligkeit ${tagAlsText(rechnung.faellig)}, sofortige Zahlung nicht mehr möglich`,
-        nachruecker,
-      );
-    }
-  }
-
   return {
-    aktion: "bestaetigung",
-    grund: "Rechnung vorhanden, Bestätigung fehlt",
-    rechnungAnlegen: false,
-    status: STATUS_BESTAETIGT,
+    aktion: "rechnung_und_bestaetigung",
+    grund: nachruecker ? "nach dem Meldeschluss bestätigt, sofortige Zahlung" : "Rechnung anlegen und bestätigen",
+    neuerStatus: STATUS_BESTAETIGT,
+    ...(ziel !== undefined ? { zahlungsziel: ziel } : {}),
     nachruecker,
   };
 }

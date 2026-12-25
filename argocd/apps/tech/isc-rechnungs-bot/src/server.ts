@@ -61,7 +61,7 @@ export function createServer(deps: ServerDeps): http.Server {
         } catch {
           return sendJson(res, 400, { ok: false, errorCode: "VALIDATION_FAILED", error: "Body ist kein gültiges JSON" });
         }
-        const result = await runner.lauf(validateLaufRequest(parsed, cfg));
+        const result = await runner.lauf(validateLaufRequest(parsed, cfg.modus));
         if (result.ok) return sendJson(res, 200, result);
         return sendJson(res, result.errorCode ? HTTP_STATUS_BY_CODE[result.errorCode] : 500, result);
       }

@@ -747,7 +747,7 @@
     runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300y0-isc-rechnungs-bot.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
-  blast_radius: "Bearer-Token der API isc-rechnungs-bot: wer es hat, kann ueber den Dienst Rechnungen, Zahlungserinnerungen und Mahnungen in freigegebenen Seminaren ausloesen. Nur n8n kennt es (Header-Auth-Credential)."
+  blast_radius: "Bearer-Token der API isc-rechnungs-bot: wer es hat, kann ueber den Dienst Teilnehmernamen und Rechnungsstand der kommenden Seminare abfragen und im Modus active einen Lauf ausloesen, der Rechnungen anlegt und verschickt. Nur n8n kennt es (Header-Auth-Credential)."
 
 - id: isc-abzeichen-bot-isc-login
   service: isc-abzeichen-bot
