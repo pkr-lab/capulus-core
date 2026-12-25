@@ -1,0 +1,186 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const WORKFLOW = path.join(__dirname, '..', '..', 'workflows', 'nachweise-erkennen.json');
+const workflow = JSON.parse(fs.readFileSync(WORKFLOW, 'utf8'));
+const nodes = Object.fromEntries(workflow.nodes.map((n) => [n.name, n]));
+const AsyncFunction = (async () => {}).constructor;
+
+async function run(name, { input = [], refs = {}, buffer = Buffer.from('bild'), laden = require } = {}) {
+  const $ = (ref) => {
+    if (!(ref in refs)) throw new Error(`Node "${ref}" ist im Test nicht belegt`);
+    return { first: () => refs[ref][0], all: () => refs[ref] };
+  };
+  const $input = { first: () => input[0], all: () => input };
+  const fn = new AsyncFunction('$', '$input', 'require', nodes[name].parameters.jsCode);
+  return fn.call({ helpers: { getBinaryDataBuffer: async () => buffer } }, $, $input, laden);
+}
+
+const mail = (subject, from, fileName) => ({
+  json: { subject, from },
+  binary: fileName ? { attachment_0: { fileName, mimeType: 'application/octet-stream' } } : undefined,
+});
+
+const aufteilen = (mails) => run('Anhänge aufteilen', { refs: { 'Nachweis-Mail empfangen': mails } });
+
+const dok = { json: { cfg: { modell: 'm', ollamaUrl: 'http://pc' }, seminar: '2027-0018', datei: 'Muster_Erika_EH.pdf', art: 'pdf' } };
+
+const auswerten = async (antwort, datei = dok.json.datei) => {
+  const [ergebnis] = await run('Auswerten', {
+    refs: { 'Aktuelle Datei': [{ json: { ...dok.json, datei } }], 'Anfrage bauen': [{ json: { lesbar: true } }] },
+    input: [{ json: antwort }],
+  });
+  return ergebnis.json;
+};
+
+const gelesen = (abweichend = {}) => ({
+  message: {
+    content: JSON.stringify({
+      art: 'erste_hilfe',
+      titel: 'Erste-Hilfe-Ausbildung',
+      vorname: 'Erika',
+      nachname: 'Muster',
+      geburtsdatum: '2000-01-01',
+      ausgestellt_am: '2026-01-20',
+      aussteller: 'DRK',
+      ...abweichend,
+    }),
+  },
+});
+
+test('nur Mails vom erwarteten Absender mit passendem Betreff', async () => {
+  const ergebnis = await aufteilen([
+    mail('Nachweis | 2027-0018 | a.pdf', 'Peter <peter.kretzer@dlrg.org>', 'a.pdf'),
+    mail('Nachweis | 2027-0018 | b.pdf', 'peter.kretzer@dlrg.org <fremd@example.org>', 'b.pdf'),
+    mail('Re: Nachweis', 'peter.kretzer@dlrg.org', 'c.pdf'),
+  ]);
+  assert.deepEqual(ergebnis.map((e) => [e.json.seminar, e.json.datei, e.json.art]), [['2027-0018', 'a.pdf', 'pdf']]);
+});
+
+test('Dateiarten und fehlender Anhang', async () => {
+  const ergebnis = await aufteilen(
+    ['x.HEIC', 'x.docx', undefined].map((datei) => mail('Nachweis | ohne | x', 'peter.kretzer@dlrg.org', datei)),
+  );
+  assert.deepEqual(ergebnis.map((e) => e.json.art), ['bild', 'unbekannt', 'fehlt']);
+  assert.equal(ergebnis[0].json.seminar, 'ohne Seminarnummer');
+});
+
+const anfrage = async (art, text, bilder, fehler = '') => {
+  const [ergebnis] = await run('Anfrage bauen', {
+    refs: { 'Aktuelle Datei': [{ json: { ...dok.json, art } }], 'Bilder vorbereiten': [{ json: { bilder, fehler } }] },
+    input: [{ json: { text } }],
+  });
+  return ergebnis.json;
+};
+
+test('PDF mit Text wird als Text gelesen', async () => {
+  const ergebnis = await anfrage('pdf', 'Erste-Hilfe-Ausbildung '.repeat(3), ['c2VpdGU=']);
+  assert.equal(ergebnis.ausBild, false);
+  assert.equal(ergebnis.body.messages[1].images, undefined);
+});
+
+test('gescanntes PDF geht als Bild an das Modell', async () => {
+  const ergebnis = await anfrage('pdf', ' ', ['c2VpdGU=']);
+  assert.equal(ergebnis.ausBild, true);
+  assert.deepEqual(ergebnis.body.messages[1].images, ['c2VpdGU=']);
+});
+
+test('gescheiterte Umwandlung geht nicht an das Modell', async () => {
+  const ergebnis = await anfrage('bild', '', [], 'kaputt');
+  assert.deepEqual(ergebnis, { lesbar: false, problem: 'kaputt' });
+});
+
+const umwandeln = async (datei, execFile) => {
+  const fs = require('node:fs');
+  let ordner;
+  const laden = (name) => {
+    if (name === 'child_process') return { execFile };
+    return { ...fs, mkdtempSync: (praefix) => (ordner = fs.mkdtempSync(praefix)) };
+  };
+  const [ergebnis] = await run('Bilder vorbereiten', { input: [{ json: { art: 'bild', datei }, binary: {} }], laden });
+  return { ...ergebnis.json, rest: fs.existsSync(ordner) };
+};
+
+test('HEIC wird umgewandelt und die Zwischendateien werden gelöscht', async () => {
+  const ergebnis = await umwandeln('Foto.HEIC', (programm, argumente, optionen, fertig) => {
+    assert.equal(programm, 'vipsthumbnail');
+    assert.match(argumente[0], /\/eingabe\.heic$/);
+    fs.writeFileSync(argumente[0].replace('eingabe.heic', 'seite.jpg'), 'jpg');
+    fertig(null);
+  });
+  assert.deepEqual(ergebnis.bilder, [Buffer.from('jpg').toString('base64')]);
+  assert.equal(ergebnis.rest, false);
+});
+
+test('auch nach einem Fehler bleiben keine Dateien liegen', async () => {
+  const ergebnis = await umwandeln('Foto.heic', (programm, argumente, optionen, fertig) => fertig(new Error('defekt')));
+  assert.match(ergebnis.fehler, /nicht umgewandelt/);
+  assert.equal(ergebnis.rest, false);
+});
+
+test('lesbarer Nachweis ohne Hinweise', async () => {
+  const ergebnis = await auswerten(gelesen());
+  assert.equal(ergebnis.art, 'Erste Hilfe');
+  assert.match(ergebnis.stand, /^vom 20\.01\.2026, \d+ Monate alt$/);
+  assert.deepEqual(ergebnis.hinweise, []);
+});
+
+test('fremder Name, kaputtes Datum und Links werden gemeldet oder entfernt', async () => {
+  const ergebnis = await auswerten(gelesen({ titel: '[Klick](https://example.org/x)', ausgestellt_am: '2026-02-30' }), 'scan.pdf');
+  assert.equal(ergebnis.titel, 'Klick');
+  assert.deepEqual(ergebnis.hinweise, ['Nachname steht nicht im Dateinamen', 'Ausstellungsdatum nicht lesbar']);
+});
+
+test('Modellfehler wird als Prüffall gemeldet', async () => {
+  const ergebnis = await auswerten({ error: 'timeout' });
+  assert.equal(ergebnis.ok, false);
+});
+
+test('Meldung gruppiert nach Seminar und zählt Prüffälle', async () => {
+  const eintrag = (seminar, hinweise) => ({ json: { seminar, datei: 'd.pdf', ok: false, hinweise } });
+  const [ergebnis] = await run('Meldung bauen', { input: [eintrag('2027-CK02', []), eintrag('2027-0018', ['unklar'])] });
+  assert.equal(ergebnis.json.titel, 'Neue Nachweise: 2, davon 1 zu prüfen');
+  assert.ok(ergebnis.json.text.indexOf('2027-0018') < ergebnis.json.text.indexOf('2027-CK02'));
+});
+
+test('aus Bildern gelesene Angaben sind immer zu vergleichen', async () => {
+  const [ergebnis] = await run('Auswerten', {
+    refs: { 'Aktuelle Datei': [dok], 'Anfrage bauen': [{ json: { lesbar: true, ausBild: true } }] },
+    input: [{ json: gelesen() }],
+  });
+  assert.deepEqual(ergebnis.json.hinweise, ['aus einem Bild gelesen, Angaben mit dem Original vergleichen']);
+});
+
+test('nur verarbeitete Mails werden sofort gelöscht', async () => {
+  const eintrag = (uid) => ({ json: { uid } });
+  const ergebnis = await run('Verarbeitete Mails', { refs: { 'Anhänge aufteilen': [eintrag(4), eintrag(4), eintrag(9)] } });
+  assert.deepEqual(ergebnis.map((e) => e.json.uid), ['4', '9']);
+});
+
+test('Crashkurs: Vollständigkeit je Person', async () => {
+  const datei = (typ, titel, alter = 3) => ({ json: { seminar: '2027-0018', person: 'Erika Muster', datei: titel, typ, titel, alter, ok: false, hinweise: [] } });
+  const theorie = Array.from({ length: 11 }, (_, i) => datei('dlrg_elearning', 'Modul ' + i));
+  const meldung = async (input) => (await run('Meldung bauen', { input }))[0].json;
+
+  const komplett = await meldung([...theorie, datei('erste_hilfe', 'EH'), datei('selbsterklaerung', 'SE')]);
+  assert.match(komplett.text, /Erika Muster: alle Nachweise erkannt/);
+
+  const lueckig = await meldung([...theorie.slice(1), theorie[1], datei('erste_hilfe', 'EH', 30)]);
+  assert.match(lueckig.titel, /1 unvollständig/);
+  assert.match(lueckig.text, /Online-Theorie 10 von 11, Erste Hilfe \(höchstens 2 Jahre alt\), Selbsterklärung/);
+});
+
+test('Ordner mit ISC-Seminarnummer wird erkannt', async () => {
+  const [ergebnis] = await aufteilen([mail('Nachweis | 2026-0004 | Erika Muster', 'peter.kretzer@dlrg.org', 'Erika_Muster_Zertifikat (1).pdf')]);
+  assert.equal(ergebnis.json.seminar, '2026-0004');
+  assert.equal(ergebnis.json.person, 'Erika Muster');
+});
+
+test('Kursnummern aus den Ordnernamen 2027 werden erkannt', async () => {
+  const ergebnis = await aufteilen(['2027-CK01', '2027-CK-Uni'].map((nr) => mail('Nachweis | ' + nr + ' | Erika Muster', 'peter.kretzer@dlrg.org', 'a.pdf')));
+  assert.deepEqual(ergebnis.map((e) => e.json.seminar), ['2027-CK01', '2027-CK-Uni']);
+});
