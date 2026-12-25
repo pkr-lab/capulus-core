@@ -179,3 +179,8 @@ test('Ordner mit ISC-Seminarnummer wird erkannt', async () => {
   assert.equal(ergebnis.json.seminar, '2026-0004');
   assert.equal(ergebnis.json.person, 'Erika Muster');
 });
+
+test('Kursnummern aus den Ordnernamen 2027 werden erkannt', async () => {
+  const ergebnis = await aufteilen(['2027-CK01', '2027-CK-Uni'].map((nr) => mail('Nachweis | ' + nr + ' | Erika Muster', 'peter.kretzer@dlrg.org', 'a.pdf')));
+  assert.deepEqual(ergebnis.map((e) => e.json.seminar), ['2027-CK01', '2027-CK-Uni']);
+});
