@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/isc-duplikate-bot
-  tag: "sha-c5b14de3"
+  tag: "sha-5678f978"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
