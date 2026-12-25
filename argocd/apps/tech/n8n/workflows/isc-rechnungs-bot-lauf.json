@@ -49,19 +49,6 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $input.first().json;\nconst ids = Array.isArray(cfg.seminarIds) ? cfg.seminarIds : [];\nreturn ids.map((id) => ({ json: { seminarId: String(id), dryRun: cfg.dryRun !== false } }));\n"
-      },
-      "id": "a27264ea-8877-5a8d-be28-1d0c79765262",
-      "name": "Seminare aufteilen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        560,
-        300
-      ]
-    },
-    {
-      "parameters": {
         "method": "POST",
         "url": "={{ $('Konfiguration').first().json.iscRechnungsBotUrl }}/lauf",
         "authentication": "genericCredentialType",
@@ -272,17 +259,6 @@
       ]
     },
     "Konfiguration": {
-      "main": [
-        [
-          {
-            "node": "Seminare aufteilen",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Seminare aufteilen": {
       "main": [
         [
           {
