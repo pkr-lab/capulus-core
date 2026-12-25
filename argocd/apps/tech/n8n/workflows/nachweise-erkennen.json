@@ -323,7 +323,7 @@
             {
               "id": "e90b768e-9ab3-5d1a-91ee-9f8f172ebe47",
               "name": "mail",
-              "value": "false",
+              "value": "true",
               "type": "string"
             }
           ]

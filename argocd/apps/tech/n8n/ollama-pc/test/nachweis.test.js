@@ -229,3 +229,9 @@ test('Modul „Basismaßnahmen Erste Hilfe“ zählt als Online-Theorie, nicht a
   assert.equal(ergebnis.json.typ, 'dlrg_elearning');
   assert.equal(ergebnis.json.titel, 'Basismaßnahmen Erste Hilfe');
 });
+
+test('Meldung erreicht Teams: Publish sendet dorthin nur bei eingeschaltetem mail', () => {
+  const werte = Object.fromEntries(nodes['Meldung vorbereiten'].parameters.assignments.assignments.map((a) => [a.name, a.value]));
+  assert.equal(werte.teamsChat, 'seminare');
+  assert.equal(werte.mail, 'true');
+});
