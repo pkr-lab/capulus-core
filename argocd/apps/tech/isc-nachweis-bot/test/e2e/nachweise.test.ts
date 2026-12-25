@@ -12,7 +12,7 @@ const alter = { uid: 3, beschreibungPublic: "Mindestalter: 12" };
 function seite(url: URL): string {
   const kopf = `<a id="navbarDropdownMenuLink" title="OG (1002011)">OG</a><button id="LogoutButton">x</button>`;
   if (url.searchParams.has("anm_nr")) {
-    return `${kopf}<input type="hidden" id="csrf" value="c"><table id="teilnehmerVoraussetzungNachweisliste"></table>
+    return `${kopf}<input type="hidden" id="csrf" value="c"><input type="date" id="gebdate" value="2000-05-01"><table id="teilnehmerVoraussetzungNachweisliste"></table>
 <script>fetch("/apps/seminar?page=restVoraussetzungen&action=offenetn&anm_nr=7&lid=1");
 fetch("/apps/seminar?page=restNachweise&action=list&anm_nr=7&lehrgangId=1")</script>`;
   }
@@ -44,8 +44,11 @@ async function lauf(modus: "dry" | "active") {
     if (seiteName === "restAdminUebersicht") {
       return json([{ id: 1, lehrgang_nr: "2027-CK01", titel: "Kurs", start: "2027-02-26", status_text: "aktiv", anzahlTnAngemeldetExclWarteliste: 1 }]);
     }
-    if (seiteName === "restNachweise") return json(geschrieben.length ? [{ isErfuellt: true, voraussetzungZuErbringen: eh }] : []);
-    if (seiteName === "restVoraussetzungen") return json(geschrieben.length ? [alter] : [eh, alter]);
+    const gesetzt = geschrieben.map((g) => Number(new URLSearchParams(g).get("vor_id")));
+    if (seiteName === "restNachweise") {
+      return json([eh, alter].filter((v) => gesetzt.includes(v.uid)).map((v) => ({ isErfuellt: true, voraussetzungZuErbringen: v })));
+    }
+    if (seiteName === "restVoraussetzungen") return json([eh, alter].filter((v) => !gesetzt.includes(v.uid)));
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(seite(url));
   });
@@ -76,15 +79,15 @@ test("Probelauf meldet, was markiert würde, und schreibt nichts", { timeout: 90
   const { ergebnis, geschrieben } = await lauf("dry");
   assert.equal(ergebnis.ok, true, ergebnis.error);
   assert.deepEqual(geschrieben, []);
-  assert.deepEqual(ergebnis.ergebnisse[0]!.voraussetzungen.map((v) => v.aktion), ["wuerde_markieren", "von_hand"]);
+  assert.deepEqual(ergebnis.ergebnisse[0]!.voraussetzungen.map((v) => v.aktion), ["wuerde_markieren", "wuerde_markieren"]);
   assert.equal(ergebnis.ergebnisse[1]!.status, "nicht_gefunden");
 });
 
-test("active hakt genau die erkannte Voraussetzung ohne Mail ab", { timeout: 90_000 }, async () => {
+test("active hakt genau die erfüllten Voraussetzungen ohne Mail ab", { timeout: 90_000 }, async () => {
   const { ergebnis, geschrieben } = await lauf("active");
-  assert.equal(geschrieben.length, 1);
+  assert.equal(geschrieben.length, 2);
   const body = new URLSearchParams(geschrieben[0]);
-  assert.equal(body.get("vor_id"), "2");
+  assert.deepEqual(geschrieben.map((g) => new URLSearchParams(g).get("vor_id")), ["2", "3"]);
   assert.equal(body.get("mailOption"), "none");
   assert.equal(ergebnis.ergebnisse[0]!.voraussetzungen[0]!.aktion, "markiert");
 });

@@ -3,7 +3,7 @@ import { ValidationError } from "./basis.js";
 export type Erkannt = { elearning: number; ersteHilfeDatum: string | null; gesundheit: boolean };
 export type Anmeldung = Erkannt & { seminar: string; vorname: string; nachname: string };
 export type Offen = { id: string; text: string };
-export type Aktion = "wuerde_markieren" | "markiert" | "nicht_erkannt" | "von_hand" | "fehlgeschlagen";
+export type Aktion = "wuerde_markieren" | "markiert" | "nicht_erkannt" | "nicht_erfuellt" | "von_hand" | "fehlgeschlagen";
 export type Urteil = Offen & { aktion: Aktion; grund: string };
 
 export const THEORIE_ZERTIFIKATE = 11;
@@ -13,11 +13,29 @@ const NAME = /^\p{L}[\p{L}\p{M} .'’-]{0,59}$/u;
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_ANMELDUNGEN = 20;
 
+function alterAm(geburtsdatum: string, stichtag: string): number {
+  const jahre = Number(stichtag.slice(0, 4)) - Number(geburtsdatum.slice(0, 4));
+  return stichtag.slice(5) < geburtsdatum.slice(5) ? jahre - 1 : jahre;
+}
+
+function beurteileAlter(offen: Offen, geburtsdatum: string | null, kursbeginn: string): Urteil {
+  const grenzen = (offen.text.match(/\b\d{1,2}\b/g) ?? []).map(Number);
+  const von = (grund: string): Urteil => ({ ...offen, aktion: "von_hand", grund });
+  if (!geburtsdatum || !DATUM.test(geburtsdatum)) return von("kein Geburtsdatum im ISC");
+  if (grenzen.length === 0) return von("Altersgrenze nicht erkannt");
+  const alter = alterAm(geburtsdatum, kursbeginn);
+  const stand = `${alter} Jahre zum Kursbeginn`;
+  if (alter >= Math.max(...grenzen)) return { ...offen, aktion: "wuerde_markieren", grund: stand };
+  if (alter < Math.min(...grenzen)) return { ...offen, aktion: "nicht_erfuellt", grund: `${stand}, zu jung` };
+  return von(`${stand}, reicht nur für die niedrigere Stufe`);
+}
+
 const deutsch = (datum: string): string => datum.split("-").reverse().join(".");
 
-export function beurteile(offen: Offen, erkannt: Erkannt, kursbeginn: string): Urteil {
+export function beurteile(offen: Offen, erkannt: Erkannt, kursbeginn: string, geburtsdatum: string | null = null): Urteil {
   const ja = (grund: string): Urteil => ({ ...offen, aktion: "wuerde_markieren", grund });
   const nein = (grund: string): Urteil => ({ ...offen, aktion: "nicht_erkannt", grund });
+  if (/mindestalter/i.test(offen.text)) return beurteileAlter(offen, geburtsdatum, kursbeginn);
   if (/erste.?hilfe/i.test(offen.text)) {
     if (!erkannt.ersteHilfeDatum) return nein("kein Erste-Hilfe-Nachweis mit Datum erkannt");
     const grenze = `${Number(kursbeginn.slice(0, 4)) - 2}${kursbeginn.slice(4)}`;

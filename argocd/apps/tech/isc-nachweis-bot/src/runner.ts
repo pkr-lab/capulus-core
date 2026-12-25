@@ -152,7 +152,7 @@ export class NachweisRunner {
     const { anmNr } = zeilen[0]!;
     const stand = await ladeStand(page, this.cfg, seminar.id, anmNr);
     ergebnis.voraussetzungen = [
-      ...stand.offen.map((offen) => beurteile(offen, anmeldung, seminar.beginn)),
+      ...stand.offen.map((offen) => beurteile(offen, anmeldung, seminar.beginn, stand.geburtsdatum)),
       ...stand.abgelehnt.map((o): Urteil => ({ ...o, aktion: "von_hand", grund: "im ISC als nicht erfüllt vermerkt" })),
     ];
     ergebnis.status = "geprueft";
