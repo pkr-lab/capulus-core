@@ -4,7 +4,7 @@ replicaCount: 1
 image:
   repository: ghcr.io/pkr-lab/n8n-custom
   pullPolicy: IfNotPresent
-  tag: "sha-df148b7b"
+  tag: "sha-dca837ad"
 
 nameOverride: ""
 fullnameOverride: ""
