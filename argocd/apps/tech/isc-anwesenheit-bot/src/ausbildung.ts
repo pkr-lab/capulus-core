@@ -5,6 +5,9 @@ import { datumInBerlin, istObjekt } from "./auswertung.js";
 const WOCHENTAGE = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
 export type TerminRegel = { titel: string; stunden: number };
+export type TrainerRegel = { titel: string; trainer: number };
+
+const KEINE_PERSON = /\bi-?pad\b|\bbecken\b/i;
 
 export type AusbildungQuery = {
   jahr: number;
@@ -13,6 +16,7 @@ export type AusbildungQuery = {
   trainingsstunden: Record<string, number>;
   fachbereiche: string[];
   terminStunden: TerminRegel[];
+  kursTrainer: TrainerRegel[];
 };
 
 export type SeminarEintrag = {
@@ -26,9 +30,9 @@ export type SeminarEintrag = {
   bis: string;
 };
 
-export type Trainingstag = { wochentag: number; name: string; termine: number; stundenJeTermin: number | null; stunden: number | null };
+export type Trainingstag = { wochentag: number; name: string; termine: number; stundenJeTermin: number | null; stunden: number | null; trainer: number; trainerStunden: number | null };
 
-export type Training = { minAnwesende: number; tage: Trainingstag[]; termine: number; stunden: number; zuWenige: number };
+export type Training = { minAnwesende: number; tage: Trainingstag[]; termine: number; stunden: number; trainerStunden: number; zuWenige: number };
 
 export type Seminar = {
   id: string;
@@ -38,6 +42,8 @@ export type Seminar = {
   termine: number;
   stundenJeTermin: number | null;
   stunden: number | null;
+  trainer: number | null;
+  trainerStunden: number | null;
 };
 
 const runde = (zahl: number): number => Math.round(zahl * 100) / 100;
@@ -72,6 +78,14 @@ export function parseAusbildungQuery(body: unknown, jetzt: Date = new Date()): A
     fehler.push("terminStunden muss eine Liste aus titel und stunden sein");
   }
 
+  const kursTrainer = body.kursTrainer ?? [];
+  if (
+    !Array.isArray(kursTrainer) ||
+    !kursTrainer.every((r) => istObjekt(r) && typeof r.titel === "string" && r.titel.trim() !== "" && Number.isInteger(r.trainer) && (r.trainer as number) > 0)
+  ) {
+    fehler.push("kursTrainer muss eine Liste aus titel und trainer sein");
+  }
+
   if (fehler.length > 0) throw new ValidationError("Ungültige Abfrage für /ausbildungsstunden", fehler);
   return {
     jahr: jahr as number,
@@ -80,6 +94,7 @@ export function parseAusbildungQuery(body: unknown, jetzt: Date = new Date()): A
     trainingsstunden: trainingsstunden as Record<string, number>,
     fachbereiche: fachbereiche as string[],
     terminStunden: terminStunden as TerminRegel[],
+    kursTrainer: kursTrainer as TrainerRegel[],
   };
 }
 
@@ -91,20 +106,28 @@ export function zeitraum(query: AusbildungQuery): { von: string; bis: string } {
 export function training(gruppen: unknown[], query: AusbildungQuery): Training {
   const { von, bis } = zeitraum(query);
   const anwesende = new Map<string, Set<number>>();
+  const trainerJeTag = new Map<string, Set<number>>();
   for (const gruppe of gruppen) {
     if (!istObjekt(gruppe)) continue;
-    for (const person of [gruppe.teilnehmer, gruppe.trainer].flatMap((liste) => (Array.isArray(liste) ? liste : []))) {
+    const beteiligte = [
+      [gruppe.teilnehmer, false],
+      [gruppe.trainer, true],
+    ].flatMap(([liste, istTrainer]) => (Array.isArray(liste) ? liste.map((person: unknown) => [person, istTrainer] as const) : []));
+    for (const [person, istTrainer] of beteiligte) {
       if (!istObjekt(person) || typeof person.personUid !== "number" || !istObjekt(person.anwesenheiten)) continue;
+      if (KEINE_PERSON.test(`${String(person.vorname ?? "")} ${String(person.nachname ?? "")}`)) continue;
       for (const [start, eintrag] of Object.entries(person.anwesenheiten)) {
         if (!istObjekt(eintrag) || eintrag.status !== "A" || !Number.isFinite(Number(start))) continue;
         const tag = datumInBerlin(Number(start));
         if (tag < von || tag > bis) continue;
         anwesende.set(tag, (anwesende.get(tag) ?? new Set<number>()).add(person.personUid));
+        if (istTrainer) trainerJeTag.set(tag, (trainerJeTag.get(tag) ?? new Set<number>()).add(person.personUid));
       }
     }
   }
 
   const jeWochentag = new Map<number, number>(Object.keys(query.trainingsstunden).map((tag) => [Number(tag), 0]));
+  const trainerJeWochentag = new Map<number, number>();
   let zuWenige = 0;
   for (const [tag, personen] of anwesende) {
     if (personen.size < query.minAnwesende) {
@@ -113,18 +136,22 @@ export function training(gruppen: unknown[], query: AusbildungQuery): Training {
     }
     const wochentag = new Date(`${tag}T00:00:00Z`).getUTCDay();
     jeWochentag.set(wochentag, (jeWochentag.get(wochentag) ?? 0) + 1);
+    trainerJeWochentag.set(wochentag, (trainerJeWochentag.get(wochentag) ?? 0) + (trainerJeTag.get(tag)?.size ?? 0));
   }
 
   const tage = [...jeWochentag]
     .sort(([a], [b]) => a - b)
     .map(([wochentag, termine]): Trainingstag => {
       const stundenJeTermin = query.trainingsstunden[String(wochentag)] ?? null;
+      const trainer = trainerJeWochentag.get(wochentag) ?? 0;
       return {
         wochentag,
         name: WOCHENTAGE[wochentag] ?? "",
         termine,
         stundenJeTermin,
         stunden: stundenJeTermin === null ? null : runde(termine * stundenJeTermin),
+        trainer,
+        trainerStunden: stundenJeTermin === null ? null : runde(trainer * stundenJeTermin),
       };
     });
   return {
@@ -132,6 +159,7 @@ export function training(gruppen: unknown[], query: AusbildungQuery): Training {
     tage,
     termine: tage.reduce((summe, t) => summe + t.termine, 0),
     stunden: runde(tage.reduce((summe, t) => summe + (t.stunden ?? 0), 0)),
+    trainerStunden: runde(tage.reduce((summe, t) => summe + (t.trainerStunden ?? 0), 0)),
     zuWenige,
   };
 }
@@ -180,9 +208,13 @@ function uhrzeit(text: string): number | null {
   return treffer ? Number(treffer[1]) + Number(treffer[2]) / 60 : null;
 }
 
-export function stundenJeTermin(seminar: SeminarEintrag, regeln: TerminRegel[]): number | null {
+function passendeRegel<T extends { titel: string }>(seminar: SeminarEintrag, regeln: T[]): T | undefined {
   const titel = seminar.titel.toLocaleLowerCase("de-DE");
-  const regel = regeln.find((r) => titel.includes(r.titel.trim().toLocaleLowerCase("de-DE")));
+  return regeln.find((r) => titel.includes(r.titel.trim().toLocaleLowerCase("de-DE")));
+}
+
+export function stundenJeTermin(seminar: SeminarEintrag, regeln: TerminRegel[]): number | null {
+  const regel = passendeRegel(seminar, regeln);
   if (regel) return regel.stunden;
   const von = uhrzeit(seminar.von);
   const bis = uhrzeit(seminar.bis);
@@ -201,6 +233,8 @@ export function werteSeminarAus(eintrag: SeminarEintrag, daten: string[], query:
   const termine = daten.filter((tag) => tag >= von && tag <= bis).length;
   if (daten.length > 0 && termine === 0) return null;
   const jeTermin = stundenJeTermin(eintrag, query.terminStunden);
+  const stunden = jeTermin === null || termine === 0 ? null : runde(termine * jeTermin);
+  const trainer = passendeRegel(eintrag, query.kursTrainer)?.trainer ?? null;
   return {
     id: eintrag.id,
     titel: eintrag.titel,
@@ -208,7 +242,9 @@ export function werteSeminarAus(eintrag: SeminarEintrag, daten: string[], query:
     beginn: eintrag.beginn,
     termine,
     stundenJeTermin: jeTermin,
-    stunden: jeTermin === null || termine === 0 ? null : runde(termine * jeTermin),
+    stunden,
+    trainer,
+    trainerStunden: stunden === null || trainer === null ? null : runde(stunden * trainer),
   };
 }
 
@@ -220,6 +256,10 @@ export function summen(trainingsteil: Training, seminare: Seminar[]) {
     gesamt: runde(trainingsteil.stunden + seminarStunden),
     seminare: seminare.length,
     seminarTermine: seminare.reduce((summe, s) => summe + s.termine, 0),
+    trainingTrainerStunden: trainingsteil.trainerStunden,
+    seminarTrainerStunden: runde(seminare.reduce((summe, s) => summe + (s.trainerStunden ?? 0), 0)),
+    trainerStunden: runde(trainingsteil.trainerStunden + seminare.reduce((summe, s) => summe + (s.trainerStunden ?? 0), 0)),
+    ohneTrainer: seminare.filter((s) => s.trainer === null).length,
     ohneStunden: seminare.filter((s) => s.stunden === null).length,
   };
 }

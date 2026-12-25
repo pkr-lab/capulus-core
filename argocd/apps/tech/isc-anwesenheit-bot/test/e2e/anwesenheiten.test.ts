@@ -7,7 +7,7 @@ import { Logger, RunLock } from "../../src/basis.js";
 import { startMockIsc, OTHER_EDV, type MockOptions } from "../../../isc-news-bot/test/fixtures/mock-isc.js";
 import { browserAvailable } from "../../../isc-news-bot/test/fixtures/browser.js";
 import { testConfig } from "../fixtures/config.js";
-import { ID_DOPPELT, ID_ERIKA, ID_KEINER, ID_MAX, ID_MITGLIED, MOCK_GRUPPEN, MOCK_TEILNEHMER } from "../fixtures/training.js";
+import { ID_DOPPELT, ID_ERIKA, ID_KEINER, ID_MAX, ID_MITGLIED, MOCK_GRUPPEN, MOCK_TEILNEHMER, ts } from "../fixtures/training.js";
 
 const silent = new Logger(true);
 const RUN_TIMEOUT = 180_000;
@@ -143,7 +143,10 @@ test("POST /ausbildungsstunden: Trainingstage und Seminartermine", { timeout: RU
     { ...SEMINAR, id: 5, titel: "Abgesagt", start: "2026-05-01", ende_anzeige: "2026-05-01", status_text: "abgesagt" },
   ];
   const seminarTermine = { "1": ["11.01.2026", "18.01.2026"], "2": ["14.03.2026", "15.03.2026"], "3": ["08.09.2026", "15.09.2026"] };
-  await withServer({ trainingTeilnehmer: MOCK_TEILNEHMER, trainingGruppen: MOCK_GRUPPEN, seminarListe, seminarTermine }, async (base) => {
+  const ipad = { id: 90, personUid: 90, vorname: "Hallenbad", nachname: "IPad 1", anwesenheiten: { [ts("2026-12-10")]: { status: "A" } } };
+  const trainer = { id: 91, personUid: 91, vorname: "Tina", nachname: "Trainerin", anwesenheiten: { [ts("2026-12-10")]: { status: "A" } } };
+  const gruppen = [...MOCK_GRUPPEN, { id: 3, gldid: 1, name: "Gruppe C", termine: [], teilnehmer: [], trainer: [ipad, trainer] }];
+  await withServer({ trainingTeilnehmer: MOCK_TEILNEHMER, trainingGruppen: gruppen, seminarListe, seminarTermine }, async (base) => {
     const abfrage = (body: unknown) => fetch(`${base}/ausbildungsstunden`, { method: "POST", headers: AUTH, body: JSON.stringify(body) });
     assert.equal((await abfrage({ jahr: 2026 })).status, 400);
     const response = await abfrage({
@@ -151,12 +154,16 @@ test("POST /ausbildungsstunden: Trainingstage und Seminartermine", { timeout: RU
       trainingsstunden: { "2": 1, "4": 2 },
       fachbereiche: ["Ausbildung", "Rettungsschwimmen"],
       terminStunden: [{ titel: "Erwachsenenschwimmkurs", stunden: 2.5 }],
+      kursTrainer: [
+        { titel: "Erwachsenenschwimmkurs", trainer: 4 },
+        { titel: "Crashkurs", trainer: 3 },
+      ],
     });
     assert.equal(response.status, 200);
     const payload = (await response.json()) as {
       training: { tage: Array<{ name: string; termine: number; stunden: number }>; stunden: number; zuWenige: number };
       seminare: Array<{ id: string; termine: number; stunden: number | null }>;
-      summe: { seminarStunden: number; gesamt: number; ohneStunden: number };
+      summe: { seminarStunden: number; gesamt: number; ohneStunden: number; seminarTrainerStunden: number; trainingTrainerStunden: number; ohneTrainer: number };
     };
     assert.deepEqual(
       payload.training.tage.map((tag) => [tag.name, tag.termine, tag.stunden]),
@@ -170,5 +177,8 @@ test("POST /ausbildungsstunden: Trainingstage und Seminartermine", { timeout: RU
     assert.equal(payload.summe.seminarStunden, 15.5);
     assert.equal(payload.summe.gesamt, 19.5);
     assert.equal(payload.summe.ohneStunden, 1);
+    assert.equal(payload.summe.seminarTrainerStunden, 51.5);
+    assert.equal(payload.summe.trainingTrainerStunden, 2);
+    assert.equal(payload.summe.ohneTrainer, 1);
   });
 });
