@@ -71,3 +71,12 @@ test("Nur lesende Anfragen sind erlaubt", () => {
   for (const methode of ["POST", "PUT", "DELETE", "PATCH"]) assert.equal(istLesend(methode, "https://dlrg.net/apps/seminar"), false);
   assert.equal(istLesend("GET", "https://dlrg.net/apps/seminar?page=planung&actionMain=copyToNextWeek&quellid=1"), false);
 });
+
+test("Abgerechnet werden nur die vollständigen Rollennamen", () => {
+  for (const rolle of ["Teilnehmender", "Mitglied DLRG Andernach e. V.", "Einsatzgruppen-/JET-/Riegenleitermitglied"]) {
+    assert.equal(plan({ rolle }, jetzt(2026, 11, 10)).aktion, "rechnung_und_bestaetigung", rolle);
+  }
+  for (const rolle of ["Einsatzgruppen-Gast", "Mitglied DLRG Andernach (Gast)", "Leiter"]) {
+    assert.equal(plan({ rolle }, jetzt(2026, 11, 10)).aktion, "keine", rolle);
+  }
+});

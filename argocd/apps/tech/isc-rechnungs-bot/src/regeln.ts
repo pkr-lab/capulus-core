@@ -4,6 +4,7 @@ export type IscGebuehr = {
   vergleich: number | undefined;
   wert: string;
   reihenfolge: number;
+  abbruch: boolean;
 };
 
 export type IscRegeln = { gebuehren: IscGebuehr[]; rollen: Record<string, string> };
@@ -31,7 +32,7 @@ export function parseIscGebuehren(text: string | undefined): IscGebuehr[] | unde
     const bezeichnung = String(zeile?.bezeichnung ?? "").trim();
     const modus = String(zeile?.zuweisungModusShortText ?? "").trim().toLowerCase();
     if (!bezeichnung || !modus) return undefined;
-    gebuehren.push({ bezeichnung, modus, vergleich: zahl(zeile.vergleichswertId1), wert: String(zeile.wert1 ?? ""), reihenfolge: zahl(zeile.reihenfolgePruefung) ?? 0 });
+    gebuehren.push({ bezeichnung, modus, vergleich: zahl(zeile.vergleichswertId1), wert: String(zeile.wert1 ?? ""), reihenfolge: zahl(zeile.reihenfolgePruefung) ?? 0, abbruch: zeile.abbruch !== false });
   }
   return gebuehren;
 }
@@ -47,8 +48,9 @@ export function waehleNachIscRegeln(regeln: IscRegeln, rolle: string, angeboten:
   if (bedingt.some((g) => g.vergleich !== VERGLEICH_ROLLE && g.vergleich !== VERGLEICH_SONST)) {
     return { grund: "Gebührenregel im ISC kann der Bot nicht auswerten" };
   }
-  const treffer =
-    bedingt.find((g) => g.vergleich === VERGLEICH_ROLLE && rollenId !== undefined && g.wert === rollenId) ?? bedingt.find((g) => g.vergleich === VERGLEICH_SONST);
+  const nachRolle = bedingt.filter((g) => g.vergleich === VERGLEICH_ROLLE && rollenId !== undefined && g.wert === rollenId);
+  if (nachRolle.length > 1 && !nachRolle[0]?.abbruch) return { grund: "mehrere Gebührenregeln im ISC greifen" };
+  const treffer = nachRolle[0] ?? bedingt.find((g) => g.vergleich === VERGLEICH_SONST);
   const gewaehlt = treffer ? [...immer, treffer] : immer;
   if (gewaehlt.length !== 1 || !gewaehlt[0]) {
     return { grund: gewaehlt.length === 0 ? `keine Gebührenregel im ISC greift für Rolle ${rolle}` : "mehrere Gebührenregeln im ISC greifen" };
