@@ -180,3 +180,23 @@ test("Automatik bricht beim ersten Problem ab", { timeout: RUN_TIMEOUT }, async 
     assert.equal(mock.personen.length, personen.length);
   });
 });
+
+for (const [titel, adresse, status] of [
+  ["Gleiche Anschrift in anderer Schreibweise verhindert das Löschen nicht", "Robert-Koch Straße 10", "zusammengefuehrt"],
+  ["Eine andere Anschrift, die am Duplikat hängt, verhindert das Löschen", "Ringstraße 1", "teilweise"],
+] as const) {
+  test(titel, { timeout: RUN_TIMEOUT }, async (t) => {
+    if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+    const personen = paar(
+      { wohnort: "Robert-Koch-Straße 10", felder: { mitgliedschaft: [EIGENE], adresse: ["Robert-Koch-Straße 10"] } },
+      { wohnort: adresse, felder: { adresse: [adresse] }, bleibt: [adresse] },
+    );
+    await mitMock(personen, async (runner, mock) => {
+      const probe = await runner.zusammenfuehren({ original: "100", duplikat: "200", testlauf: true, stand: undefined });
+      assert.ok(probe.ok && probe.status === "geplant");
+      const echt = await runner.zusammenfuehren({ original: "100", duplikat: "200", testlauf: false, stand: probe.stand });
+      assert.equal(echt.ok && echt.status, status);
+      assert.equal(mock.personen.some((p) => p.id === "200"), status === "teilweise");
+    });
+  });
+}
