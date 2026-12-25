@@ -35,7 +35,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = {\n  testJahr: 0,\n  mailAn: 'peter.kretzer@dlrg.org',\n  teamsChat: 'abzeichen',\n  botUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  minAnwesende: 3,\n  trainingsstunden: { 2: 1, 4: 2 },\n  fachbereiche: ['Ausbildung', 'Rettungsschwimmen'],\n  terminStunden: [\n    { titel: 'Erwachsenenschwimmkurs', stunden: 2.5 }\n  ]\n};\nconst jahrHeute = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', year: 'numeric' }).format(new Date()));\nreturn [{ json: { ...cfg, jahr: cfg.testJahr || jahrHeute - 1 } }];\n"
+        "jsCode": "const cfg = {\n  testJahr: 0,\n  mailAn: 'peter.kretzer@dlrg.org',\n  teamsChat: 'abzeichen',\n  botUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  minAnwesende: 3,\n  trainingsstunden: { 2: 1, 4: 2 },\n  fachbereiche: ['Ausbildung', 'Rettungsschwimmen'],\n  terminStunden: [\n    { titel: 'Erwachsenenschwimmkurs', stunden: 2.5 },\n    { titel: 'Kraulkurs', stunden: 1 },\n    { titel: 'Prüfungskurs', stunden: 1 },\n    { titel: 'DRSA Gold', stunden: 1 },\n    { titel: 'DRSA Bronze/Silber/Gold', stunden: 1 }\n  ]\n};\nconst jahrHeute = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', year: 'numeric' }).format(new Date()));\nreturn [{ json: { ...cfg, jahr: cfg.testJahr || jahrHeute - 1 } }];\n"
       },
       "id": "415cfceb-243c-5507-a397-a71971ebacea",
       "name": "Konfiguration",
