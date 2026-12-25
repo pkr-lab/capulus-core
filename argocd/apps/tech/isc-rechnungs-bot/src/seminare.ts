@@ -11,8 +11,8 @@ export type SeminarListenEintrag = {
 
 export type Fenster = { von: Tag; bis: Tag };
 
-export function fenster(heute: Tag, vorlaufTage: number, horizontTage: number): Fenster {
-  return { von: addTage(heute, vorlaufTage), bis: addTage(heute, horizontTage) };
+export function fenster(heute: Tag, rueckblickTage: number, horizontTage: number): Fenster {
+  return { von: addTage(heute, -rueckblickTage), bis: addTage(heute, horizontTage) };
 }
 
 export function jahreIm({ von, bis }: Fenster): number[] {

@@ -12,7 +12,8 @@ const wahl = (gliederung: string, fachbereich: string) => waehleGebuehr(GEBUEHRE
 test("Einsatzbereiche, auch mit Zusatz (zentral)", () => {
   assert.equal(istEinsatz("Medizin"), true);
   assert.equal(istEinsatz("Wasserrettungsdienst (zentral)"), true);
-  assert.equal(istEinsatz("Erste-Hilfe"), false);
+  assert.equal(istEinsatz("Erste-Hilfe"), true);
+  assert.equal(istEinsatz("Rettungsschwimmen"), false);
   assert.equal(istEinsatz(""), false);
 });
 
@@ -35,6 +36,13 @@ test("Kraulkurs: Gebühren ohne OG-Namen und ohne Teilnahmegebühr", () => {
   assert.equal(waehleGebuehr(kraul, "Boppard e.V.", "Ausbildung").gebuehr, kraul[0]);
   assert.equal(waehleGebuehr(kraul, "", "Medizin").gebuehr, kraul[0]);
   assert.equal(waehleGebuehr([kraul[0] as string], "Andernach e.V.", "Ausbildung").gebuehr, undefined);
+});
+
+test("Erste Hilfe: Riegenleitende sind Einsatzkräfte, Nichtmitglieder bleiben offen", () => {
+  const erste = ["Mitglieder DLRG Landkreis MYK (25,00€)", "Riegenleitende, Wasserrettungsdienst DLRG Andernach e.V. (0,00€)", "Nichtmitglieder (50,00€)"];
+  assert.equal(waehleGebuehr(erste, "Andernach e.V.", "Erste-Hilfe").gebuehr, erste[1]);
+  assert.equal(waehleGebuehr(erste, "Neuwied e.V.", "Erste-Hilfe").gebuehr, undefined);
+  assert.equal(waehleGebuehr(erste, "", "Erste-Hilfe").gebuehr, erste[2]);
 });
 
 test("Gebührenwahl bleibt offen, wenn sie nicht eindeutig ist", () => {

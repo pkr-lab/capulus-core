@@ -31,7 +31,7 @@ function startup(): void {
       port: cfg.port,
       iscBaseUrl: cfg.iscBaseUrl,
       gliederungEdv: cfg.gliederungEdv,
-      vorlaufTage: cfg.vorlaufTage,
+      rueckblickTage: cfg.rueckblickTage,
       horizontTage: cfg.horizontTage,
       modus: cfg.modus,
     });

@@ -1,6 +1,7 @@
 const EINSATZ_BEREICHE = new Set([
   "boot",
   "einsatz",
+  "erste-hilfe",
   "fernerkundung",
   "iuk",
   "katastrophenschutz",
@@ -11,10 +12,11 @@ const EINSATZ_BEREICHE = new Set([
   "wasserrettungsdienst",
 ]);
 
-const EINSATZKRAFT = /(^|[^\p{L}])(RL|EG|JET|Einsatz\p{L}*|Riegenleiter\p{L}*)($|[^\p{L}])/u;
+const EINSATZKRAFT = /(^|[^\p{L}])(RL|EG|JET|Einsatz\p{L}*|Riegenleit\p{L}*)($|[^\p{L}])/u;
 const EINSATZKRAFT_OG = "andernach";
 const TEILNAHMEGEBUEHR = /^teilnahmegebühr$/i;
 const EXTERN = /^externe\b/i;
+const NICHTMITGLIED = /^nichtmitglied/i;
 
 export type GebuehrWahl = { gebuehr?: string; grund: string };
 
@@ -56,6 +58,7 @@ export function waehleGebuehr(gebuehren: string[], gliederung: string, fachberei
   if (passend[0]) return { gebuehr: passend[0], grund: `passend zur Gliederung ${gliederung}` };
   let standard = uebrige.filter((g) => TEILNAHMEGEBUEHR.test(ohneBetrag(g)));
   if (standard.length === 0 && og !== EINSATZKRAFT_OG) standard = uebrige.filter((g) => EXTERN.test(ohneBetrag(g)));
+  if (standard.length === 0 && !og) standard = uebrige.filter((g) => NICHTMITGLIED.test(ohneBetrag(g)));
   if (standard.length !== 1 || !standard[0]) return { grund: "keine Gebühr zugeordnet und keine eindeutige Teilnahmegebühr vorhanden" };
   return { gebuehr: standard[0], grund: gliederung ? `keine Gebühr für Gliederung ${gliederung}` : "keine Gliederung angegeben" };
 }

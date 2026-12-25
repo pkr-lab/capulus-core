@@ -32,13 +32,13 @@ async function laufe(seminare: MockSeminar[], pruefe: (ergebnis: LaufResult, moc
   }
 }
 
-test("Nur Seminare mit Beginn in 14 bis 400 Tagen und mit Anmeldungen werden geöffnet", { timeout: RUN_TIMEOUT }, async (t) => {
+test("Nur Seminare mit Beginn von 14 Tagen zurück bis 400 Tage voraus und mit Anmeldungen werden geöffnet", { timeout: RUN_TIMEOUT }, async (t) => {
   if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
   const tn = [{ vorname: "Daniela" }];
   await laufe(
     [
-      { id: "1", start: "2027-01-07", teilnehmer: tn },
-      { id: "2", start: "2027-01-08", teilnehmer: tn },
+      { id: "1", start: "2026-12-10", teilnehmer: tn },
+      { id: "2", start: "2026-12-11", teilnehmer: tn },
       { id: "3", start: "2028-01-29", teilnehmer: tn },
       { id: "4", start: "2028-01-30", teilnehmer: tn },
       { id: "5", start: "2027-03-01" },
@@ -46,7 +46,7 @@ test("Nur Seminare mit Beginn in 14 bis 400 Tagen und mit Anmeldungen werden ge�
     ],
     (ergebnis, mock) => {
       assert.equal(ergebnis.ok, true, JSON.stringify(ergebnis));
-      assert.equal(ergebnis.von, "08.01.2027");
+      assert.equal(ergebnis.von, "11.12.2026");
       assert.equal(ergebnis.bis, "29.01.2028");
       assert.deepEqual(ergebnis.seminare.map((s) => s.seminarId), ["2", "3"]);
       assert.equal(ergebnis.ohneAnmeldungen, 1);

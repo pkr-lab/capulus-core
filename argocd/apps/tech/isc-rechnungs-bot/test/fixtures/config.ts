@@ -11,7 +11,7 @@ export function testConfig(baseUrl: string, overrides: Partial<Config> = {}): Co
     gliederungEdv: MOCK_EDV,
     modus: "dry",
     statusMail: true,
-    vorlaufTage: 14,
+    rueckblickTage: 14,
     horizontTage: 400,
     faelligVorBeginnTage: 1,
     listeSettleMs: 700,

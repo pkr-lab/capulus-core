@@ -146,7 +146,7 @@ export class RechnungsRunner {
     const blockiert = this.cfg.modus === "dry" ? await sperreSchreibzugriffe(context, this.log) : () => 0;
 
     state.step = "seminare";
-    const zeitraum = fenster(jetzt.tag, this.cfg.vorlaufTage, this.cfg.horizontTage);
+    const zeitraum = fenster(jetzt.tag, this.cfg.rueckblickTage, this.cfg.horizontTage);
     const gewaehlt = waehleSeminare(await ladeSeminarListe(page, this.cfg, jahreIm(zeitraum)), zeitraum);
     const mitAnmeldungen = gewaehlt.filter((eintrag) => eintrag.anmeldungen > 0);
 

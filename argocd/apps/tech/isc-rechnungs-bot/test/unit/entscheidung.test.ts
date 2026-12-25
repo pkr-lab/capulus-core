@@ -57,12 +57,12 @@ test("Vorhandene Rechnung ohne Bestätigung und fehlende Gebühr", () => {
   assert.equal(plan({ rolle: "Gast" }, jetzt(2026, 11, 10)).aktion, "keine");
 });
 
-test("Zeitfenster 14 bis 400 Tage, Jahre und Filter", () => {
+test("Zeitfenster 14 Tage zurück bis 400 Tage voraus, Jahre und Filter", () => {
   const zeitraum = fenster({ j: 2026, m: 12, t: 25 }, 14, 400);
-  assert.deepEqual(zeitraum, { von: { j: 2027, m: 1, t: 8 }, bis: { j: 2028, m: 1, t: 29 } });
-  assert.deepEqual(jahreIm(zeitraum), [2027, 2028]);
+  assert.deepEqual(zeitraum, { von: { j: 2026, m: 12, t: 11 }, bis: { j: 2028, m: 1, t: 29 } });
+  assert.deepEqual(jahreIm(zeitraum), [2026, 2027, 2028]);
   const eintrag = (id: string, beginn: string, status = "aktiv") => ({ id, beginn, status, titel: id, anmeldungen: 1, fachbereich: "Ausbildung" });
-  const gewaehlt = waehleSeminare([eintrag("b", "2028-01-29"), eintrag("a", "2027-01-08"), eintrag("x", "2027-01-07"), eintrag("y", "2028-01-30"), eintrag("z", "2027-05-01", "abgesagt")], zeitraum);
+  const gewaehlt = waehleSeminare([eintrag("b", "2028-01-29"), eintrag("a", "2026-12-11"), eintrag("x", "2026-12-10"), eintrag("y", "2028-01-30"), eintrag("z", "2027-05-01", "abgesagt")], zeitraum);
   assert.deepEqual(gewaehlt.map((e) => e.id), ["a", "b"]);
 });
 
