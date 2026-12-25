@@ -1,0 +1,553 @@
+{
+  "id": "04pFlPivyZu4jqFN",
+  "active": false,
+  "name": "Zammad: ISC-Auskunft ergänzen",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "112bea1c-82e4-5253-aeb3-44e55c9663cf",
+      "name": "Vom Ticket-Workflow aufgerufen",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "entwurf-ergaenzen",
+              "name": "entwurfErgaenzen",
+              "type": "boolean",
+              "value": false
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "08b23cf7-4581-55a8-813e-bc514464fb89",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const mail = JSON.parse(Buffer.from($('Vom Ticket-Workflow aufgerufen').first().json.payloadB64, 'base64').toString('utf8'));\nreturn [{ json: { b64: Buffer.from(JSON.stringify(mail), 'utf8').toString('base64') } }];"
+      },
+      "id": "a9f7bc46-0d59-5680-8286-e271d725af40",
+      "name": "Mail kodieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "executeOnce": false,
+        "command": "=printf %s '{{ $json.b64 }}' | base64 -d | OLLAMA_MANDANT=dlrg node /opt/ollama-pc/cli.js auskunft"
+      },
+      "id": "84462e60-f3af-5676-b694-999d6ad171ef",
+      "name": "Statusfrage erkennen",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const lies = (s) => { try { return JSON.parse(String(s || '').trim().split('\\n').pop()); } catch (e) { return null; } };\nconst r = lies($input.first().json.stdout);\nif (!r || !r.ok || !r.frage) return [];\nreturn [{ json: { anfrage: { email: r.email, personen: r.personen } } }];"
+      },
+      "id": "35f6a071-9907-5e33-9b53-54abd8321258",
+      "name": "Nur Statusfragen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://isc-auskunft-bot.isc-auskunft-bot.svc.cluster.local:8080/auskunft",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.anfrage) }}",
+        "options": {
+          "timeout": 660000
+        }
+      },
+      "id": "0943e7fb-69dc-515d-8b11-6775537f0cdc",
+      "name": "Im ISC nachschlagen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "ISC-Auskunft-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { b64: Buffer.from(JSON.stringify({ anfrage: $('Nur Statusfragen').first().json.anfrage, ergebnis: $input.first().json }), 'utf8').toString('base64') } }];"
+      },
+      "id": "3ea197b7-b786-5aa3-892a-f8506cca2582",
+      "name": "Ergebnis kodieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "executeOnce": false,
+        "command": "=printf %s '{{ $json.b64 }}' | base64 -d | node /opt/ollama-pc/cli.js auskunft-text"
+      },
+      "id": "c1b02151-f669-5d9a-b2d0-90937a7c64a7",
+      "name": "Ergebnis aufbereiten",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const lies = (s) => { try { return JSON.parse(String(s || '').trim().split('\\n').pop()); } catch (e) { return null; } };\nconst r = lies($input.first().json.stdout);\nif (!r || !r.ok) throw new Error('ISC-Auskunft: Ergebnis nicht lesbar');\nreturn [{ json: r }];"
+      },
+      "id": "6bc530db-de26-5ffe-a928-c2e94181bb10",
+      "name": "Ergebnis lesen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ticket.emue365.de/api/v1/ticket_articles",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ticket_id: $('Vom Ticket-Workflow aufgerufen').first().json.ticketId, type: 'note', sender: 'Agent', internal: true, content_type: 'text/html', body: $json.notizHtml }) }}",
+        "options": {}
+      },
+      "id": "4f54f144-091f-5f6b-956a-f15a6ab70478",
+      "name": "Interne Notiz speichern",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "DYSeqKzcJFVzUL04",
+          "name": "Zammad ticket.emue365 API-Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ergaenzen",
+              "leftValue": "={{ $('Konfiguration').first().json.entwurfErgaenzen === true && $('Ergebnis lesen').first().json.ergaenzen === true && !($('Vom Ticket-Workflow aufgerufen').first().json.anhaenge || []).length }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fa6d49d5-5b1c-566d-92dd-2dd25a0bdc0e",
+      "name": "Entwurf ergänzen?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const mail = JSON.parse(Buffer.from($('Vom Ticket-Workflow aufgerufen').first().json.payloadB64, 'base64').toString('utf8'));\nmail.context = [mail.context, $('Ergebnis lesen').first().json.kontext].filter(Boolean).join('\\n\\n');\nreturn [{ json: { b64: Buffer.from(JSON.stringify(mail), 'utf8').toString('base64') } }];"
+      },
+      "id": "bee2a839-2030-53bb-83d4-2c0d5a241908",
+      "name": "Zusatzkontext kodieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "executeOnce": false,
+        "command": "=printf %s '{{ $json.b64 }}' | base64 -d | OLLAMA_MANDANT=dlrg node /opt/ollama-pc/cli.js chat"
+      },
+      "id": "9c8d2181-cd24-50bc-91cc-c8eadb683985",
+      "name": "Antwort mit ISC-Stand",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://ticket.emue365.de/api/v1/tickets/' + $('Vom Ticket-Workflow aufgerufen').first().json.ticketId + '/shared_draft' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "33b7392f-2492-5e02-b914-47225e12a560",
+      "name": "Shared Draft lesen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "DYSeqKzcJFVzUL04",
+          "name": "Zammad ticket.emue365 API-Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const lies = (s) => { try { return JSON.parse(String(s || '').trim().split('\\n').pop()); } catch (e) { return null; } };\nconst antwort = lies($('Antwort mit ISC-Stand').first().json.stdout);\nreturn [{ json: { b64: Buffer.from(JSON.stringify({ draft: $input.first().json, entwurfHtml: $('Vom Ticket-Workflow aufgerufen').first().json.entwurfHtml, abschnitt: $('Ergebnis lesen').first().json.abschnitt, antwort: antwort && antwort.ok ? antwort.reply : '' }), 'utf8').toString('base64') } }];"
+      },
+      "id": "212d86c0-8a10-5b03-9bef-353e7fc4233e",
+      "name": "Entwurf kodieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "executeOnce": false,
+        "command": "=printf %s '{{ $json.b64 }}' | base64 -d | node /opt/ollama-pc/cli.js auskunft-entwurf"
+      },
+      "id": "def6d769-ca41-5845-8d97-6d4e9734c6e9",
+      "name": "Entwurf zusammensetzen",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const lies = (s) => { try { return JSON.parse(String(s || '').trim().split('\\n').pop()); } catch (e) { return null; } };\nconst r = lies($input.first().json.stdout);\nif (!r || !r.ok || !r.ersetzen) return [];\nreturn [{ json: { new_article: r.new_article, group_id: $('Vom Ticket-Workflow aufgerufen').first().json.groupId } }];"
+      },
+      "id": "785c07d8-c08a-5a1d-8754-23b7cedd3a9f",
+      "name": "Nur unveränderte Entwürfe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'https://ticket.emue365.de/api/v1/tickets/' + $('Vom Ticket-Workflow aufgerufen').first().json.ticketId + '/shared_draft' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ new_article: $json.new_article, ticket_attributes: { group_id: $json.group_id } }) }}",
+        "options": {}
+      },
+      "id": "4fac80f3-28e9-5153-8f16-f36e66f48b40",
+      "name": "Shared Draft ersetzen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3740,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "DYSeqKzcJFVzUL04",
+          "name": "Zammad ticket.emue365 API-Token"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Vom Ticket-Workflow aufgerufen": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Mail kodieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail kodieren": {
+      "main": [
+        [
+          {
+            "node": "Statusfrage erkennen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Statusfrage erkennen": {
+      "main": [
+        [
+          {
+            "node": "Nur Statusfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nur Statusfragen": {
+      "main": [
+        [
+          {
+            "node": "Im ISC nachschlagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Im ISC nachschlagen": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis kodieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis kodieren": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis aufbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis aufbereiten": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis lesen": {
+      "main": [
+        [
+          {
+            "node": "Interne Notiz speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interne Notiz speichern": {
+      "main": [
+        [
+          {
+            "node": "Entwurf ergänzen?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entwurf ergänzen?": {
+      "main": [
+        [
+          {
+            "node": "Zusatzkontext kodieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zusatzkontext kodieren": {
+      "main": [
+        [
+          {
+            "node": "Antwort mit ISC-Stand",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Antwort mit ISC-Stand": {
+      "main": [
+        [
+          {
+            "node": "Shared Draft lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shared Draft lesen": {
+      "main": [
+        [
+          {
+            "node": "Entwurf kodieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entwurf kodieren": {
+      "main": [
+        [
+          {
+            "node": "Entwurf zusammensetzen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entwurf zusammensetzen": {
+      "main": [
+        [
+          {
+            "node": "Nur unveränderte Entwürfe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nur unveränderte Entwürfe": {
+      "main": [
+        [
+          {
+            "node": "Shared Draft ersetzen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "pinData": {}
+}

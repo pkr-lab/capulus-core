@@ -239,6 +239,31 @@ jobs:
       - name: Typecheck, Unit- und Mock-Tests (kein Zugriff auf das echte ISC)
         run: npm test
 
+  isc-auskunft-bot:
+    name: isc-auskunft-bot (typecheck, unit und Mock-Tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: argocd/apps/tech/isc-auskunft-bot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Playwright-Chromium installieren
+        run: npx playwright install --with-deps chromium
+
+      - name: Typecheck, Unit- und Mock-Tests (kein Zugriff auf das echte ISC)
+        run: npm test
+
   isc-abzeichen-bot:
     name: isc-abzeichen-bot (typecheck, unit und Mock-Tests)
     runs-on: ubuntu-latest

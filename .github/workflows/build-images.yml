@@ -39,6 +39,13 @@ on:
       - "argocd/apps/tech/isc-rechnungs-bot/tsconfig.json"
       - "argocd/apps/tech/isc-rechnungs-bot/src/**"
       - "argocd/apps/tech/isc-rechnungs-bot/test/**"
+      - "argocd/apps/tech/isc-auskunft-bot/Dockerfile"
+      - "argocd/apps/tech/isc-auskunft-bot/Dockerfile.dockerignore"
+      - "argocd/apps/tech/isc-auskunft-bot/package.json"
+      - "argocd/apps/tech/isc-auskunft-bot/package-lock.json"
+      - "argocd/apps/tech/isc-auskunft-bot/tsconfig.json"
+      - "argocd/apps/tech/isc-auskunft-bot/src/**"
+      - "argocd/apps/tech/isc-auskunft-bot/test/**"
       - "argocd/apps/tech/isc-rechnungs-bot/scripts/**"
       - "argocd/apps/tech/isc-abzeichen-bot/Dockerfile"
       - "argocd/apps/tech/isc-abzeichen-bot/Dockerfile.dockerignore"
@@ -92,6 +99,13 @@ on:
       - "argocd/apps/tech/isc-rechnungs-bot/tsconfig.json"
       - "argocd/apps/tech/isc-rechnungs-bot/src/**"
       - "argocd/apps/tech/isc-rechnungs-bot/test/**"
+      - "argocd/apps/tech/isc-auskunft-bot/Dockerfile"
+      - "argocd/apps/tech/isc-auskunft-bot/Dockerfile.dockerignore"
+      - "argocd/apps/tech/isc-auskunft-bot/package.json"
+      - "argocd/apps/tech/isc-auskunft-bot/package-lock.json"
+      - "argocd/apps/tech/isc-auskunft-bot/tsconfig.json"
+      - "argocd/apps/tech/isc-auskunft-bot/src/**"
+      - "argocd/apps/tech/isc-auskunft-bot/test/**"
       - "argocd/apps/tech/isc-rechnungs-bot/scripts/**"
       - "argocd/apps/tech/isc-abzeichen-bot/Dockerfile"
       - "argocd/apps/tech/isc-abzeichen-bot/Dockerfile.dockerignore"
@@ -112,7 +126,7 @@ on:
       app:
         description: "App neu bauen (all = alle drei, z.B. nach einem reinen Base-Image-Update ohne Dateiänderung)"
         type: choice
-        options: [all, carplay-api, ticket-gate, n8n, isc-news-bot, isc-manager-bot, isc-rechnungs-bot, isc-abzeichen-bot, isc-anwesenheit-bot, alert-caller]
+        options: [all, carplay-api, ticket-gate, n8n, isc-news-bot, isc-manager-bot, isc-rechnungs-bot, isc-abzeichen-bot, isc-anwesenheit-bot, isc-auskunft-bot, alert-caller]
         default: all
 
 permissions:
@@ -167,6 +181,13 @@ jobs:
             values: argocd/apps/tech/isc-rechnungs-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-rechnungs-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-rechnungs-bot
+          - app: isc-auskunft-bot
+            path: argocd/apps/tech/isc-auskunft-bot
+            context: argocd/apps/tech
+            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test
+            values: argocd/apps/tech/isc-auskunft-bot/values.yaml
+            dockerfile: argocd/apps/tech/isc-auskunft-bot/Dockerfile
+            image: ghcr.io/pkr-lab/isc-auskunft-bot
           - app: isc-abzeichen-bot
             path: argocd/apps/tech/isc-abzeichen-bot
             context: argocd/apps/tech

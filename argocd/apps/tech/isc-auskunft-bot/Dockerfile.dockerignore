@@ -1,0 +1,9 @@
+*
+!isc-auskunft-bot/package.json
+!isc-auskunft-bot/package-lock.json
+!isc-auskunft-bot/tsconfig.json
+!isc-auskunft-bot/src
+!isc-auskunft-bot/test
+!isc-news-bot/package.json
+!isc-news-bot/src
+!isc-news-bot/test

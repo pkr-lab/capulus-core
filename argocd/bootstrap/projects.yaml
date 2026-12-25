@@ -63,6 +63,8 @@ spec:
     - server: https://kubernetes.default.svc
       namespace: isc-rechnungs-bot
     - server: https://kubernetes.default.svc
+      namespace: isc-auskunft-bot
+    - server: https://kubernetes.default.svc
       namespace: isc-abzeichen-bot
     - server: https://kubernetes.default.svc
       namespace: isc-anwesenheit-bot
