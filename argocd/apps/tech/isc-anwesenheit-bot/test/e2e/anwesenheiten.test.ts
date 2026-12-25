@@ -130,3 +130,45 @@ test("POST /anwesenheiten: fehlt die Teilnehmertabelle, kommt FORM_CHANGED im Sc
     assert.equal(payload.step, "ansicht");
   });
 });
+
+const SEMINAR = { status_text: "aktiv", von: "08:30:00", bis: "00:00:00", fachbereich: "Ausbildung" };
+
+test("POST /ausbildungsstunden: Trainingstage und Seminartermine", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const seminarListe = [
+    { ...SEMINAR, id: 1, titel: "Erwachsenenschwimmkurs ESK 1", start: "2026-01-11", ende_anzeige: "2026-01-18" },
+    { ...SEMINAR, id: 2, titel: "Crashkurs", start: "2026-03-14", ende_anzeige: "2026-03-15", fachbereich: "Rettungsschwimmen", von: "07:45:00", bis: "13:00:00" },
+    { ...SEMINAR, id: 3, titel: "Kraulkurs", start: "2026-09-08", ende_anzeige: "2026-09-15" },
+    { ...SEMINAR, id: 4, titel: "Erste-Hilfe-Lehrgang", start: "2026-05-01", ende_anzeige: "2026-05-01", fachbereich: "Erste-Hilfe" },
+    { ...SEMINAR, id: 5, titel: "Abgesagt", start: "2026-05-01", ende_anzeige: "2026-05-01", status_text: "abgesagt" },
+  ];
+  const seminarTermine = { "1": ["11.01.2026", "18.01.2026"], "2": ["14.03.2026", "15.03.2026"], "3": ["08.09.2026", "15.09.2026"] };
+  await withServer({ trainingTeilnehmer: MOCK_TEILNEHMER, trainingGruppen: MOCK_GRUPPEN, seminarListe, seminarTermine }, async (base) => {
+    const abfrage = (body: unknown) => fetch(`${base}/ausbildungsstunden`, { method: "POST", headers: AUTH, body: JSON.stringify(body) });
+    assert.equal((await abfrage({ jahr: 2026 })).status, 400);
+    const response = await abfrage({
+      jahr: 2026,
+      trainingsstunden: { "2": 1, "4": 2 },
+      fachbereiche: ["Ausbildung", "Rettungsschwimmen"],
+      terminStunden: [{ titel: "Erwachsenenschwimmkurs", stunden: 2.5 }],
+    });
+    assert.equal(response.status, 200);
+    const payload = (await response.json()) as {
+      training: { tage: Array<{ name: string; termine: number; stunden: number }>; stunden: number; zuWenige: number };
+      seminare: Array<{ id: string; termine: number; stunden: number | null }>;
+      summe: { seminarStunden: number; gesamt: number; ohneStunden: number };
+    };
+    assert.deepEqual(
+      payload.training.tage.map((tag) => [tag.name, tag.termine, tag.stunden]),
+      [["Dienstag", 0, 0], ["Donnerstag", 2, 4]],
+    );
+    assert.equal(payload.training.zuWenige, 2);
+    assert.deepEqual(
+      payload.seminare.map((s) => [s.id, s.termine, s.stunden]),
+      [["1", 2, 5], ["2", 2, 10.5], ["3", 2, null]],
+    );
+    assert.equal(payload.summe.seminarStunden, 15.5);
+    assert.equal(payload.summe.gesamt, 19.5);
+    assert.equal(payload.summe.ohneStunden, 1);
+  });
+});
