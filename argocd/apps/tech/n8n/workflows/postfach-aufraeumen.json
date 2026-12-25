@@ -1,0 +1,207 @@
+{
+  "name": "Postfach: Gelesenes aufräumen",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 2,
+              "triggerAtDay": [
+                0
+              ],
+              "triggerAtHour": 4,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "d4c09151-e064-5590-9430-c4a858eb73d8",
+      "name": "Alle 14 Tage",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "coreImapAccount",
+        "resource": "mailbox",
+        "operation": "loadMailboxList"
+      },
+      "id": "62c8f0f9-2b51-5ac6-8215-669df0ca1a7a",
+      "name": "Ordner auflisten",
+      "type": "n8n-nodes-imap.imap",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "imap": {
+          "id": "pWlRjzswA4IeR0IW",
+          "name": "Netcup Automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const alle = $input.all().map((e) => String(e.json.path || '')).filter(Boolean);\nconst letzter = (pfad) => pfad.split(/[\\/.]/).pop().toLowerCase();\nconst papierkorb = alle.find((p) => ['trash', 'papierkorb', 'deleted items', 'deleted messages', 'gelöschte elemente'].includes(letzter(p)));\nif (!papierkorb) throw new Error('Kein Papierkorb gefunden, es wird nichts verschoben. Ordner: ' + alle.join(', '));\nconst tabu = ['nachweise', 'drafts', 'entwürfe'];\nreturn alle\n  .filter((p) => p !== papierkorb && !p.startsWith(papierkorb + '/') && !p.startsWith(papierkorb + '.'))\n  .filter((p) => !p.split(/[\\/.]/).some((teil) => tabu.includes(teil.toLowerCase())))\n  .map((path) => ({ json: { path, papierkorb } }));"
+      },
+      "id": "1bef6c72-5c2f-52ca-8a10-1b91b79535cf",
+      "name": "Ordner auswählen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "coreImapAccount",
+        "resource": "email",
+        "operation": "getEmailsList",
+        "mailboxPath": {
+          "__rl": true,
+          "mode": "path",
+          "value": "={{ $json.path }}"
+        },
+        "emailFlags": {
+          "seen": true
+        },
+        "limit": 1000
+      },
+      "id": "1711e92d-9d0a-5c74-9bae-6abbd3482fb8",
+      "name": "Gelesene Mails suchen",
+      "type": "n8n-nodes-imap.imap",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "imap": {
+          "id": "pWlRjzswA4IeR0IW",
+          "name": "Netcup Automation"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter((e) => e.json.uid && e.json.mailboxPath);"
+      },
+      "id": "4e2880cd-e34a-5974-b0cb-a69f54538a9f",
+      "name": "Nur Treffer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "coreImapAccount",
+        "resource": "email",
+        "operation": "moveEmail",
+        "sourceMailbox": {
+          "__rl": true,
+          "mode": "path",
+          "value": "={{ $json.mailboxPath }}"
+        },
+        "emailUid": "={{ String($json.uid) }}",
+        "destinationMailbox": {
+          "__rl": true,
+          "mode": "path",
+          "value": "={{ $('Ordner auswählen').first().json.papierkorb }}"
+        }
+      },
+      "id": "81d52a39-950f-52e2-8b1e-45801ed55ca0",
+      "name": "In den Papierkorb",
+      "type": "n8n-nodes-imap.imap",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        0
+      ],
+      "credentials": {
+        "imap": {
+          "id": "pWlRjzswA4IeR0IW",
+          "name": "Netcup Automation"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Alle 14 Tage": {
+      "main": [
+        [
+          {
+            "node": "Ordner auflisten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ordner auflisten": {
+      "main": [
+        [
+          {
+            "node": "Ordner auswählen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ordner auswählen": {
+      "main": [
+        [
+          {
+            "node": "Gelesene Mails suchen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gelesene Mails suchen": {
+      "main": [
+        [
+          {
+            "node": "Nur Treffer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nur Treffer": {
+      "main": [
+        [
+          {
+            "node": "In den Papierkorb",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  },
+  "pinData": {}
+}

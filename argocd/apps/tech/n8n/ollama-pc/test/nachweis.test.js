@@ -160,3 +160,16 @@ test('nur verarbeitete Mails werden sofort gelöscht', async () => {
   const ergebnis = await run('Verarbeitete Mails', { refs: { 'Anhänge aufteilen': [eintrag(4), eintrag(4), eintrag(9)] } });
   assert.deepEqual(ergebnis.map((e) => e.json.uid), ['4', '9']);
 });
+
+test('Crashkurs: Vollständigkeit je Person', async () => {
+  const datei = (typ, titel, alter = 3) => ({ json: { seminar: '2027-CK01', person: 'Erika Muster', datei: titel, typ, titel, alter, ok: false, hinweise: [] } });
+  const theorie = Array.from({ length: 11 }, (_, i) => datei('dlrg_elearning', 'Modul ' + i));
+  const meldung = async (input) => (await run('Meldung bauen', { input }))[0].json;
+
+  const komplett = await meldung([...theorie, datei('erste_hilfe', 'EH'), datei('selbsterklaerung', 'SE')]);
+  assert.match(komplett.text, /Erika Muster: alle Nachweise erkannt/);
+
+  const lueckig = await meldung([...theorie.slice(1), theorie[1], datei('erste_hilfe', 'EH', 30)]);
+  assert.match(lueckig.titel, /1 unvollständig/);
+  assert.match(lueckig.text, /Online-Theorie 10 von 11, Erste Hilfe \(höchstens 2 Jahre alt\), Selbsterklärung/);
+});
