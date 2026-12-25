@@ -1,0 +1,9 @@
+*
+!isc-duplikate-bot/package.json
+!isc-duplikate-bot/package-lock.json
+!isc-duplikate-bot/tsconfig.json
+!isc-duplikate-bot/src
+!isc-duplikate-bot/test
+!isc-news-bot/package.json
+!isc-news-bot/src
+!isc-news-bot/test

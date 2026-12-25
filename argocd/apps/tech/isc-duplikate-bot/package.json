@@ -1,0 +1,25 @@
+{
+  "name": "isc-duplikate-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HTTP-API, die im DLRG ISC (Personen-App) Duplikate meldet und nach Freigabe je Paar zusammenführt",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test --test-concurrency=1 dist/isc-duplikate-bot/test/unit/*.test.js dist/isc-duplikate-bot/test/e2e/*.test.js",
+    "test:unit": "npm run build && node --test dist/isc-duplikate-bot/test/unit/*.test.js",
+    "test:e2e": "npm run build && node --test --test-concurrency=1 dist/isc-duplikate-bot/test/e2e/*.test.js",
+    "start": "node dist/isc-duplikate-bot/src/main.js"
+  },
+  "dependencies": {
+    "playwright": "1.66.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

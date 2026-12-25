@@ -1,0 +1,17 @@
+apiVersion: v2
+name: isc-duplikate-bot
+description: >
+  HTTP-API, die im DLRG ISC (dlrg.net, App "Personen") Duplikate meldet und nach Freigabe je Paar
+  zusammenführt. Steuert headless Chromium mit Playwright; n8n ist Auftraggeber und ruft den Dienst
+  cluster-intern auf.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - dlrg
+  - isc
+  - personen
+  - playwright
+  - rpa
+maintainers:
+  - name: home-server-admin
