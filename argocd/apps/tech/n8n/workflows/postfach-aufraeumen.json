@@ -34,7 +34,7 @@
       },
       "id": "62c8f0f9-2b51-5ac6-8215-669df0ca1a7a",
       "name": "Ordner auflisten",
-      "type": "n8n-nodes-imap.imap",
+      "type": "CUSTOM.imap",
       "typeVersion": 1,
       "position": [
         220,
@@ -77,7 +77,7 @@
       },
       "id": "1711e92d-9d0a-5c74-9bae-6abbd3482fb8",
       "name": "Gelesene Mails suchen",
-      "type": "n8n-nodes-imap.imap",
+      "type": "CUSTOM.imap",
       "typeVersion": 1,
       "position": [
         660,
@@ -123,7 +123,7 @@
       },
       "id": "81d52a39-950f-52e2-8b1e-45801ed55ca0",
       "name": "In den Papierkorb",
-      "type": "n8n-nodes-imap.imap",
+      "type": "CUSTOM.imap",
       "typeVersion": 1,
       "position": [
         1100,

@@ -398,7 +398,7 @@
       },
       "id": "84816443-fc12-54ce-8157-f175e41e7916",
       "name": "Mail löschen",
-      "type": "n8n-nodes-imap.imap",
+      "type": "CUSTOM.imap",
       "typeVersion": 1,
       "position": [
         2640,
@@ -450,7 +450,7 @@
       },
       "id": "a87e8367-dcab-5356-bf3f-de442ab637a4",
       "name": "Alte Mails suchen",
-      "type": "n8n-nodes-imap.imap",
+      "type": "CUSTOM.imap",
       "typeVersion": 1,
       "position": [
         220,
@@ -477,7 +477,7 @@
       },
       "id": "380db7dc-117b-56b8-8701-d442ffb45fcd",
       "name": "Alte Mail löschen",
-      "type": "n8n-nodes-imap.imap",
+      "type": "CUSTOM.imap",
       "typeVersion": 1,
       "position": [
         440,
