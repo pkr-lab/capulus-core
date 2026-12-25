@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/isc-rechnungs-bot
-  tag: "sha-dc16e86e"
+  tag: "sha-c5b14de3"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
