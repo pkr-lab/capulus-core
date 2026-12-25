@@ -1,0 +1,246 @@
+{
+  "name": "ISC-Duplikate: monatlich pruefen",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 6 1 * *"
+            }
+          ]
+        }
+      },
+      "id": "23ee2468-21da-5e97-9933-aff924f82155",
+      "name": "Monatlich am 1. um 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7038656c-995c-547e-9437-f47abe747ed9",
+      "name": "Manuell starten",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://isc-duplikate-bot.isc-duplikate-bot.svc.cluster.local:8080/duplikate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "5f0d495a-35a1-5356-9315-2398b38e8b93",
+      "name": "Duplikate abrufen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_DUPLIKATE_BOT_CREDENTIAL_ID",
+          "name": "ISC-Duplikate-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst link = (felder) => 'https://n8n.prod.homeserver/form/isc-duplikate?' + Object.entries(felder).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');\nconst res = $input.first().json;\nif (res.ok !== true) {\n  const text = 'Fehler ' + (res.errorCode || 'UNBEKANNT') + ' im Schritt ' + (res.step || '-') + ' | ' + (res.error?.message || res.error || 'keine Antwort vom Bot');\n  return [{ json: { titel: 'ISC-Duplikate: Fehler', status: 'error', text, mailHtml: '<p>' + esc(text) + '</p>' } }];\n}\nconst person = (p) => p.name + ' (ID ' + p.id + ', ' + (p.geburtsdatum || 'ohne Datum') + (p.wohnort ? ', ' + p.wohnort : '') + (p.eigenesMitglied ? ', Mitglied' : '') + ')';\nconst html = [];\nconst text = [];\nconst block = (titel, gruppen) => {\n  if (!gruppen.length) return;\n  html.push('<h3>' + esc(titel) + ' (' + gruppen.length + ')</h3>');\n  text.push(titel + ' (' + gruppen.length + ')');\n  for (const gruppe of gruppen) {\n    const [original, ...weitere] = gruppe.personen;\n    const grund = gruppe.gruende.length ? ' | ' + gruppe.gruende.join(', ') : '';\n    const links = weitere.map((d) => '<a href=\"' + esc(link({ Original: original.id, Duplikat: d.id })) + '\">' + esc(d.id + ' in ' + original.id + ' zusammenführen') + '</a>').join('<br>');\n    html.push('<p>' + gruppe.personen.map((p) => esc(person(p))).join('<br>') + (grund ? '<br><i>' + esc(grund.slice(3)) + '</i>' : '') + '<br>' + links + '</p>');\n    text.push('- ' + gruppe.personen.map(person).join(' / ') + grund);\n  }\n};\nblock('Sichere Paare', res.sicher);\nblock('Bitte prüfen', res.pruefen);\nconst titel = 'ISC-Duplikate: ' + res.sicher.length + ' sicher, ' + res.pruefen.length + ' zu prüfen';\nconst fuss = res.gelesen + ' Datensätze gelesen. Der Link füllt nur das Formular aus, zusammengeführt wird erst nach deiner Freigabe.';\nhtml.push('<p>' + esc(fuss) + '</p>');\ntext.push(fuss);\nreturn [{ json: { titel, status: res.sicher.length + res.pruefen.length ? 'info' : 'success', text: text.join('\\n'), mailHtml: html.join('') } }];\n"
+      },
+      "id": "b038c7a2-feef-5c32-9481-5b2a4fa04a0b",
+      "name": "Bericht bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e64c4cb4-c4a6-52b5-933b-121d5704b4f8",
+              "name": "quelle",
+              "value": "ISC-Duplikate-Bot",
+              "type": "string"
+            },
+            {
+              "id": "b841ad45-bee0-5523-a5c8-b8797cf16526",
+              "name": "titel",
+              "value": "={{ $json.titel }}",
+              "type": "string"
+            },
+            {
+              "id": "1cc0bb1f-b615-5306-b5f8-08e954fef731",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "0325b798-6dfb-5939-862a-9dff20dc31de",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "ff62aa3d-308e-5927-98f4-f1998332b0db",
+              "name": "mailHtml",
+              "value": "={{ $json.mailHtml }}",
+              "type": "string"
+            },
+            {
+              "id": "6d47effd-06ef-5b0a-a106-979839837e2c",
+              "name": "mattermost",
+              "value": "false",
+              "type": "string"
+            },
+            {
+              "id": "dee95aa5-df7a-5b1c-8770-96e14ddd2c7a",
+              "name": "ntfy",
+              "value": "false",
+              "type": "string"
+            },
+            {
+              "id": "237e15ec-1c16-59ec-9436-e7d59c3a253b",
+              "name": "mail",
+              "value": "true",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "955c5fd9-b843-5125-88d8-c87166bcdd94",
+      "name": "Meldung vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "af917ab0-be14-5e35-ab99-0f26da1fa589",
+      "name": "Publish",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Monatlich am 1. um 06:00": {
+      "main": [
+        [
+          {
+            "node": "Duplikate abrufen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplikate abrufen": {
+      "main": [
+        [
+          {
+            "node": "Bericht bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bericht bauen": {
+      "main": [
+        [
+          {
+            "node": "Meldung vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meldung vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manuell starten": {
+      "main": [
+        [
+          {
+            "node": "Duplikate abrufen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "pinData": {},
+  "active": false,
+  "versionId": "620b7c82-ba17-5566-a3cb-e88d15ec9650",
+  "meta": {
+    "description": "Am 1. jedes Monats und manuell: ruft den ISC-Duplikate-Bot auf (GET /duplikate, nur lesend) und schickt den Bericht per Mail. Zusammengefuehrt wird nur ueber den Workflow ISC-Duplikate: zusammenfuehren. Credential: ISC-Duplikate-Bot API-Token."
+  },
+  "id": "iscDuplikatePruefen1",
+  "tags": []
+}

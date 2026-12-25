@@ -1,0 +1,296 @@
+{
+  "name": "ISC-Duplikate: zusammenfuehren",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "ISC-Duplikate zusammenführen",
+        "formDescription": "Ohne Auswahl ist es ein Testlauf, bei dem im ISC nichts geändert wird. Das Zusammenführen lässt sich nicht rückgängig machen. Das Ergebnis kommt per Mail.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Original",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "ISC-ID, die bleibt"
+            },
+            {
+              "fieldLabel": "Duplikat",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "ISC-ID, die gelöscht wird"
+            },
+            {
+              "fieldLabel": "Stand",
+              "fieldType": "text",
+              "requiredField": false,
+              "placeholder": "aus der Mail zum Testlauf"
+            },
+            {
+              "fieldLabel": "Ausfuehrung",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Testlauf"
+                  },
+                  {
+                    "option": "Zusammenführen und Duplikat löschen"
+                  }
+                ]
+              },
+              "requiredField": false
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "isc-duplikate"
+        }
+      },
+      "id": "ba9ce233-e95a-50f5-bfad-bd693f12c0ef",
+      "name": "Formular Zusammenführen",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        300
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Formulare"
+        }
+      },
+      "webhookId": "bb3b5d8c-2b3d-5576-8d0f-e59d75a5df64"
+    },
+    {
+      "parameters": {
+        "jsCode": "const f = $input.first().json;\nconst wahl = String(f.Ausfuehrung || '');\nconst body = { original: String(f.Original || '').trim(), duplikat: String(f.Duplikat || '').trim(), testlauf: wahl !== 'Zusammenführen und Duplikat löschen' };\nif (String(f.Stand || '').trim()) body.stand = String(f.Stand).trim();\nreturn [{ json: { body } }];\n"
+      },
+      "id": "dc75287e-83bc-51d7-856b-37821c1f4402",
+      "name": "Eingaben",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://isc-duplikate-bot.isc-duplikate-bot.svc.cluster.local:8080/zusammenfuehren",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "da5eb4c1-8458-564a-a0a5-1688e7e451dd",
+      "name": "Zusammenführen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_DUPLIKATE_BOT_CREDENTIAL_ID",
+          "name": "ISC-Duplikate-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst link = (felder) => 'https://n8n.prod.homeserver/form/isc-duplikate?' + Object.entries(felder).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');\nconst res = $input.first().json;\nif (res.ok !== true) {\n  const text = 'Fehler ' + (res.errorCode || 'UNBEKANNT') + ' im Schritt ' + (res.step || '-') + ' | ' + (res.error?.message || res.error || 'keine Antwort vom Bot');\n  return [{ json: { titel: 'ISC-Duplikate: Fehler', status: 'error', text, mailHtml: '<p>' + esc(text) + '</p>' } }];\n}\nconst namen = { geplant: 'Testlauf', abgelehnt: 'abgelehnt', zusammengefuehrt: 'zusammengeführt', teilweise: 'nur teilweise, bitte prüfen' };\nconst liste = (titel, eintraege) => eintraege.length ? [titel + ':', ...eintraege.map((e) => '- ' + e.feld + ': ' + e.wert)] : [];\nconst zeilen = [\n  (res.name ? res.name + ': ' : '') + 'Duplikat ' + res.duplikat + ' in Original ' + res.original,\n  ...res.gruende,\n  ...liste(res.status === 'geplant' ? 'Würde übernommen' : 'Einträge am Duplikat', res.eintraege),\n  ...liste(res.status === 'geplant' ? 'Würde gelöscht (Platzhalter)' : 'Platzhalter', res.platzhalter || []),\n  ...liste('Nicht übernommen', res.offen)\n];\nlet html = '<p>' + zeilen.map(esc).join('<br>') + '</p>';\nif (res.status === 'geplant') {\n  const url = link({ Original: res.original, Duplikat: res.duplikat, Stand: res.stand });\n  html += '<p>Im ISC wurde nichts geändert. Das Zusammenführen lässt sich nicht rückgängig machen.<br><a href=\"' + esc(url) + '\">Formular für dieses Paar öffnen</a> und bei Ausführung „Zusammenführen und Duplikat löschen“ wählen.</p>';\n  zeilen.push('Stand: ' + res.stand);\n}\nconst status = res.status === 'zusammengefuehrt' ? 'success' : res.status === 'geplant' ? 'info' : 'warning';\nreturn [{ json: { titel: 'ISC-Duplikate: ' + namen[res.status], status, text: zeilen.join('\\n'), mailHtml: html } }];\n"
+      },
+      "id": "f0024a13-25c9-5050-8864-d81bdfe26f50",
+      "name": "Ergebnis bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e64c4cb4-c4a6-52b5-933b-121d5704b4f8",
+              "name": "quelle",
+              "value": "ISC-Duplikate-Bot",
+              "type": "string"
+            },
+            {
+              "id": "b841ad45-bee0-5523-a5c8-b8797cf16526",
+              "name": "titel",
+              "value": "={{ $json.titel }}",
+              "type": "string"
+            },
+            {
+              "id": "1cc0bb1f-b615-5306-b5f8-08e954fef731",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "0325b798-6dfb-5939-862a-9dff20dc31de",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "ff62aa3d-308e-5927-98f4-f1998332b0db",
+              "name": "mailHtml",
+              "value": "={{ $json.mailHtml }}",
+              "type": "string"
+            },
+            {
+              "id": "6d47effd-06ef-5b0a-a106-979839837e2c",
+              "name": "mattermost",
+              "value": "false",
+              "type": "string"
+            },
+            {
+              "id": "dee95aa5-df7a-5b1c-8770-96e14ddd2c7a",
+              "name": "ntfy",
+              "value": "false",
+              "type": "string"
+            },
+            {
+              "id": "237e15ec-1c16-59ec-9436-e7d59c3a253b",
+              "name": "mail",
+              "value": "true",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "955c5fd9-b843-5125-88d8-c87166bcdd94",
+      "name": "Meldung vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "af917ab0-be14-5e35-ab99-0f26da1fa589",
+      "name": "Publish",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Formular Zusammenführen": {
+      "main": [
+        [
+          {
+            "node": "Eingaben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eingaben": {
+      "main": [
+        [
+          {
+            "node": "Zusammenführen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zusammenführen": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis bauen": {
+      "main": [
+        [
+          {
+            "node": "Meldung vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meldung vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "pinData": {},
+  "active": false,
+  "versionId": "f67f2509-d729-517f-bb8a-7e4d09ad7cb8",
+  "meta": {
+    "description": "Formular mit Anmeldung: fuehrt genau ein freigegebenes Paar zusammen (POST /zusammenfuehren). Ohne Auswahl Testlauf. Ergebnis per Mail. Credentials: ISC-Duplikate-Bot API-Token, MDM Formulare."
+  },
+  "id": "iscDuplikateMerge01",
+  "tags": []
+}

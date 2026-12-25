@@ -779,6 +779,36 @@
   owner: peter
   blast_radius: "Bearer-Token der API isc-auskunft-bot: wer es hat, kann zu Name und E-Mail-Adresse den Anmeldestand in den Seminaren abfragen. Nur n8n kennt es (Header-Auth-Credential)."
 
+- id: isc-duplikate-bot-isc-login
+  service: isc-duplikate-bot
+  kind: password
+  stored_in:
+    - argocd/apps/tech/isc-duplikate-bot/templates/sealedsecret.yaml
+  issued: "2026-12-25"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus-core/02000_Tech/02100_Isc/02107_IscDuplikateBot/index.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): kann in der Personen-App Datensaetze zusammenfuehren und Personen loeschen."
+
+- id: isc-duplikate-bot-api-token
+  service: isc-duplikate-bot
+  kind: api-token
+  stored_in:
+    - argocd/apps/tech/isc-duplikate-bot/templates/sealedsecret.yaml
+  issued: "2026-12-25"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus-core/02000_Tech/02100_Isc/02107_IscDuplikateBot/index.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Bearer-Token der API isc-duplikate-bot: wer es hat, kann Namen, Geburtsdaten, Anschriften und Kontakte der Duplikate abfragen und Paare zusammenfuehren, wobei ein Datensatz geloescht wird. Nur n8n kennt es (Header-Auth-Credential)."
+
 - id: isc-abzeichen-bot-isc-login
   service: isc-abzeichen-bot
   kind: password
