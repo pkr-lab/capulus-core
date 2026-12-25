@@ -82,8 +82,8 @@
       "schedule": ["at any time"]
     },
     {
-      "description": "ISC-Bots: das Playwright-Basisimage muss zur npm-Version von playwright passen, sonst fehlt der erwartete Chromium-Build und /readyz bleibt 503. Das MCR-Image liefert keinen Release-Zeitpunkt, daher keine Wartezeit, damit es gemeinsam mit dem npm-Paket angehoben wird.",
-      "matchPackageNames": ["mcr.microsoft.com/playwright", "playwright"],
+      "description": "ISC-Bots: die npm-Version von playwright muss zu PLAYWRIGHT_VERSION im Basisimage passen. Erst das Basisimage neu bauen, dann dessen Tag in den Bot-Dockerfiles setzen, sonst schlaegt der Image-Build fehl.",
+      "matchPackageNames": ["playwright"],
       "minimumReleaseAge": null
     },
     {
