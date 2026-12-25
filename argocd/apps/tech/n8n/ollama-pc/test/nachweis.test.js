@@ -27,7 +27,9 @@ const mail = (subject, from, fileName) => ({
 
 const aufteilen = (mails) => run('Anhänge aufteilen', { refs: { 'Nachweis-Mail empfangen': mails } });
 
-const dok = { json: { cfg: { modell: 'm', ollamaUrl: 'http://pc' }, seminar: '2027-0018', datei: 'Muster_Erika_EH.pdf', art: 'pdf' } };
+const MODULE = Array.from({ length: 11 }, (_, i) => 'Modul ' + String.fromCharCode(65 + i));
+const aufteilenRef = { 'Anhänge aufteilen': [{ json: { cfg: { module: MODULE } } }] };
+const dok = { json: { cfg: { modell: 'm', ollamaUrl: 'http://pc', module: MODULE }, seminar: '2027-0018', datei: 'Muster_Erika_EH.pdf', art: 'pdf' } };
 
 const auswerten = async (antwort, datei = dok.json.datei) => {
   const [ergebnis] = await run('Auswerten', {
@@ -163,15 +165,15 @@ test('nur verarbeitete Mails werden sofort gelöscht', async () => {
 
 test('Crashkurs: Vollständigkeit je Person', async () => {
   const datei = (typ, titel, alter = 3) => ({ json: { seminar: '2027-0018', person: 'Erika Muster', datei: titel, typ, titel, alter, ok: false, hinweise: [] } });
-  const theorie = Array.from({ length: 11 }, (_, i) => datei('dlrg_elearning', 'Modul ' + i));
-  const meldung = async (input) => (await run('Meldung bauen', { input }))[0].json;
+  const theorie = MODULE.map((m) => ({ json: { ...datei('dlrg_elearning', m).json, modul: m } }));
+  const meldung = async (input) => (await run('Meldung bauen', { input, refs: aufteilenRef }))[0].json;
 
   const komplett = await meldung([...theorie, datei('erste_hilfe', 'EH'), datei('selbsterklaerung', 'SE')]);
   assert.match(komplett.text, /Erika Muster: alle Nachweise erkannt/);
 
   const lueckig = await meldung([...theorie.slice(1), theorie[1], datei('erste_hilfe', 'EH', 30)]);
   assert.match(lueckig.titel, /1 unvollständig/);
-  assert.match(lueckig.text, /Online-Theorie 10 von 11, Erste Hilfe \(höchstens 2 Jahre alt\), Selbsterklärung/);
+  assert.match(lueckig.text, /Online-Theorie 10 von 11 \(es fehlen: Modul A\), Erste Hilfe \(höchstens 2 Jahre alt\), Selbsterklärung/);
 });
 
 test('Ordner mit ISC-Seminarnummer wird erkannt', async () => {
@@ -188,6 +190,7 @@ test('Kursnummern aus den Ordnernamen 2027 werden erkannt', async () => {
 test('nur sichere Nachweise gehen an den Nachweis-Bot', async () => {
   const datei = (typ, extra = {}) => ({ json: { seminar: '2027-CK01', person: 'Erika Muster', datei: typ, typ, titel: typ, alter: 3, datum: '2026-01-20', ok: true, hinweise: [], ...extra } });
   const [ergebnis] = await run('Meldung bauen', {
+    refs: aufteilenRef,
     input: [datei('erste_hilfe'), datei('erste_hilfe', { datum: '2026-05-01', hinweise: ['Nachname steht nicht im Dateinamen'] }), datei('selbsterklaerung', { hinweise: ['Ausstellungsdatum nicht lesbar'], datum: null })],
   });
   assert.deepEqual(ergebnis.json.anmeldungen, [{ seminar: '2027-CK01', vorname: 'Erika', nachname: 'Muster', elearning: 0, ersteHilfeDatum: '2026-01-20', gesundheit: true }]);
@@ -211,4 +214,18 @@ test('KeyFile.json wird nicht als Nachweis gelesen', async () => {
   };
   const ergebnis = await aufteilen([mail]);
   assert.deepEqual(ergebnis.map((e) => e.json.datei), ['Erika_Muster_EH.pdf']);
+});
+
+test('Modul „Basismaßnahmen Erste Hilfe“ zählt als Online-Theorie, nicht als Erste Hilfe', async () => {
+  const [aufteilung] = await aufteilen([mail('Nachweis | 2027-CK01 | Erika Muster', 'peter.kretzer@dlrg.org', 'a.pdf')]);
+  const cfg = aufteilung.json.cfg;
+  assert.equal(cfg.module.length, 11);
+  const text = 'Erika Muster hat am E-Learning-Kurs\nTheorie Rettungsschwimmen\nBasismaßnahmen Erste Hilfe\nfür DRSA Silber\nteilgenommen.\nFolgende Inhalte wurden vermittelt: Gefahren im Eis';
+  const aktuell = { json: { cfg, art: 'pdf', datei: 'Erika_Muster_Zertifikat-5.pdf', seminar: '2027-CK01' } };
+  const [anfrage] = await run('Anfrage bauen', { refs: { 'Aktuelle Datei': [aktuell], 'Bilder vorbereiten': [{ json: {} }] }, input: [{ json: { text } }] });
+  assert.equal(anfrage.json.modul, 'Basismaßnahmen Erste Hilfe');
+  const antwort = { message: { content: JSON.stringify({ art: 'erste_hilfe', titel: 'Theorie Rettungsschwimmen', vorname: 'Erika', nachname: 'Muster', ausgestellt_am: '2026-12-15' }) } };
+  const [ergebnis] = await run('Auswerten', { refs: { 'Aktuelle Datei': [aktuell], 'Anfrage bauen': [anfrage] }, input: [{ json: antwort }] });
+  assert.equal(ergebnis.json.typ, 'dlrg_elearning');
+  assert.equal(ergebnis.json.titel, 'Basismaßnahmen Erste Hilfe');
 });
