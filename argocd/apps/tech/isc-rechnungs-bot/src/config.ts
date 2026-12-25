@@ -1,8 +1,12 @@
 import { ConfigError, intFromEnv, requiredFromEnv, type IscSessionConfig } from "./basis.js";
 
+export type Modus = "dry" | "active";
+
 export type Config = IscSessionConfig & {
   port: number;
   apiToken: string;
+  modus: Modus;
+  statusMail: boolean;
   vorlaufTage: number;
   horizontTage: number;
   faelligVorBeginnTage: number | undefined;
@@ -32,6 +36,18 @@ function faelligVorBeginn(env: NodeJS.ProcessEnv): number | undefined {
   return intFromEnv(env, "FAELLIG_VOR_BEGINN_TAGE", DEFAULTS.faelligVorBeginnTage, 0);
 }
 
+function modusAusEnv(env: NodeJS.ProcessEnv): Modus {
+  const raw = env.MODUS?.trim().toLowerCase() || "dry";
+  if (raw === "dry" || raw === "active") return raw;
+  throw new ConfigError(`MODUS muss "dry" oder "active" sein: ${env.MODUS}`);
+}
+
+function statusMailAusEnv(env: NodeJS.ProcessEnv): boolean {
+  const raw = env.STATUS_MAIL?.trim().toLowerCase() || "true";
+  if (raw === "true" || raw === "false") return raw === "true";
+  throw new ConfigError(`STATUS_MAIL muss "true" oder "false" sein: ${env.STATUS_MAIL}`);
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const vorlaufTage = intFromEnv(env, "VORLAUF_TAGE", DEFAULTS.vorlaufTage, 0);
   const horizontTage = intFromEnv(env, "HORIZONT_TAGE", DEFAULTS.horizontTage, 1);
@@ -47,6 +63,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     iscUsername: requiredFromEnv(env, "ISC_USERNAME"),
     iscPassword: requiredFromEnv(env, "ISC_PASSWORD"),
     gliederungEdv: env.GLIEDERUNG_EDV?.trim() || DEFAULTS.gliederungEdv,
+    modus: modusAusEnv(env),
+    statusMail: statusMailAusEnv(env),
     vorlaufTage,
     horizontTage,
     faelligVorBeginnTage: faelligVorBeginn(env),

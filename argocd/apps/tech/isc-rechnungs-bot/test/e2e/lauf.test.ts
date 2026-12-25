@@ -114,3 +114,43 @@ test("Falsche Zugangsdaten: Lauf scheitert sauber", { timeout: RUN_TIMEOUT }, as
     { iscPassword: "falsch-falsch" },
   );
 });
+
+test("Active: Rechnung und Bestätigung werden ausgeführt, Zahlungsziel wird zurückgesetzt, zweiter Lauf tut nichts", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const mock = await startMockIsc([
+    {
+      id: "30",
+      start: "2027-09-07",
+      meldeschluss: { datum: "2027-08-24", zeit: "18:00" },
+      teilnehmer: [{ vorname: "Neu" }, { vorname: "Ohne", ohneGebuehr: true }, { vorname: "Fertig", rechnung: true, verwalter: true }, { vorname: "Offen", rechnung: true }],
+    },
+  ]);
+  try {
+    const cfg = testConfig(mock.baseUrl, { modus: "active" });
+    const runner = new RechnungsRunner(cfg, launchChromium, new RunLock(cfg.lockWaitMs), silent, () => HEUTE);
+    const erster = await runner.lauf({ stichtag: undefined });
+    assert.equal(erster.ok, true, JSON.stringify(erster));
+    assert.equal(erster.zaehler?.ausgefuehrt, 2, JSON.stringify(erster));
+    assert.equal(erster.seminare[0]?.zahlungszielZurueckgesetzt, true);
+    assert.deepEqual(mock.schreibaufrufe, ["zahlungsziel:255", "rechnung:300", "status:300:5:1", "status:303:5:1", "zahlungsziel:14"]);
+    const zweiter = await runner.lauf({ stichtag: undefined });
+    assert.equal(zweiter.zaehler?.ausgefuehrt, 0);
+    assert.equal(mock.schreibaufrufe.length, 5);
+  } finally {
+    await mock.close();
+  }
+});
+
+test("Active: ein nicht bestätigter Status ist ein Fehler, die anderen laufen weiter", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  await laufe(
+    [{ id: "31", start: "2027-02-01", teilnehmer: [{ vorname: "Kaputt", statusFehler: true }, { vorname: "Gut" }] }],
+    (ergebnis) => {
+      assert.equal(ergebnis.zaehler?.fehler, 1, JSON.stringify(ergebnis));
+      assert.equal(ergebnis.zaehler?.ausgefuehrt, 1);
+      assert.equal(ergebnis.seminare[0]?.aktionen[0]?.errorCode, "SAVE_UNCONFIRMED");
+      assert.equal(ergebnis.seminare[0]?.zahlungszielZurueckgesetzt, true);
+    },
+    { modus: "active" },
+  );
+});

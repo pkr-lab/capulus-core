@@ -2,9 +2,9 @@ import type { Page } from "playwright";
 import type { Config } from "../config.js";
 import { IscBotError, isPlaywrightTimeout, requireAttached } from "../basis.js";
 import type { SeminarDaten, Teilnehmer } from "../domain.js";
-import { parseGesamtzeilen, parseSeminar, parseSeminarListe, parseTeilnehmer, type RohSeminar, type RohZeile } from "../parse.js";
+import { parseGesamtzeilen, parseRechnungsNummern, parseSeminar, parseSeminarListe, parseTeilnehmer, type RohSeminar, type RohZeile } from "../parse.js";
 import type { SeminarListenEintrag } from "../seminare.js";
-import { listeUrl, planungUrl, SEL, teilnehmerUrl } from "./selectors.js";
+import { detailsUrl, listeUrl, planungUrl, SEL, teilnehmerUrl } from "./selectors.js";
 
 async function zeigeAlleZeilen(page: Page, tabelle: string, settleMs: number): Promise<void> {
   const geaendert = await page.evaluate((selector) => {
@@ -128,4 +128,22 @@ export async function ladeHatGebuehr(page: Page, cfg: Config, seminarId: string,
   await requireAttached(page.locator(SEL.teilnehmer.rechnungForm), cfg.stepTimeoutMs, SEL.teilnehmer.rechnungForm, step);
   await page.waitForLoadState("load", { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
   return (await page.locator(SEL.teilnehmer.rechnungForm).first().locator(SEL.teilnehmer.gewaehlteGebuehr).count()) > 0;
+}
+
+export async function ladeZahlungsziel(page: Page, cfg: Config, seminarId: string, step = "zahlungsziel-lesen"): Promise<number> {
+  await page.goto(detailsUrl(cfg.iscBaseUrl, seminarId), { waitUntil: "domcontentloaded" });
+  await requireAttached(page.locator(SEL.liste.zahlungsziel), cfg.stepTimeoutMs, SEL.liste.zahlungsziel, step);
+  const roh = await page.locator(SEL.liste.zahlungsziel).first().inputValue({ timeout: cfg.stepTimeoutMs });
+  const wert = Number(roh);
+  if (!Number.isInteger(wert) || wert < 0) {
+    throw new IscBotError("FORM_CHANGED", "Zahlungsziel des Seminars nicht lesbar", { step });
+  }
+  return wert;
+}
+
+export async function ladeRechnungsNummern(page: Page, cfg: Config, seminarId: string, anmNr: string, step = "rechnung-pruefen"): Promise<string[]> {
+  await page.goto(teilnehmerUrl(cfg.iscBaseUrl, seminarId, anmNr), { waitUntil: "domcontentloaded" });
+  await requireAttached(page.locator(SEL.teilnehmer.finanzen), cfg.stepTimeoutMs, SEL.teilnehmer.finanzen, step);
+  await page.waitForLoadState("load", { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
+  return parseRechnungsNummern((await page.locator(SEL.teilnehmer.finanzen).first().textContent()) ?? "");
 }

@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from "playwright";
-import type { Config } from "./config.js";
+import type { Config, Modus } from "./config.js";
 import {
   IscBotError,
   ensureGliederung,
@@ -14,15 +14,27 @@ import {
   type RunLock,
 } from "./basis.js";
 import { jetztBerlin, tagAlsText, type Jetzt } from "./datum.js";
-import { alterStatus, anzeigeName, brauchtGebuehr, entscheide, istNachruecker, type AktionArt, type Teilnehmer } from "./domain.js";
-import { ladeHatGebuehr, ladeSeminarListe, ladeSeminarStand } from "./isc/lesen.js";
+import {
+  STATUS_BESTAETIGT_ID,
+  alterStatus,
+  anzeigeName,
+  brauchtGebuehr,
+  entscheide,
+  istNachruecker,
+  type AktionArt,
+  type Plan,
+  type SeminarDaten,
+  type Teilnehmer,
+} from "./domain.js";
+import { ladeHatGebuehr, ladeRechnungsNummern, ladeSeminarListe, ladeSeminarStand } from "./isc/lesen.js";
+import { legeRechnungAn, setzeStatus, setzeZahlungsziel } from "./isc/schreiben.js";
 import { sperreSchreibzugriffe } from "./nurlesen.js";
 import { fenster, jahreIm, waehleSeminare, type SeminarListenEintrag } from "./seminare.js";
 import type { ParsedLauf } from "./validation.js";
 
 export { launchChromium, type BrowserLauncher };
 
-export type Ergebnis = "geplant" | "uebersprungen" | "manuell" | "fehler";
+export type Ergebnis = "geplant" | "ausgefuehrt" | "uebersprungen" | "manuell" | "fehler";
 
 export type AktionBericht = {
   anmNr: string;
@@ -45,6 +57,7 @@ export type SeminarBericht = {
   meldeschlussVorbei?: boolean;
   zahlungszielSeminar?: number;
   kostenfrei?: boolean;
+  zahlungszielZurueckgesetzt?: boolean;
   aktionen: AktionBericht[];
   errorCode?: ErrorCode;
   error?: string;
@@ -52,7 +65,7 @@ export type SeminarBericht = {
 
 export type LaufResult = {
   ok: boolean;
-  nurLesen: true;
+  modus: Modus;
   stichtag: string;
   von?: string;
   bis?: string;
@@ -128,7 +141,7 @@ export class RechnungsRunner {
     await login(page, this.cfg);
     state.step = "gliederung";
     await ensureGliederung(page, this.cfg);
-    const blockiert = await sperreSchreibzugriffe(context, this.log);
+    const blockiert = this.cfg.modus === "dry" ? await sperreSchreibzugriffe(context, this.log) : () => 0;
 
     state.step = "seminare";
     const zeitraum = fenster(jetzt.tag, this.cfg.vorlaufTage, this.cfg.horizontTage);
@@ -139,7 +152,7 @@ export class RechnungsRunner {
     const seminare: SeminarBericht[] = [];
     for (const eintrag of mitAnmeldungen) seminare.push(await this.pruefeSeminar(page, eintrag, jetzt));
 
-    const zaehler: Record<Ergebnis, number> = { geplant: 0, uebersprungen: 0, manuell: 0, fehler: 0 };
+    const zaehler: Record<Ergebnis, number> = { geplant: 0, ausgefuehrt: 0, uebersprungen: 0, manuell: 0, fehler: 0 };
     for (const seminar of seminare) {
       if (seminar.errorCode) zaehler.fehler += 1;
       for (const bericht of seminar.aktionen) zaehler[bericht.ergebnis] += 1;
@@ -148,7 +161,7 @@ export class RechnungsRunner {
     this.log.info("Lauf abgeschlossen", { seminare: seminare.length, ...zaehler, durationMs });
     return {
       ok: true,
-      nurLesen: true,
+      modus: this.cfg.modus,
       stichtag: stempel(jetzt),
       von: tagAlsText(zeitraum.von),
       bis: tagAlsText(zeitraum.bis),
@@ -192,11 +205,74 @@ export class RechnungsRunner {
           this.log.error("Teilnehmer konnte nicht gelesen werden", { seminarId: eintrag.id, anmNr: person.anmNr, errorCode: errorCodeOf(error) });
         }
       }
+      if (this.cfg.modus === "active") await this.fuehreAus(page, eintrag.id, seminar, bericht, jetzt);
       return bericht;
     } catch (error) {
       this.log.error("Seminar konnte nicht gelesen werden", { seminarId: eintrag.id, errorCode: errorCodeOf(error) });
       return { ...kopf, aktionen: [], errorCode: errorCodeOf(error), error: this.meldung(error) };
     }
+  }
+
+  private async fuehreAus(page: Page, seminarId: string, seminar: SeminarDaten, bericht: SeminarBericht, jetzt: Jetzt): Promise<void> {
+    const original = seminar.zahlungsziel;
+    const ziel = { aktuell: original };
+    try {
+      for (const aktion of bericht.aktionen) {
+        if (aktion.ergebnis !== "geplant") continue;
+        try {
+          await this.fuehreEinzelnAus(page, seminarId, aktion, jetzt, ziel);
+          aktion.ergebnis = "ausgefuehrt";
+        } catch (error) {
+          const code = errorCodeOf(error);
+          aktion.ergebnis = code === "STATE_CHANGED" ? "uebersprungen" : "fehler";
+          aktion.errorCode = code;
+          aktion.fehler = this.meldung(error);
+        }
+        this.log.info("Ausgeführt", { seminarId, anmNr: aktion.anmNr, aktion: aktion.aktion, ergebnis: aktion.ergebnis, errorCode: aktion.errorCode ?? null });
+      }
+    } finally {
+      if (ziel.aktuell !== original) {
+        try {
+          await setzeZahlungsziel(page, this.cfg, seminarId, original, "zahlungsziel-zurueck");
+          bericht.zahlungszielZurueckgesetzt = true;
+        } catch (error) {
+          bericht.zahlungszielZurueckgesetzt = false;
+          this.log.error("Zahlungsziel konnte nicht zurückgesetzt werden", { seminarId, zahlungsziel: original, errorCode: errorCodeOf(error) });
+        }
+      }
+    }
+  }
+
+  private async fuehreEinzelnAus(page: Page, seminarId: string, aktion: AktionBericht, jetzt: Jetzt, ziel: { aktuell: number }): Promise<void> {
+    const plan = await this.planeNeu(page, seminarId, aktion.anmNr, jetzt);
+    if (plan.aktion !== aktion.aktion) {
+      throw new IscBotError("STATE_CHANGED", `geplant ${aktion.aktion}, jetzt ${plan.aktion}`, { step: "pruefen" });
+    }
+
+    if (plan.aktion === "rechnung_und_bestaetigung") {
+      if (plan.zahlungsziel !== undefined && ziel.aktuell !== plan.zahlungsziel) {
+        ziel.aktuell = plan.zahlungsziel;
+        await setzeZahlungsziel(page, this.cfg, seminarId, plan.zahlungsziel);
+      }
+      await legeRechnungAn(page, this.cfg, seminarId, aktion.anmNr);
+      if ((await ladeRechnungsNummern(page, this.cfg, seminarId, aktion.anmNr)).length === 0) {
+        throw new IscBotError("SAVE_UNCONFIRMED", "Rechnung wurde nicht angelegt", { step: "rechnung-anlegen" });
+      }
+    }
+
+    await setzeStatus(page, this.cfg, seminarId, aktion.anmNr, STATUS_BESTAETIGT_ID, this.cfg.statusMail);
+    const nachher = await ladeSeminarStand(page, this.cfg, seminarId, "status-pruefen");
+    if (!nachher.teilnehmer.find((kandidat) => kandidat.anmNr === aktion.anmNr)?.verwalter) {
+      throw new IscBotError("SAVE_UNCONFIRMED", "Bestätigung durch Verwalter ist in der Liste nicht sichtbar", { step: "status" });
+    }
+  }
+
+  private async planeNeu(page: Page, seminarId: string, anmNr: string, jetzt: Jetzt): Promise<Plan> {
+    const { seminar, teilnehmer } = await ladeSeminarStand(page, this.cfg, seminarId, "pruefen");
+    const person = teilnehmer.find((kandidat) => kandidat.anmNr === anmNr);
+    if (!person) throw new IscBotError("STATE_CHANGED", "Teilnehmer steht nicht mehr in der Liste", { step: "pruefen" });
+    const hatGebuehr = brauchtGebuehr(person) ? await ladeHatGebuehr(page, this.cfg, seminarId, anmNr) : undefined;
+    return entscheide({ seminar, teilnehmer: person, hatGebuehr, jetzt, regeln: this.cfg });
   }
 
   private stammdaten(teilnehmer: Teilnehmer): Pick<AktionBericht, "anmNr" | "teilnehmer" | "alterStatus"> {
@@ -215,7 +291,7 @@ export class RechnungsRunner {
     this.log.error("Lauf fehlgeschlagen", { errorCode: code, step: errorStep, durationMs });
     return {
       ok: false,
-      nurLesen: true,
+      modus: this.cfg.modus,
       stichtag: stempel(jetzt),
       seminare: [],
       errorCode: code,

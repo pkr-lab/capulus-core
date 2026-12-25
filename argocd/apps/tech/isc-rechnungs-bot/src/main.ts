@@ -33,7 +33,7 @@ function startup(): void {
       gliederungEdv: cfg.gliederungEdv,
       vorlaufTage: cfg.vorlaufTage,
       horizontTage: cfg.horizontTage,
-      nurLesen: true,
+      modus: cfg.modus,
     });
   });
 

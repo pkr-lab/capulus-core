@@ -1,6 +1,7 @@
 import { addTage, tageZwischen, tagAlsText, type Jetzt, type Tag } from "./datum.js";
 
 export const STATUS_BESTAETIGT = "Bestätigt durch Verwalter";
+export const STATUS_BESTAETIGT_ID = "5";
 
 export type Teilnehmer = {
   anmNr: string;

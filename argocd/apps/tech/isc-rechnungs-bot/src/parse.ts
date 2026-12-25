@@ -83,6 +83,10 @@ export function parseGesamtzeilen(fussText: string): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
+export function parseRechnungsNummern(text: string): string[] {
+  return [...new Set(text.match(/\d{5,9}-SEMAPP-\d{4}-\d{2}-\d{3,}/g) ?? [])];
+}
+
 export function parseSeminarListe(text: string | undefined): SeminarListenEintrag[] | undefined {
   let roh: unknown;
   try {

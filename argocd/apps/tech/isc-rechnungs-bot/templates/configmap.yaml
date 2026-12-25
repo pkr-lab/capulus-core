@@ -8,6 +8,8 @@ metadata:
 data:
   ISC_BASE_URL: {{ .Values.config.iscBaseUrl | quote }}
   GLIEDERUNG_EDV: {{ .Values.config.gliederungEdv | quote }}
+  MODUS: {{ .Values.config.modus | quote }}
+  STATUS_MAIL: {{ .Values.config.statusMail | quote }}
   VORLAUF_TAGE: {{ .Values.config.vorlaufTage | quote }}
   HORIZONT_TAGE: {{ .Values.config.horizontTage | quote }}
   FAELLIG_VOR_BEGINN_TAGE: {{ .Values.config.faelligVorBeginnTage | quote }}

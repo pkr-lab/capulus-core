@@ -32,6 +32,7 @@ test("Berliner Zeit und Stichtag", () => {
 
 test("Konfiguration: Standardwerte", () => {
   const cfg = loadConfig(ENV);
+  assert.equal(cfg.modus, "dry");
   assert.equal(cfg.vorlaufTage, 14);
   assert.equal(cfg.horizontTage, 400);
   assert.equal(cfg.faelligVorBeginnTage, 1);
@@ -42,15 +43,18 @@ test("Konfiguration: Pflichtwerte, https, Zeitfenster", () => {
   assert.throws(() => loadConfig({ ...ENV, ISC_PASSWORD: "" }), ConfigError);
   assert.throws(() => loadConfig({ ...ENV, ISC_BASE_URL: "http://dlrg.net" }), ConfigError);
   assert.throws(() => loadConfig({ ...ENV, VORLAUF_TAGE: "30", HORIZONT_TAGE: "10" }), ConfigError);
+  assert.equal(loadConfig({ ...ENV, MODUS: "active" }).modus, "active");
+  assert.throws(() => loadConfig({ ...ENV, MODUS: "scharf" }), ConfigError);
   assert.equal(loadConfig({ ...ENV, FAELLIG_VOR_BEGINN_TAGE: "aus" }).faelligVorBeginnTage, undefined);
 });
 
-test("Anfrage: nur stichtag ist erlaubt, Schreiben gibt es nicht", () => {
-  assert.equal(validateLaufRequest({}).stichtag, undefined);
-  assert.equal(validateLaufRequest({ stichtag: "2026-12-01" }).stichtag?.tag.m, 12);
-  assert.throws(() => validateLaufRequest({ dryRun: false }), ValidationError);
-  assert.throws(() => validateLaufRequest({ seminarId: 388524 }), ValidationError);
-  assert.throws(() => validateLaufRequest("x"), ValidationError);
+test("Anfrage: nur stichtag, und den nur im Modus dry", () => {
+  assert.equal(validateLaufRequest({}, "active").stichtag, undefined);
+  assert.equal(validateLaufRequest({ stichtag: "2026-12-01" }, "dry").stichtag?.tag.m, 12);
+  assert.throws(() => validateLaufRequest({ stichtag: "2026-12-01" }, "active"), ValidationError);
+  assert.throws(() => validateLaufRequest({ modus: "active" }, "dry"), ValidationError);
+  assert.throws(() => validateLaufRequest({ dryRun: false }, "dry"), ValidationError);
+  assert.throws(() => validateLaufRequest("x", "dry"), ValidationError);
 });
 
 test("Parser: Teilnehmerliste mit Spalten per Überschrift", () => {

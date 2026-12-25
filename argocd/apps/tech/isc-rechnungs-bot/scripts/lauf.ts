@@ -11,7 +11,7 @@ logger.registerSecret(cfg.iscPassword);
 
 let anfrage;
 try {
-  anfrage = validateLaufRequest(stichtag ? { stichtag } : {});
+  anfrage = validateLaufRequest(stichtag ? { stichtag } : {}, cfg.modus);
 } catch (error) {
   const text = error instanceof ValidationError ? `${error.message}: ${error.details.join("; ")}` : String(error);
   process.stderr.write(`${text}\nAufruf: npm run lauf -- [--stichtag JJJJ-MM-TT[Thh:mm]]\n`);
@@ -21,11 +21,11 @@ try {
 const runner = new RechnungsRunner(cfg, launchChromium, new RunLock(cfg.lockWaitMs), logger);
 const ergebnis = await runner.lauf(anfrage);
 
-process.stdout.write(`\nNUR LESEN (es wurde nichts geändert) | Stichtag ${ergebnis.stichtag}\n`);
+process.stdout.write(`\n${ergebnis.modus === "dry" ? "DRY (es wurde nichts geändert)" : "ACTIVE (es wurde geschrieben)"} | Stichtag ${ergebnis.stichtag}\n`);
 if (ergebnis.ok) {
   process.stdout.write(`Seminare mit Beginn ${ergebnis.von} bis ${ergebnis.bis} | ohne Anmeldungen: ${ergebnis.ohneAnmeldungen}\n`);
   for (const seminar of ergebnis.seminare) {
-    process.stdout.write(`\n${seminar.seminarId} ${seminar.titel} (${seminar.beginn})${seminar.kostenfrei ? " kostenfrei" : ""}${seminar.error ? ` | FEHLER: ${seminar.error}` : ""}\n`);
+    process.stdout.write(`\n${seminar.seminarId} ${seminar.titel} (${seminar.beginn})${seminar.kostenfrei ? " kostenfrei" : ""}${seminar.zahlungszielZurueckgesetzt === false ? " | ACHTUNG: Zahlungsziel nicht zurückgesetzt" : ""}${seminar.error ? ` | FEHLER: ${seminar.error}` : ""}\n`);
     for (const bericht of seminar.aktionen.filter((aktion) => aktion.ergebnis !== "uebersprungen")) {
       const ziel = bericht.zahlungsziel !== undefined ? ` | Zahlungsziel ${bericht.zahlungsziel} Tage` : "";
       process.stdout.write(`  ${bericht.anmNr} ${bericht.teilnehmer} | ${bericht.aktion} [${bericht.ergebnis}]${ziel} | ${bericht.grund}\n`);

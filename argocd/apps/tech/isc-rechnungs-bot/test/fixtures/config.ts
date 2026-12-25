@@ -9,6 +9,8 @@ export function testConfig(baseUrl: string, overrides: Partial<Config> = {}): Co
     iscUsername: MOCK_USER,
     iscPassword: MOCK_PASS,
     gliederungEdv: MOCK_EDV,
+    modus: "dry",
+    statusMail: true,
     vorlaufTage: 14,
     horizontTage: 400,
     faelligVorBeginnTage: 1,

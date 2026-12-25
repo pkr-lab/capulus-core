@@ -15,7 +15,19 @@ export const SEL = {
   planung: {
     tabelle: "#LehrgangUebersicht",
   },
+  status: {
+    oeffnen: 'button[onclick*="SeminarModalTnChangeStatus"]',
+    modal: "#SeminarModalTnChangeStatus",
+    auswahl: "#teilnehmerStatusWechselNeuerStatus",
+    mailJa: "#sendMailStatus1Button",
+    mailNein: "#sendMailStatus0Button",
+    absenden: "#teilnehmerUebersichtFormStatusSubmitreal",
+  },
   teilnehmer: {
+    finanzen: "#tnTabFinanzen",
+    statusBdV: "#statusBdV",
+    position: 'select[name="rechnungsposition[]"]',
+    anlegen: 'input[name="teilnehmerFormRechnungAnlegenSubmit"]',
     rechnungForm: "#teilnehmerRechnungAnlegen",
     gewaehlteGebuehr: 'select[name="rechnungsposition[]"] option:checked',
   },
@@ -27,6 +39,10 @@ export function listeUrl(baseUrl: string, seminarId: string): string {
 
 export function planungUrl(baseUrl: string): string {
   return `${baseUrl}/apps/seminar?page=planung`;
+}
+
+export function detailsUrl(baseUrl: string, seminarId: string): string {
+  return `${baseUrl}/apps/seminar?page=planung&action=edit&id=${seminarId}&sub=lehrgangTabDetails`;
 }
 
 export function teilnehmerUrl(baseUrl: string, seminarId: string, anmNr: string): string {

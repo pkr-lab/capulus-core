@@ -14,6 +14,7 @@ export type MockTeilnehmer = {
   verwalter?: boolean;
   bezahlt?: boolean;
   ohneGebuehr?: boolean;
+  statusFehler?: boolean;
 };
 
 export type MockSeminar = {
@@ -54,6 +55,8 @@ export async function startMockIsc(seminare: MockSeminar[]): Promise<MockIsc> {
 
   const ja = (wert: boolean): string => `<td><i><span class="d-none">${wert ? "ja" : "nein"}</span></i></td>`;
 
+  const finde = (anmNr: string) => mitNummern.flatMap((s) => s.teilnehmer).find((t) => t.anmNr === anmNr);
+
   const planungSeite = (): string =>
     layout(`<main><table id="LehrgangUebersicht" data-url="/apps/seminar?page=restAdminUebersicht&amp;action=seminarAdminList&amp;csrf=abc"></table></main>`);
 
@@ -80,19 +83,29 @@ export async function startMockIsc(seminare: MockSeminar[]): Promise<MockIsc> {
 <div>Datum:<br>${t}.${m}.${j}</div>
 <input type="date" id="LehrgangDetailsMeldeschlussDatum" value="${meldeschluss.datum}">
 <input type="time" id="LehrgangDetailsMeldeschlussZeit" value="${meldeschluss.zeit}">
-<input type="number" id="fin_zahlungsziel" value="${s.zahlungsziel ?? 14}">
+<input type="number" id="fin_zahlungsziel" value="${s.zahlungsziel ?? 14}" onchange="fetch('/apps/seminar?page=restFinanzen&lehrgang_id=${s.id}', {method:'PUT', body: 'fin_zahlungsziel=' + this.value})">
 <input type="radio" name="kostenfrei" value="1" ${s.kostenfrei ? "checked" : ""}><input type="radio" name="kostenfrei" value="0" ${s.kostenfrei ? "" : "checked"}>
+<form method="post" action="/apps/seminar?page=planung&id=${s.id}&sub=lehrgangTabTeilnehmer">
 <table id="seminarTeilnehmerEventsTable"><thead><tr><th></th><th>Nr</th><th>Nachname</th><th>Vorname</th><th>Alter</th><th>Gliederung</th><th>Rolle Teilnehmender</th><th>Status aktiv</th><th>Bestätigt Tn nein</th><th>Rechnung nein</th><th>Verwalter nein</th><th>Bezahlt nein</th></tr></thead><tbody id="tn-body"><tr class="no-records-found"><td colspan="12">Keine passenden Ergebnisse gefunden</td></tr></tbody></table>
+<button type="button" onclick="document.getElementById('SeminarModalTnChangeStatus').style.display='block'">Status setzen</button>
+<div id="SeminarModalTnChangeStatus" style="display:none">
+<select id="teilnehmerStatusWechselNeuerStatus" name="status"><option value="">-</option><option value="5">Bestätigt durch Verwalter</option></select>
+<input type="hidden" id="mail" name="mail" value="">
+<button type="button" id="sendMailStatus1Button" onclick="document.getElementById('mail').value='1'">Ja</button>
+<button type="button" id="sendMailStatus0Button" onclick="document.getElementById('mail').value='0'">Nein</button>
+<button type="submit" id="teilnehmerUebersichtFormStatusSubmitreal">Status ändern</button>
+</div></form>
 </main>`,
-      `fetch('/apps/seminar?page=restFinanzen&lehrgang_id=${s.id}', { method: 'PUT', body: 'fin_zahlungsziel=0' }).catch(function () {});
+      `fetch('/apps/seminar?page=restPing&lehrgang_id=${s.id}', { method: 'POST' }).catch(function () {});
 ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHTML = ${JSON.stringify(zeilen)}; }, 800);` : ""}`,
     );
   };
 
-  const teilnehmerSeite = (ohneGebuehr: boolean): string =>
-    layout(`<main><form id="teilnehmerRechnungAnlegen" method="post">
-<select name="rechnungsposition[]" multiple><option value="1" ${ohneGebuehr ? "" : "selected"}>Teilnehmende (90,00€)</option></select>
-<input type="submit" name="teilnehmerFormRechnungAnlegenSubmit" value="Rechnung anlegen"></form></main>`);
+  const teilnehmerSeite = (t: (typeof mitNummern)[number]["teilnehmer"][number]): string =>
+    layout(`<main><div id="tnTabFinanzen">${t.rechnung ? "1002011-SEMAPP-2026-12-001" : ""}
+<form id="teilnehmerRechnungAnlegen" method="post">
+<select name="rechnungsposition[]" multiple><option value="1" ${t.ohneGebuehr ? "" : "selected"}>Teilnehmende (90,00€)</option></select>
+<input type="submit" name="teilnehmerFormRechnungAnlegenSubmit" value="Rechnung anlegen"></form></div></main>`);
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://mock");
@@ -121,8 +134,31 @@ ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHT
     if (url.pathname !== "/apps/seminar") return senden(404, "nicht gefunden");
 
     if (req.method !== "GET") {
-      schreibaufrufe.push(`${req.method} ${url.search}`);
-      return senden(200, "{}");
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        const body = new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+        const art = url.searchParams.get("page");
+        const anmNr = url.searchParams.get("anm_nr");
+        if (art === "restPing") return senden(200, "{}");
+        if (art === "restFinanzen") {
+          const seminar = mitNummern.find((s) => s.id === url.searchParams.get("lehrgang_id"));
+          if (seminar) seminar.zahlungsziel = Number(body.get("fin_zahlungsziel"));
+          schreibaufrufe.push(`zahlungsziel:${body.get("fin_zahlungsziel")}`);
+        } else if (anmNr) {
+          const t = finde(anmNr);
+          if (t) t.rechnung = true;
+          schreibaufrufe.push(`rechnung:${anmNr}`);
+        } else {
+          for (const nr of body.getAll("teilnehmerAuswahlAusTeilnehmerList[]")) {
+            schreibaufrufe.push(`status:${nr}:${body.get("status")}:${body.get("mail")}`);
+            const t = finde(nr);
+            if (t && !t.statusFehler) t.verwalter = true;
+          }
+        }
+        return senden(200, "<html><body>ok</body></html>");
+      });
+      return;
     }
     const seite = url.searchParams.get("page");
     const id = url.searchParams.get("id");
@@ -137,7 +173,10 @@ ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHT
     if (!seminar) return senden(404, "nicht gefunden");
     if (seminar.defekt) return senden(200, layout("<main>Fehler</main>"));
     const anmNr = url.searchParams.get("anm_nr");
-    if (anmNr) return senden(200, teilnehmerSeite(seminar.teilnehmer.find((t) => t.anmNr === anmNr)?.ohneGebuehr === true));
+    if (anmNr) {
+      const t = finde(anmNr);
+      return t ? senden(200, teilnehmerSeite(t)) : senden(404, "nicht gefunden");
+    }
     return senden(200, seminarSeite(seminar));
   });
 

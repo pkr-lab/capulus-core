@@ -1,6 +1,6 @@
 # isc-rechnungs-bot
 
-HTTP-API und Kommandozeile, die im DLRG ISC (`dlrg.net`, App „Seminar“) **nur lesend** ermittelt, für welche Teilnehmenden der kommenden Seminare eine Rechnung anzulegen wäre. Er ändert nichts, verschickt keine Erinnerungen und keine Mahnungen. n8n meldet das Ergebnis in den Teams-Chat Seminarverwaltung. Steuert headless Chromium mit Playwright.
+HTTP-API und Kommandozeile, die im DLRG ISC (`dlrg.net`, App „Seminar“) für die kommenden Seminare offene Rechnungen ermittelt (`MODUS=dry`, Standard, nur lesend) oder anlegt und die Teilnehmenden bestätigt (`MODUS=active`). Erinnerungen und Mahnungen verschickt er nicht. n8n meldet das Ergebnis in den Teams-Chat Seminarverwaltung. Steuert headless Chromium mit Playwright.
 
 ```bash
 npm ci
