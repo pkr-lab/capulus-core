@@ -492,3 +492,11 @@ test('Code-Nodes enthalten keine Kommentare', () => {
     assert.doesNotMatch(n.parameters.jsCode, /\/\*/, n.name);
   }
 });
+
+test('Nachweis-Mail geht nach Nachweise und nie in den WhatsApp-Kanal', async () => {
+  const betreff = 'Nachweis | 2027-CK01 | Erika Muster';
+  const richtig = await einzeln(mail({ betreff, anhaenge: [key('nachweise')] }));
+  assert.equal(richtig.ziel, 'Nachweise');
+  const falsch = await einzeln(mail({ betreff, anhaenge: [key('whatsapp')] }));
+  assert.equal(falsch.ziel, 'Unklar');
+});

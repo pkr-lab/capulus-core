@@ -76,7 +76,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = {\n  absender: 'peter.kretzer@dlrg.org',\n  ollamaUrl: 'http://192.168.178.66:11434',\n  modell: 'gemma3:27b-it-q8_0',\n};\nconst ergebnis = [];\nfor (const mail of $('Nachweis-Mail empfangen').all()) {\n  const betreff = String(mail.json.subject || '').trim();\n  const absender = typeof mail.json.from === 'string' ? mail.json.from : String((mail.json.from && mail.json.from.text) || '');\n  const adresse = (absender.match(/<([^<>]+)>\\s*$/) || [null, absender])[1].trim().toLowerCase();\n  const teile = betreff.split('|').map((t) => t.trim());\n  if (adresse !== cfg.absender || teile[0] !== 'Nachweis') continue;\n  const seminar = /^\\d{4}-(\\d{4}|CK-Uni|[A-Z]{2,4}\\d{2})$/.test(teile[1] || '') ? teile[1] : 'ohne Seminarnummer';\n  const uid = mail.json.attributes && mail.json.attributes.uid;\n  const anhaenge = Object.values(mail.binary || {});\n  const person = teile.slice(2).join(' ');\n  if (anhaenge.length === 0) {\n    ergebnis.push({ json: { cfg, uid, seminar, datei: teile.slice(2).join(' ') || '-', art: 'fehlt' } });\n  }\n  for (const anhang of anhaenge) {\n    const datei = String(anhang.fileName || 'ohne Namen');\n    const endung = datei.toLowerCase().split('.').pop();\n    let art = 'unbekannt';\n    if (endung === 'pdf' || anhang.mimeType === 'application/pdf') art = 'pdf';\n    else if (['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'tif', 'tiff', 'gif'].includes(endung)) art = 'bild';\n    ergebnis.push({ json: { cfg, uid, seminar, person, datei, art }, binary: { datei: anhang } });\n  }\n}\nreturn ergebnis;"
+        "jsCode": "const cfg = {\n  absender: 'peter.kretzer@dlrg.org',\n  ollamaUrl: 'http://192.168.178.66:11434',\n  modell: 'gemma3:27b-it-q8_0',\n};\nconst ergebnis = [];\nfor (const mail of $('Nachweis-Mail empfangen').all()) {\n  const betreff = String(mail.json.subject || '').trim();\n  const absender = typeof mail.json.from === 'string' ? mail.json.from : String((mail.json.from && mail.json.from.text) || '');\n  const adresse = (absender.match(/<([^<>]+)>\\s*$/) || [null, absender])[1].trim().toLowerCase();\n  const teile = betreff.split('|').map((t) => t.trim());\n  if (adresse !== cfg.absender || teile[0] !== 'Nachweis') continue;\n  const seminar = /^\\d{4}-(\\d{4}|CK-Uni|[A-Z]{2,4}\\d{2})$/.test(teile[1] || '') ? teile[1] : 'ohne Seminarnummer';\n  const uid = mail.json.attributes && mail.json.attributes.uid;\n  const istKey = (a) => /^key[\\s_-]?file(?:[\\s_-]*\\(?\\d+\\)?)?\\.json$/i.test(String(a.fileName || ''));\n  const anhaenge = Object.values(mail.binary || {}).filter((a) => !istKey(a));\n  const person = teile.slice(2).join(' ');\n  if (anhaenge.length === 0) {\n    ergebnis.push({ json: { cfg, uid, seminar, datei: teile.slice(2).join(' ') || '-', art: 'fehlt' } });\n  }\n  for (const anhang of anhaenge) {\n    const datei = String(anhang.fileName || 'ohne Namen');\n    const endung = datei.toLowerCase().split('.').pop();\n    let art = 'unbekannt';\n    if (endung === 'pdf' || anhang.mimeType === 'application/pdf') art = 'pdf';\n    else if (['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'tif', 'tiff', 'gif'].includes(endung)) art = 'bild';\n    ergebnis.push({ json: { cfg, uid, seminar, person, datei, art }, binary: { datei: anhang } });\n  }\n}\nreturn ergebnis;"
       },
       "id": "0bc1d244-fd96-5f0d-a635-93ee672db963",
       "name": "Anhänge aufteilen",
@@ -398,7 +398,7 @@
       },
       "id": "84816443-fc12-54ce-8157-f175e41e7916",
       "name": "Mail löschen",
-      "type": "n8n-nodes-imap.imap",
+      "type": "CUSTOM.imap",
       "typeVersion": 1,
       "position": [
         2640,
@@ -450,7 +450,7 @@
       },
       "id": "a87e8367-dcab-5356-bf3f-de442ab637a4",
       "name": "Alte Mails suchen",
-      "type": "n8n-nodes-imap.imap",
+      "type": "CUSTOM.imap",
       "typeVersion": 1,
       "position": [
         220,
@@ -477,7 +477,7 @@
       },
       "id": "380db7dc-117b-56b8-8701-d442ffb45fcd",
       "name": "Alte Mail löschen",
-      "type": "n8n-nodes-imap.imap",
+      "type": "CUSTOM.imap",
       "typeVersion": 1,
       "position": [
         440,
@@ -546,6 +546,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
+          "id": "zwVSwJbeBy3ip9mO",
           "name": "ISC-Nachweis-Bot API-Token"
         }
       },

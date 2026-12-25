@@ -202,3 +202,13 @@ test('Probelauf wird in der Meldung als solcher ausgewiesen', async () => {
   assert.match(dry.text, /nichts geändert[\s\S]*würde markiert: Erste Hilfe[\s\S]*NICHT erkannt: Theorie \(3 von 11\)/);
   assert.match((await ergaenzen({ error: 'ECONNREFUSED' })).text, /Nachweis-Bot nicht erreichbar/);
 });
+
+test('KeyFile.json wird nicht als Nachweis gelesen', async () => {
+  const anhang = (fileName) => ({ fileName, mimeType: 'application/octet-stream' });
+  const mail = {
+    json: { subject: 'Nachweis | 2027-CK01 | Erika Muster', from: 'peter.kretzer@dlrg.org', attributes: { uid: 7 } },
+    binary: { attachment_0: anhang('Erika_Muster_EH.pdf'), attachment_1: anhang('KeyFile.json') },
+  };
+  const ergebnis = await aufteilen([mail]);
+  assert.deepEqual(ergebnis.map((e) => e.json.datei), ['Erika_Muster_EH.pdf']);
+});
