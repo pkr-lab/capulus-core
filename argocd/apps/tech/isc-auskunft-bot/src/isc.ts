@@ -9,7 +9,7 @@ const VORAUS = "#teilnehmerVoraussetzungNachweisliste";
 const PFLICHT = ["nachname", "vorname", "status", "bestaetigtTn", "bestaetigtVerwalter"] as const;
 const SPALTEN = [...PFLICHT, "hasRechnung", "bezahlt"] as const;
 
-export type Seminar = { id: string; titel: string; beginn: string; anmeldungen: number };
+export type Seminar = { id: string; nummer?: string; titel: string; beginn: string; anmeldungen: number };
 export type Zeile = {
   anmNr: string;
   vorname: string;
@@ -52,6 +52,7 @@ export async function ladeSeminare(page: Page, cfg: Config, jahre: number[]): Pr
       if (!/^\d{1,12}$/.test(id) || /abgesagt|storniert|gelöscht/i.test(String(zeile.status_text ?? ""))) continue;
       alle.push({
         id,
+        nummer: String(zeile.lehrgang_nr ?? "").trim(),
         titel: String(zeile.titel ?? "").replace(/\s+/g, " ").trim(),
         beginn: String(zeile.start ?? "").slice(0, 10),
         anmeldungen: Number(zeile.anzahlTnAngemeldetExclWarteliste ?? 0) + Number(zeile.anzahlTnWarteliste ?? 0),

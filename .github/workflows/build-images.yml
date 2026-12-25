@@ -46,6 +46,13 @@ on:
       - "argocd/apps/tech/isc-auskunft-bot/tsconfig.json"
       - "argocd/apps/tech/isc-auskunft-bot/src/**"
       - "argocd/apps/tech/isc-auskunft-bot/test/**"
+      - "argocd/apps/tech/isc-nachweis-bot/Dockerfile"
+      - "argocd/apps/tech/isc-nachweis-bot/Dockerfile.dockerignore"
+      - "argocd/apps/tech/isc-nachweis-bot/package.json"
+      - "argocd/apps/tech/isc-nachweis-bot/package-lock.json"
+      - "argocd/apps/tech/isc-nachweis-bot/tsconfig.json"
+      - "argocd/apps/tech/isc-nachweis-bot/src/**"
+      - "argocd/apps/tech/isc-nachweis-bot/test/**"
       - "argocd/apps/tech/isc-duplikate-bot/Dockerfile"
       - "argocd/apps/tech/isc-duplikate-bot/Dockerfile.dockerignore"
       - "argocd/apps/tech/isc-duplikate-bot/package.json"
@@ -113,6 +120,13 @@ on:
       - "argocd/apps/tech/isc-auskunft-bot/tsconfig.json"
       - "argocd/apps/tech/isc-auskunft-bot/src/**"
       - "argocd/apps/tech/isc-auskunft-bot/test/**"
+      - "argocd/apps/tech/isc-nachweis-bot/Dockerfile"
+      - "argocd/apps/tech/isc-nachweis-bot/Dockerfile.dockerignore"
+      - "argocd/apps/tech/isc-nachweis-bot/package.json"
+      - "argocd/apps/tech/isc-nachweis-bot/package-lock.json"
+      - "argocd/apps/tech/isc-nachweis-bot/tsconfig.json"
+      - "argocd/apps/tech/isc-nachweis-bot/src/**"
+      - "argocd/apps/tech/isc-nachweis-bot/test/**"
       - "argocd/apps/tech/isc-duplikate-bot/Dockerfile"
       - "argocd/apps/tech/isc-duplikate-bot/Dockerfile.dockerignore"
       - "argocd/apps/tech/isc-duplikate-bot/package.json"
@@ -140,7 +154,7 @@ on:
       app:
         description: "App neu bauen (all = alle drei, z.B. nach einem reinen Base-Image-Update ohne Dateiänderung)"
         type: choice
-        options: [all, carplay-api, ticket-gate, n8n, isc-news-bot, isc-manager-bot, isc-rechnungs-bot, isc-abzeichen-bot, isc-anwesenheit-bot, isc-auskunft-bot, isc-duplikate-bot, alert-caller]
+        options: [all, carplay-api, ticket-gate, n8n, isc-news-bot, isc-manager-bot, isc-rechnungs-bot, isc-abzeichen-bot, isc-anwesenheit-bot, isc-auskunft-bot, isc-nachweis-bot, isc-duplikate-bot, alert-caller]
         default: all
 
 permissions:
@@ -202,6 +216,13 @@ jobs:
             values: argocd/apps/tech/isc-auskunft-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-auskunft-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-auskunft-bot
+          - app: isc-nachweis-bot
+            path: argocd/apps/tech/isc-nachweis-bot
+            context: argocd/apps/tech
+            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test argocd/apps/tech/isc-auskunft-bot/src
+            values: argocd/apps/tech/isc-nachweis-bot/values.yaml
+            dockerfile: argocd/apps/tech/isc-nachweis-bot/Dockerfile
+            image: ghcr.io/pkr-lab/isc-nachweis-bot
           - app: isc-duplikate-bot
             path: argocd/apps/tech/isc-duplikate-bot
             context: argocd/apps/tech

@@ -244,7 +244,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const dok = $('Aktuelle Datei').first().json;\nconst anfrage = $('Anfrage bauen').first().json;\nconst sauber = (wert) => String(wert || '')\n  .replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ')\n  .replace(/[\\[\\]()<>*`#|\\r\\n\\t]+/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 100);\nconst basis = { seminar: dok.seminar, person: sauber(dok.person), datei: sauber(dok.datei) };\nif (!anfrage.lesbar) return [{ json: { ...basis, ok: false, hinweise: [anfrage.problem] } }];\nlet gelesen;\ntry {\n  gelesen = JSON.parse($input.first().json.message.content);\n} catch (fehler) {\n  return [{ json: { ...basis, ok: false, hinweise: ['Erkennung fehlgeschlagen (Modell nicht erreichbar oder Antwort unlesbar), bitte von Hand ansehen'] } }];\n}\nconst arten = {\n  erste_hilfe: 'Erste Hilfe',\n  dlrg_elearning: 'DLRG E-Learning',\n  abzeichen: 'Schwimm-/Rettungsschwimmabzeichen',\n  aerztlich: 'Ärztliche Bescheinigung',\n  selbsterklaerung: 'Selbsterklärung Gesundheit',\n  einverstaendnis: 'Einverständnis der Eltern',\n  sonstiges: 'Sonstiges',\n};\nconst datum = (wert) => {\n  const teile = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(wert || '').trim());\n  if (!teile) return null;\n  const tag = new Date(Date.UTC(Number(teile[1]), Number(teile[2]) - 1, Number(teile[3])));\n  return tag.toISOString().slice(0, 10) === teile[0] ? tag : null;\n};\nconst hinweise = [];\nif (anfrage.ausBild) hinweise.push('aus einem Bild gelesen, Angaben mit dem Original vergleichen');\nconst art = arten[gelesen.art] || arten.sonstiges;\nif (art === arten.sonstiges) hinweise.push('Art nicht zugeordnet');\nconst name = sauber((gelesen.vorname || '') + ' ' + (gelesen.nachname || ''));\nconst falten = (wert) => String(wert).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');\nif (!sauber(gelesen.nachname) || !sauber(gelesen.vorname)) hinweise.push('Name nicht vollständig lesbar');\nelse if (!falten(dok.datei).includes(falten(sauber(gelesen.nachname)))) hinweise.push('Nachname steht nicht im Dateinamen');\nconst ausgestellt = datum(gelesen.ausgestellt_am);\nlet stand = 'ohne Datum';\nlet alter = null;\nif (!ausgestellt) {\n  hinweise.push('Ausstellungsdatum nicht lesbar');\n} else {\n  const heute = new Date();\n  let monate = (heute.getUTCFullYear() - ausgestellt.getUTCFullYear()) * 12 + heute.getUTCMonth() - ausgestellt.getUTCMonth();\n  if (heute.getUTCDate() < ausgestellt.getUTCDate()) monate -= 1;\n  stand = 'vom ' + ausgestellt.toISOString().slice(0, 10).split('-').reverse().join('.') + ', ' + monate + (monate === 1 ? ' Monat' : ' Monate') + ' alt';\n  alter = monate;\n  if (ausgestellt > heute) hinweise.push('Datum liegt in der Zukunft');\n}\nreturn [{ json: { ...basis, typ: gelesen.art, alter, ok: true, name: name || 'Name unbekannt', art, titel: sauber(gelesen.titel), stand, hinweise } }];"
+        "jsCode": "const dok = $('Aktuelle Datei').first().json;\nconst anfrage = $('Anfrage bauen').first().json;\nconst sauber = (wert) => String(wert || '')\n  .replace(/https?:\\/\\/\\S+|www\\.\\S+/gi, ' ')\n  .replace(/[\\[\\]()<>*`#|\\r\\n\\t]+/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 100);\nconst basis = { seminar: dok.seminar, person: sauber(dok.person), datei: sauber(dok.datei) };\nif (!anfrage.lesbar) return [{ json: { ...basis, ok: false, hinweise: [anfrage.problem] } }];\nlet gelesen;\ntry {\n  gelesen = JSON.parse($input.first().json.message.content);\n} catch (fehler) {\n  return [{ json: { ...basis, ok: false, hinweise: ['Erkennung fehlgeschlagen (Modell nicht erreichbar oder Antwort unlesbar), bitte von Hand ansehen'] } }];\n}\nconst arten = {\n  erste_hilfe: 'Erste Hilfe',\n  dlrg_elearning: 'DLRG E-Learning',\n  abzeichen: 'Schwimm-/Rettungsschwimmabzeichen',\n  aerztlich: 'Ärztliche Bescheinigung',\n  selbsterklaerung: 'Selbsterklärung Gesundheit',\n  einverstaendnis: 'Einverständnis der Eltern',\n  sonstiges: 'Sonstiges',\n};\nconst datum = (wert) => {\n  const teile = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(wert || '').trim());\n  if (!teile) return null;\n  const tag = new Date(Date.UTC(Number(teile[1]), Number(teile[2]) - 1, Number(teile[3])));\n  return tag.toISOString().slice(0, 10) === teile[0] ? tag : null;\n};\nconst hinweise = [];\nif (anfrage.ausBild) hinweise.push('aus einem Bild gelesen, Angaben mit dem Original vergleichen');\nconst art = arten[gelesen.art] || arten.sonstiges;\nif (art === arten.sonstiges) hinweise.push('Art nicht zugeordnet');\nconst name = sauber((gelesen.vorname || '') + ' ' + (gelesen.nachname || ''));\nconst falten = (wert) => String(wert).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');\nif (!sauber(gelesen.nachname) || !sauber(gelesen.vorname)) hinweise.push('Name nicht vollständig lesbar');\nelse if (!falten(dok.datei).includes(falten(sauber(gelesen.nachname)))) hinweise.push('Nachname steht nicht im Dateinamen');\nconst ausgestellt = datum(gelesen.ausgestellt_am);\nlet stand = 'ohne Datum';\nlet alter = null;\nif (!ausgestellt) {\n  hinweise.push('Ausstellungsdatum nicht lesbar');\n} else {\n  const heute = new Date();\n  let monate = (heute.getUTCFullYear() - ausgestellt.getUTCFullYear()) * 12 + heute.getUTCMonth() - ausgestellt.getUTCMonth();\n  if (heute.getUTCDate() < ausgestellt.getUTCDate()) monate -= 1;\n  stand = 'vom ' + ausgestellt.toISOString().slice(0, 10).split('-').reverse().join('.') + ', ' + monate + (monate === 1 ? ' Monat' : ' Monate') + ' alt';\n  alter = monate;\n  if (ausgestellt > heute) hinweise.push('Datum liegt in der Zukunft');\n}\nreturn [{ json: { ...basis, typ: gelesen.art, alter, datum: ausgestellt ? ausgestellt.toISOString().slice(0, 10) : null, ok: true, name: name || 'Name unbekannt', art, titel: sauber(gelesen.titel), stand, hinweise } }];"
       },
       "id": "fdb7803f-f525-583f-b814-62b1f4ead73a",
       "name": "Auswerten",
@@ -257,7 +257,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const gruppen = new Map();\nlet pruefen = 0;\nfor (const { json } of $input.all()) {\n  const zeile = json.ok\n    ? '- ' + json.name + ': ' + json.art + (json.titel ? ' „' + json.titel + '“' : '') + ', ' + json.stand + ' · Datei: ' + json.datei\n    : '- Datei: ' + json.datei;\n  const hinweis = json.hinweise.length ? ' · bitte prüfen: ' + json.hinweise.join('; ') : '';\n  if (hinweis) pruefen += 1;\n  gruppen.set(json.seminar, [...(gruppen.get(json.seminar) || []), zeile + hinweis]);\n}\nconst personen = new Map();\nfor (const { json } of $input.all()) {\n  if (!json.person || !/^\\d{4}-/.test(json.seminar)) continue;\n  const schluessel = json.seminar + '|' + json.person;\n  personen.set(schluessel, [...(personen.get(schluessel) || []), json]);\n}\nlet unvollstaendig = 0;\nfor (const [schluessel, dateien] of personen) {\n  const [seminar, person] = schluessel.split('|');\n  const theorie = new Set(dateien.filter((d) => d.typ === 'dlrg_elearning').map((d) => d.titel.toLowerCase())).size;\n  const ersteHilfe = dateien.some((d) => d.typ === 'erste_hilfe' && d.alter !== null && d.alter <= 24);\n  const erklaerung = dateien.some((d) => d.typ === 'selbsterklaerung' || d.typ === 'aerztlich');\n  const fehlt = [];\n  if (theorie < 11) fehlt.push('Online-Theorie ' + theorie + ' von 11');\n  if (!ersteHilfe) fehlt.push('Erste Hilfe (höchstens 2 Jahre alt)');\n  if (!erklaerung) fehlt.push('Selbsterklärung oder ärztliche Bescheinigung');\n  if (fehlt.length) unvollstaendig += 1;\n  gruppen.get(seminar).unshift('* ' + person + ': ' + (fehlt.length ? 'UNVOLLSTÄNDIG, es fehlt: ' + fehlt.join(', ') : 'alle Nachweise erkannt'));\n}\nconst anzahl = $input.all().length;\nconst text = [...gruppen.entries()]\n  .sort(([a], [b]) => a.localeCompare(b))\n  .map(([seminar, zeilen]) => seminar + '\\n' + zeilen.join('\\n'))\n  .join('\\n\\n') + '\\n\\nNur automatisch gelesen. Echtheit ist nicht geprüft, im ISC wurde nichts geändert.';\nreturn [{ json: { titel: 'Neue Nachweise: ' + anzahl + (pruefen ? ', davon ' + pruefen + ' zu prüfen' : '') + (unvollstaendig ? ', ' + unvollstaendig + ' unvollständig' : ''), text } }];"
+        "jsCode": "const gruppen = new Map();\nlet pruefen = 0;\nfor (const { json } of $input.all()) {\n  const zeile = json.ok\n    ? '- ' + json.name + ': ' + json.art + (json.titel ? ' „' + json.titel + '“' : '') + ', ' + json.stand + ' · Datei: ' + json.datei\n    : '- Datei: ' + json.datei;\n  const hinweis = json.hinweise.length ? ' · bitte prüfen: ' + json.hinweise.join('; ') : '';\n  if (hinweis) pruefen += 1;\n  gruppen.set(json.seminar, [...(gruppen.get(json.seminar) || []), zeile + hinweis]);\n}\nconst personen = new Map();\nfor (const { json } of $input.all()) {\n  if (!json.person || !/^\\d{4}-/.test(json.seminar)) continue;\n  const schluessel = json.seminar + '|' + json.person;\n  personen.set(schluessel, [...(personen.get(schluessel) || []), json]);\n}\nlet unvollstaendig = 0;\nconst anmeldungen = [];\nconst istName = (wert) => /^\\p{L}[\\p{L}\\p{M} .'’-]{0,59}$/u.test(wert);\nfor (const [schluessel, dateien] of personen) {\n  const [seminar, person] = schluessel.split('|');\n  const theorie = new Set(dateien.filter((d) => d.typ === 'dlrg_elearning').map((d) => d.titel.toLowerCase())).size;\n  const ersteHilfe = dateien.some((d) => d.typ === 'erste_hilfe' && d.alter !== null && d.alter <= 24);\n  const erklaerung = dateien.some((d) => d.typ === 'selbsterklaerung' || d.typ === 'aerztlich');\n  const fehlt = [];\n  if (theorie < 11) fehlt.push('Online-Theorie ' + theorie + ' von 11');\n  if (!ersteHilfe) fehlt.push('Erste Hilfe (höchstens 2 Jahre alt)');\n  if (!erklaerung) fehlt.push('Selbsterklärung oder ärztliche Bescheinigung');\n  if (fehlt.length) unvollstaendig += 1;\n  const [vorname, ...rest] = person.split(' ');\n  const nachname = rest.join(' ');\n  const sicher = dateien.filter((d) => d.ok && !d.hinweise.some((h) => /Name nicht|Nachname steht nicht|Zukunft/.test(h)));\n  if (istName(vorname) && istName(nachname)) {\n    anmeldungen.push({\n      seminar,\n      vorname,\n      nachname,\n      elearning: new Set(sicher.filter((d) => d.typ === 'dlrg_elearning').map((d) => d.titel.toLowerCase())).size,\n      ersteHilfeDatum: sicher.filter((d) => d.typ === 'erste_hilfe' && d.datum).map((d) => d.datum).sort().pop() || null,\n      gesundheit: sicher.some((d) => d.typ === 'selbsterklaerung' || d.typ === 'aerztlich'),\n    });\n  }\n  gruppen.get(seminar).unshift('* ' + person + ': ' + (fehlt.length ? 'UNVOLLSTÄNDIG, es fehlt: ' + fehlt.join(', ') : 'alle Nachweise erkannt'));\n}\nconst anzahl = $input.all().length;\nconst text = [...gruppen.entries()]\n  .sort(([a], [b]) => a.localeCompare(b))\n  .map(([seminar, zeilen]) => seminar + '\\n' + zeilen.join('\\n'))\n  .join('\\n\\n') + '\\n\\nNur automatisch gelesen. Echtheit ist nicht geprüft.';\nreturn [{ json: { titel: 'Neue Nachweise: ' + anzahl + (pruefen ? ', davon ' + pruefen + ' zu prüfen' : '') + (unvollstaendig ? ', ' + unvollstaendig + ' unvollständig' : ''), text, anmeldungen } }];"
       },
       "id": "c767de53-a998-5597-b6a8-16d1ef0490ea",
       "name": "Meldung bauen",
@@ -336,7 +336,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1320,
+        1980,
         -200
       ]
     },
@@ -367,7 +367,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1540,
+        2200,
         -200
       ]
     },
@@ -380,7 +380,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
+        2420,
         -200
       ]
     },
@@ -401,7 +401,7 @@
       "type": "n8n-nodes-imap.imap",
       "typeVersion": 1,
       "position": [
-        1980,
+        2640,
         -200
       ],
       "credentials": {
@@ -489,6 +489,80 @@
           "name": "Netcup Automation"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "67c3e959-eca8-5f60-addd-c99974a0eeb3",
+              "leftValue": "={{ $json.anmeldungen.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b642a191-0e16-54e3-9f12-aa6cd4aff629",
+      "name": "Mit Seminar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://isc-nachweis-bot.isc-nachweis-bot.svc.cluster.local:8080/nachweise",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ anmeldungen: $json.anmeldungen }) }}",
+        "options": {
+          "timeout": 660000
+        }
+      },
+      "id": "63a7e5aa-ca6c-5901-b728-a1631412bbfd",
+      "name": "Im ISC prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        -320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "ISC-Nachweis-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const meldung = $('Meldung bauen').first().json;\nlet { titel, text } = meldung;\nif (meldung.anmeldungen.length) {\n  const antwort = $input.first().json;\n  const aktionen = {\n    wuerde_markieren: 'würde markiert',\n    markiert: 'markiert',\n    nicht_erkannt: 'NICHT erkannt',\n    von_hand: 'von Hand prüfen',\n    fehlgeschlagen: 'FEHLGESCHLAGEN, bitte im ISC ansehen',\n  };\n  const status = {\n    seminar_unbekannt: 'Seminar im ISC nicht gefunden',\n    nicht_gefunden: 'keine Anmeldung mit diesem Namen',\n    mehrdeutig: 'mehrere Anmeldungen mit diesem Namen',\n    fehler: 'ISC-Seite nicht lesbar',\n  };\n  const kurz = (wert) => String(wert).replace(/https?:\\/\\/\\S+/g, '').replace(/\\s+/g, ' ').trim().slice(0, 60);\n  const bloecke = (antwort.ergebnisse || []).map((e) => {\n    const kopf = e.person + ', ' + e.seminar + ':';\n    if (e.status !== 'geprueft') return kopf + ' ' + (status[e.status] || e.status);\n    if (!e.voraussetzungen.length) return kopf + ' alle Voraussetzungen sind schon erfüllt';\n    return [kopf, ...e.voraussetzungen.map((v) => '- ' + (aktionen[v.aktion] || v.aktion) + ': ' + kurz(v.text) + ' (' + v.grund + ')')].join('\\n');\n  });\n  if (antwort.ok !== true) {\n    bloecke.push('ISC nicht vollständig geprüft: ' + (antwort.errorCode || 'Nachweis-Bot nicht erreichbar'));\n    if (antwort.modus === 'active' || !antwort.modus) bloecke.push('Bitte im ISC nachsehen.');\n  }\n  const kopf = antwort.modus === 'dry' ? 'ISC (Probelauf, nichts geändert)' : antwort.modus === 'active' ? 'ISC (aktiv)' : 'ISC';\n  text += '\\n\\n' + kopf + '\\n' + bloecke.join('\\n');\n  if (antwort.modus === 'dry') titel += ' (ISC-Probelauf)';\n}\nreturn [{ json: { titel, text } }];"
+      },
+      "id": "998b6936-ef56-5892-af72-7f88c9ec17de",
+      "name": "Meldung ergänzen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -200
+      ]
     }
   ],
   "connections": {
@@ -660,7 +734,7 @@
       "main": [
         [
           {
-            "node": "Meldung vorbereiten",
+            "node": "Mit Seminar?",
             "type": "main",
             "index": 0
           }
@@ -716,6 +790,46 @@
         [
           {
             "node": "Alte Mail löschen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mit Seminar?": {
+      "main": [
+        [
+          {
+            "node": "Im ISC prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Meldung ergänzen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Im ISC prüfen": {
+      "main": [
+        [
+          {
+            "node": "Meldung ergänzen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meldung ergänzen": {
+      "main": [
+        [
+          {
+            "node": "Meldung vorbereiten",
             "type": "main",
             "index": 0
           }
