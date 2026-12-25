@@ -6,6 +6,7 @@ import type { Offen } from "./entscheidung.js";
 const VORAUS = "#teilnehmerVoraussetzungNachweisliste";
 
 export type Stand = { erfuellt: string[]; abgelehnt: Offen[]; offen: Offen[] };
+export type Teilnehmer = Stand & { geburtsdatum: string | null };
 
 function eintrag(roh: unknown): Offen {
   const { uid, beschreibungPublic } = (roh ?? {}) as { uid?: unknown; beschreibungPublic?: unknown };
@@ -32,7 +33,7 @@ export function werteStand(nachweise: unknown, offene: unknown): Stand {
   return { erfuellt, abgelehnt, offen };
 }
 
-export async function ladeStand(page: Page, cfg: Config, seminarId: string, anmNr: string): Promise<Stand> {
+export async function ladeStand(page: Page, cfg: Config, seminarId: string, anmNr: string): Promise<Teilnehmer> {
   const warte = (abfrage: string) =>
     page
       .waitForResponse((r) => r.url().includes(abfrage), { timeout: cfg.stepTimeoutMs })
@@ -42,7 +43,9 @@ export async function ladeStand(page: Page, cfg: Config, seminarId: string, anmN
   const offene = warte("page=restVoraussetzungen&action=offenetn");
   await page.goto(`${cfg.iscBaseUrl}/apps/seminar?page=planung&id=${seminarId}&anm_nr=${anmNr}`, { waitUntil: "domcontentloaded" });
   await requireAttached(page.locator(VORAUS), cfg.stepTimeoutMs, VORAUS, "teilnehmer");
-  return werteStand(await nachweise, await offene);
+  const stand = werteStand(await nachweise, await offene);
+  const geburtsdatum = await page.evaluate(() => document.querySelector<HTMLInputElement>("#gebdate")?.value || null);
+  return { ...stand, geburtsdatum };
 }
 
 export async function hakeAb(page: Page, seminarId: string, anmNr: string, voraussetzungId: string): Promise<boolean> {

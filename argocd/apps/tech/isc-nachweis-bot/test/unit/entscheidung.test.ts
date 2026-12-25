@@ -22,7 +22,16 @@ test("ordnet die Voraussetzungen des Crashkurses zu", () => {
   assert.equal(urteil(theorie, { elearning: 11 }), "wuerde_markieren");
   assert.equal(urteil(theorie, { elearning: 10 }), "nicht_erkannt");
   assert.equal(urteil("Selbsterklärung zum Gesundheitszustand", { gesundheit: true }), "wuerde_markieren");
-  assert.equal(urteil("Mindestalter: 12 Jahre", { elearning: 11, gesundheit: true }), "von_hand");
+});
+
+test("prüft das Mindestalter am Geburtsdatum zum Kursbeginn", () => {
+  const text = "Mindestalter: 12 für Rettungsschwimmabzeichen Bronze, 14 Jahre für Rettungsschwimmabzeichen Silber";
+  const alter = (geburtsdatum: string | null) => beurteile({ id: "1", text }, nichts, "2027-02-26", geburtsdatum).aktion;
+  assert.equal(alter("2013-02-26"), "wuerde_markieren");
+  assert.equal(alter("2013-02-27"), "von_hand");
+  assert.equal(alter("2015-02-26"), "von_hand");
+  assert.equal(alter("2015-02-27"), "nicht_erfuellt");
+  assert.equal(alter(null), "von_hand");
 });
 
 test("weist unvollständige Anfragen ab", () => {
