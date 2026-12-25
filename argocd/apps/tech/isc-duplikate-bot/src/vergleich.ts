@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { glatt, istPlatzhalterAnschrift } from "./einteilung.js";
+import { anschrift, glatt, istPlatzhalterAnschrift } from "./einteilung.js";
 
 export type Eintrag = { id: string; text: string; sperrtLoeschen: boolean };
 
@@ -48,7 +48,8 @@ export function amDuplikat(vergleich: Vergleich, duplikat: string): FeldWert[] {
 
 export function offeneEintraege(vergleich: Vergleich, original: string, duplikat: string): FeldWert[] {
   return amDuplikat(vergleich, duplikat).filter(({ feld, wert }) => {
-    return !werte(vergleich, feld, original).some((e) => glatt(e.text) === glatt(wert));
+    const gleich = feld === "adresse" ? anschrift : glatt;
+    return !werte(vergleich, feld, original).some((e) => gleich(e.text) === gleich(wert));
   });
 }
 
