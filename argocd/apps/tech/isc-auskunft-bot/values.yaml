@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/isc-auskunft-bot
-  tag: "sha-fe0b599b"
+  tag: "sha-5e1fecc0"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
