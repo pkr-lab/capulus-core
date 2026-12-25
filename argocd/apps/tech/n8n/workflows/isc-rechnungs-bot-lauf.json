@@ -1,5 +1,5 @@
 {
-  "name": "ISC-Rechnungen: Zahlung, Erinnerung und Mahnung",
+  "name": "ISC-Rechnungen: anstehende Rechnungen (nur lesen)",
   "nodes": [
     {
       "parameters": {
@@ -36,7 +36,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first();\nreturn [{\n  json: {\n    ...item.json,\n    ntfyTopic: 'isc-rechnungen',\n    ntfyUrl: 'http://ntfy.ntfy.svc.cluster.local',\n    iscRechnungsBotUrl: 'http://isc-rechnungs-bot.isc-rechnungs-bot.svc.cluster.local:8080',\n    seminarIds: ['388524'],\n    dryRun: true\n  }\n}];\n"
+        "jsCode": "const item = $input.first();\nreturn [{\n  json: {\n    ...item.json,\n    iscRechnungsBotUrl: 'http://isc-rechnungs-bot.isc-rechnungs-bot.svc.cluster.local:8080'\n  }\n}];\n"
       },
       "id": "10327c92-b03e-5d58-88a8-844bb2f987bd",
       "name": "Konfiguration",
@@ -70,7 +70,7 @@
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ seminarId: $json.seminarId, dryRun: $json.dryRun }) }}",
+        "jsonBody": "={{ JSON.stringify({}) }}",
         "options": {
           "timeout": 1900000,
           "response": {
@@ -97,7 +97,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const antworten = $input.all().map((eintrag) => eintrag.json);\nconst zeilen = [];\nlet fehler = false;\nlet anzahl = 0;\nlet trocken = true;\nfor (const res of antworten) {\n  if (res.ok !== true) {\n    fehler = true;\n    zeilen.push('Seminar ' + (res.seminarId || '-') + ': Fehler ' + (res.errorCode || 'UNBEKANNT') + ' im Schritt ' + (res.step || '-') + ' | ' + (res.error || 'keine Antwort vom Bot'));\n    continue;\n  }\n  trocken = trocken && res.dryRun === true;\n  const aktionen = Array.isArray(res.aktionen) ? res.aktionen : [];\n  for (const aktion of aktionen) {\n    if (aktion.ergebnis === 'uebersprungen') continue;\n    anzahl += 1;\n    if (aktion.ergebnis === 'fehler') fehler = true;\n    const ziel = aktion.zahlungsziel !== undefined ? ' | Zahlungsziel ' + aktion.zahlungsziel + ' Tage' : '';\n    zeilen.push('Seminar ' + res.seminarId + ': ' + aktion.teilnehmer + ' | ' + aktion.aktion + ' [' + aktion.ergebnis + ']' + ziel + ' | ' + aktion.grund + (aktion.fehler ? ' | ' + aktion.fehler : ''));\n  }\n  if (res.zahlungszielZurueckgesetzt === false) {\n    fehler = true;\n    zeilen.push('Seminar ' + res.seminarId + ': ACHTUNG Zahlungsziel konnte nicht zurueckgesetzt werden');\n  }\n}\nconst titel = fehler ? 'Rechnungslauf mit Fehlern' : trocken ? 'Rechnungslauf (Testlauf): ' + anzahl + ' Aktion(en) geplant' : 'Rechnungslauf: ' + anzahl + ' Aktion(en)';\nreturn [{ json: { melden: fehler || anzahl > 0, fehler, titel, text: zeilen.join('\\n') } }];\n"
+        "jsCode": "const res = $input.first().json;\nif (res.ok !== true) {\n  const text = 'Fehler ' + (res.errorCode || 'UNBEKANNT') + ' im Schritt ' + (res.step || '-') + ' | ' + (res.error || 'keine Antwort vom Bot');\n  return [{ json: { melden: true, fehler: true, titel: 'Rechnungsbot mit Fehlern', text } }];\n}\nconst bloecke = [];\nlet geplant = 0;\nlet pruefen = 0;\nlet fehler = 0;\nfor (const seminar of res.seminare || []) {\n  const zeilen = [];\n  if (seminar.errorCode) {\n    fehler += 1;\n    zeilen.push('- Fehler ' + seminar.errorCode + ': ' + (seminar.error || '-'));\n  }\n  for (const aktion of seminar.aktionen || []) {\n    if (aktion.ergebnis === 'uebersprungen') continue;\n    let satz;\n    if (aktion.ergebnis === 'fehler') {\n      fehler += 1;\n      satz = 'Fehler: ' + aktion.grund;\n    } else if (aktion.ergebnis === 'manuell') {\n      pruefen += 1;\n      satz = 'bitte prüfen: ' + aktion.grund;\n    } else {\n      geplant += 1;\n      if (aktion.aktion === 'rechnung_und_bestaetigung') {\n        const ziel = aktion.zahlungsziel !== undefined ? ' (Zahlungsziel ' + aktion.zahlungsziel + ' Tage)' : '';\n        satz = 'hätte Rechnung angelegt' + ziel + ' und bestätigt';\n      } else {\n        satz = 'hätte bestätigt, Rechnung ist schon da';\n      }\n      if (aktion.nachruecker) satz += ', Nachrücker';\n    }\n    zeilen.push('- ' + aktion.teilnehmer + ': ' + satz);\n  }\n  if (zeilen.length) {\n    bloecke.push('**' + seminar.titel + '** (Beginn ' + seminar.beginn + ')\\n' + zeilen.join('\\n'));\n  }\n}\nconst titel = fehler\n  ? 'Rechnungsbot mit Fehlern'\n  : 'Rechnungsbot (nur lesen): ' + geplant + ' Rechnung(en) offen, ' + pruefen + ' zu prüfen';\nconst fuss = 'Geprüft: Seminare mit Beginn ' + res.von + ' bis ' + res.bis + '. Im ISC wurde nichts geändert.';\nreturn [{ json: { melden: geplant + pruefen + fehler > 0, fehler: fehler > 0, titel, text: bloecke.concat(fuss).join('\\n\\n') } }];\n"
       },
       "id": "21d6a12b-85a4-5116-ad6a-bc364542422c",
       "name": "Auswerten",
@@ -153,12 +153,6 @@
               "type": "string"
             },
             {
-              "id": "bf9613ae-6e69-5e1c-a38b-657fcfd98974",
-              "name": "thema",
-              "value": "={{ $('Konfiguration').first().json.ntfyTopic }}",
-              "type": "string"
-            },
-            {
               "id": "b07d8ded-bd81-50cb-86fe-01cfb91e6cbf",
               "name": "titel",
               "value": "={{ $json.titel }}",
@@ -183,15 +177,27 @@
               "type": "string"
             },
             {
-              "id": "3637572d-d5cf-5f4c-92de-2e29a268fe76",
-              "name": "mail",
-              "value": "={{ $json.fehler ? '' : 'false' }}",
-              "type": "string"
-            },
-            {
               "id": "bec8252e-66e4-4c9a-a4ae-a6cd37201ec0",
               "name": "teamsChat",
               "value": "seminare",
+              "type": "string"
+            },
+            {
+              "id": "1c1f3b7a-9a43-4c61-9a70-0f1d8f7b2a11",
+              "name": "mattermost",
+              "value": "false",
+              "type": "string"
+            },
+            {
+              "id": "2d2f4c8b-0b54-4d72-8b81-1a2e9a8c3b22",
+              "name": "ntfy",
+              "value": "false",
+              "type": "string"
+            },
+            {
+              "id": "3e3a5d9c-1c65-4e83-9c92-2b3fab9d4c33",
+              "name": "mail",
+              "value": "true",
               "type": "string"
             }
           ]
@@ -200,7 +206,7 @@
         "options": {}
       },
       "id": "fbca8143-1847-50ce-b76b-02c37a1b5ae9",
-      "name": "ntfy vorbereiten",
+      "name": "Meldung vorbereiten",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
@@ -232,7 +238,7 @@
         }
       },
       "id": "333bb812-7cac-55ab-8180-7161583e36dc",
-      "name": "ntfy",
+      "name": "Publish",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
@@ -313,7 +319,7 @@
       "main": [
         [
           {
-            "node": "ntfy vorbereiten",
+            "node": "Meldung vorbereiten",
             "type": "main",
             "index": 0
           }
@@ -321,11 +327,11 @@
         []
       ]
     },
-    "ntfy vorbereiten": {
+    "Meldung vorbereiten": {
       "main": [
         [
           {
-            "node": "ntfy",
+            "node": "Publish",
             "type": "main",
             "index": 0
           }
@@ -342,7 +348,7 @@
   "active": false,
   "versionId": "d14dcb73-94db-5049-b3c5-511e3d44fe05",
   "meta": {
-    "description": "Taeglich 07:30 und manuell: ruft den ISC-Rechnungs-Bot je Seminar aus Konfiguration auf (POST /lauf). Standard ist Dry-Run, nur dryRun false im Node Konfiguration schreibt (zusaetzlich SCHREIBEN_ERLAUBT im Bot). Ergebnisse und Fehler gehen per ntfy an das Thema isc-rechnungen. Credentials: ISC-Rechnungs-Bot API-Token."
+    "description": "Taeglich 07:30 und manuell: ruft den ISC-Rechnungs-Bot auf (POST /lauf). Der Bot liest nur: alle Seminare mit Beginn in 14 bis 400 Tagen. Was er getan haette, geht in den Teams-Chat Seminarverwaltung (teamsChat seminare), nicht nach Mattermost und ntfy. Credentials: ISC-Rechnungs-Bot API-Token."
   },
   "id": "iscRechnungsBot001",
   "tags": []

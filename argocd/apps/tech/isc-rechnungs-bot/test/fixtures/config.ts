@@ -1,5 +1,5 @@
 import type { Config } from "../../src/config.js";
-import { MOCK_EDV, MOCK_PASS, MOCK_USER, SEMINAR_ID } from "./mock-isc.js";
+import { MOCK_EDV, MOCK_PASS, MOCK_USER } from "./mock-isc.js";
 
 export function testConfig(baseUrl: string, overrides: Partial<Config> = {}): Config {
   return {
@@ -9,12 +9,9 @@ export function testConfig(baseUrl: string, overrides: Partial<Config> = {}): Co
     iscUsername: MOCK_USER,
     iscPassword: MOCK_PASS,
     gliederungEdv: MOCK_EDV,
-    seminarIds: [SEMINAR_ID],
-    schreibenErlaubt: false,
+    vorlaufTage: 14,
+    horizontTage: 400,
     faelligVorBeginnTage: 1,
-    erinnerungNachTagen: 1,
-    mahnfristTage: 14,
-    statusMail: true,
     listeSettleMs: 700,
     laufTimeoutMs: 120_000,
     stepTimeoutMs: 15_000,

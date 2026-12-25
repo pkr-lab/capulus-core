@@ -1,8 +1,8 @@
 apiVersion: v2
 name: isc-rechnungs-bot
 description: >
-  HTTP-API, die im DLRG ISC (dlrg.net, App "Seminar") für freigegebene Seminare Rechnungen,
-  Zahlungserinnerungen und Mahnungen anstößt. Steuert headless Chromium mit Playwright; n8n ist
+  HTTP-API, die im DLRG ISC (dlrg.net, App "Seminar") anstehende Rechnungen der kommenden
+  Seminare nur lesend ermittelt. Steuert headless Chromium mit Playwright; n8n ist
   Auftraggeber und ruft den Dienst cluster-intern auf.
 type: application
 version: 0.1.0

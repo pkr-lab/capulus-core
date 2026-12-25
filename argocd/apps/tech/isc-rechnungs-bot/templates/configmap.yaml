@@ -8,12 +8,9 @@ metadata:
 data:
   ISC_BASE_URL: {{ .Values.config.iscBaseUrl | quote }}
   GLIEDERUNG_EDV: {{ .Values.config.gliederungEdv | quote }}
-  SEMINAR_IDS: {{ .Values.config.seminarIds | quote }}
-  SCHREIBEN_ERLAUBT: {{ .Values.config.schreibenErlaubt | quote }}
+  VORLAUF_TAGE: {{ .Values.config.vorlaufTage | quote }}
+  HORIZONT_TAGE: {{ .Values.config.horizontTage | quote }}
   FAELLIG_VOR_BEGINN_TAGE: {{ .Values.config.faelligVorBeginnTage | quote }}
-  ERINNERUNG_NACH_TAGEN: {{ .Values.config.erinnerungNachTagen | quote }}
-  MAHNFRIST_TAGE: {{ .Values.config.mahnfristTage | quote }}
-  STATUS_MAIL: {{ .Values.config.statusMail | quote }}
   LISTE_SETTLE_MS: {{ .Values.config.listeSettleMs | quote }}
   LAUF_TIMEOUT_MS: {{ .Values.config.laufTimeoutMs | quote }}
   STEP_TIMEOUT_MS: {{ .Values.config.stepTimeoutMs | quote }}

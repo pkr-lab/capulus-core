@@ -1,5 +1,6 @@
-import { parseDeTag, parseDeZeitpunkt, minutenVon, parseIsoTag, parseBeginn } from "./datum.js";
-import type { HistorieEintrag, Rechnung, SeminarDaten, Teilnehmer } from "./domain.js";
+import { minutenVon, parseIsoTag, parseBeginn } from "./datum.js";
+import type { SeminarDaten, Teilnehmer } from "./domain.js";
+import type { SeminarListenEintrag } from "./seminare.js";
 
 export type RohZelle = { t: string; f: string | null };
 export type RohZeile = { anmNr: string; zellen: RohZelle[] };
@@ -20,14 +21,6 @@ const SPALTEN = {
   rechnung: ["hasRechnung", "Rechnung"],
   verwalter: ["bestaetigtVerwalter", "Verwalter"],
   bezahlt: ["bezahlt", "Bezahlt"],
-} as const;
-
-const RECHNUNGS_SPALTEN = {
-  nummer: ["rechnungsnummer", "Rech.Nr"],
-  datum: ["datum", "Rechnungsdatum"],
-  faellig: ["faelligkeit", "Fällig"],
-  empfaenger: ["empfaenger", "Empfänger"],
-  status: ["rechnung_status_text", "Status"],
 } as const;
 
 export function normalisiere(text: string): string {
@@ -90,40 +83,21 @@ export function parseGesamtzeilen(fussText: string): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-export function parseHistorie(zeilen: string[][]): HistorieEintrag[] {
-  const ergebnis: HistorieEintrag[] = [];
-  for (const zeile of zeilen) {
-    const zeitpunkt = parseDeZeitpunkt(zeile[0] ?? "");
-    const status = normalisiere(zeile[1] ?? "");
-    if (zeitpunkt && status) ergebnis.push({ minuten: zeitpunkt.minuten, tag: zeitpunkt.tag, status });
+export function parseSeminarListe(text: string | undefined): SeminarListenEintrag[] | undefined {
+  let roh: unknown;
+  try {
+    roh = JSON.parse(text ?? "");
+  } catch {
+    return undefined;
   }
-  return ergebnis;
-}
-
-export function parseRechnungsNummern(text: string): string[] {
-  return [...new Set(text.match(/\d{5,9}-SEMAPP-\d{4}-\d{2}-\d{3,}/g) ?? [])];
-}
-
-export function parseRechnungsZeilen(kopf: string[], zeilen: string[][], felder: string[] = []): Rechnung[] {
-  const nummer = spaltenIndex(kopf, RECHNUNGS_SPALTEN.nummer[1], RECHNUNGS_SPALTEN.nummer[0], felder);
-  const datum = spaltenIndex(kopf, RECHNUNGS_SPALTEN.datum[1], RECHNUNGS_SPALTEN.datum[0], felder);
-  const faellig = spaltenIndex(kopf, RECHNUNGS_SPALTEN.faellig[1], RECHNUNGS_SPALTEN.faellig[0], felder);
-  const empfaenger = spaltenIndex(kopf, RECHNUNGS_SPALTEN.empfaenger[1], RECHNUNGS_SPALTEN.empfaenger[0], felder);
-  const status = spaltenIndex(kopf, RECHNUNGS_SPALTEN.status[1], RECHNUNGS_SPALTEN.status[0], felder);
-  if ([nummer, datum, faellig, empfaenger, status].some((wert) => wert < 0)) return [];
-  const ergebnis: Rechnung[] = [];
-  for (const zeile of zeilen) {
-    const rechnungsdatum = parseDeTag(zeile[datum] ?? "");
-    const faelligTag = parseDeTag(zeile[faellig] ?? "");
-    const rechnungsnummer = normalisiere(zeile[nummer] ?? "");
-    if (!rechnungsdatum || !faelligTag || !rechnungsnummer) continue;
-    ergebnis.push({
-      nummer: rechnungsnummer,
-      datum: rechnungsdatum,
-      faellig: faelligTag,
-      empfaenger: normalisiere(zeile[empfaenger] ?? ""),
-      status: normalisiere(zeile[status] ?? "").toLocaleLowerCase("de-DE"),
-    });
+  if (!Array.isArray(roh)) return undefined;
+  const eintraege: SeminarListenEintrag[] = [];
+  for (const zeile of roh as Record<string, unknown>[]) {
+    const id = String(zeile?.id ?? "");
+    const beginn = String(zeile?.start ?? "");
+    const anmeldungen = Number(zeile?.anzahlTnAngemeldetExclWarteliste);
+    if (!/^\d{1,12}$/.test(id) || !parseIsoTag(beginn) || !Number.isFinite(anmeldungen)) return undefined;
+    eintraege.push({ id, beginn, anmeldungen, titel: normalisiere(String(zeile.titel ?? "")), status: String(zeile.status_text ?? "") });
   }
-  return ergebnis;
+  return eintraege;
 }

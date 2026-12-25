@@ -31,8 +31,9 @@ function startup(): void {
       port: cfg.port,
       iscBaseUrl: cfg.iscBaseUrl,
       gliederungEdv: cfg.gliederungEdv,
-      seminarIds: cfg.seminarIds.join(","),
-      schreibenErlaubt: cfg.schreibenErlaubt,
+      vorlaufTage: cfg.vorlaufTage,
+      horizontTage: cfg.horizontTage,
+      nurLesen: true,
     });
   });
 

@@ -3,12 +3,9 @@ import { ConfigError, intFromEnv, requiredFromEnv, type IscSessionConfig } from 
 export type Config = IscSessionConfig & {
   port: number;
   apiToken: string;
-  seminarIds: string[];
-  schreibenErlaubt: boolean;
+  vorlaufTage: number;
+  horizontTage: number;
   faelligVorBeginnTage: number | undefined;
-  erinnerungNachTagen: number;
-  mahnfristTage: number;
-  statusMail: boolean;
   listeSettleMs: number;
   laufTimeoutMs: number;
   lockWaitMs: number;
@@ -19,36 +16,15 @@ const DEFAULTS = {
   port: 8080,
   iscBaseUrl: "https://dlrg.net",
   gliederungEdv: "1002011",
-  seminarIds: "388524",
+  vorlaufTage: 14,
+  horizontTage: 400,
   faelligVorBeginnTage: 1,
-  erinnerungNachTagen: 1,
-  mahnfristTage: 14,
   listeSettleMs: 4000,
   laufTimeoutMs: 1_800_000,
   stepTimeoutMs: 45_000,
   lockWaitMs: 60_000,
   maxBodyBytes: 16 * 1024,
 };
-
-function boolFromEnv(env: NodeJS.ProcessEnv, name: string, fallback: boolean): boolean {
-  const raw = env[name]?.trim().toLowerCase();
-  if (raw === undefined || raw === "") return fallback;
-  if (raw === "true") return true;
-  if (raw === "false") return false;
-  throw new ConfigError(`${name} muss "true" oder "false" sein: ${env[name]}`);
-}
-
-export function parseSeminarIds(raw: string): string[] {
-  const ids = raw
-    .split(",")
-    .map((id) => id.trim())
-    .filter((id) => id.length > 0);
-  if (ids.length === 0) throw new ConfigError("SEMINAR_IDS darf nicht leer sein");
-  for (const id of ids) {
-    if (!/^\d{1,12}$/.test(id)) throw new ConfigError(`SEMINAR_IDS enthält eine ungültige ID: ${id}`);
-  }
-  return [...new Set(ids)];
-}
 
 function faelligVorBeginn(env: NodeJS.ProcessEnv): number | undefined {
   const raw = env.FAELLIG_VOR_BEGINN_TAGE?.trim().toLowerCase();
@@ -57,6 +33,9 @@ function faelligVorBeginn(env: NodeJS.ProcessEnv): number | undefined {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
+  const vorlaufTage = intFromEnv(env, "VORLAUF_TAGE", DEFAULTS.vorlaufTage, 0);
+  const horizontTage = intFromEnv(env, "HORIZONT_TAGE", DEFAULTS.horizontTage, 1);
+  if (horizontTage < vorlaufTage) throw new ConfigError("HORIZONT_TAGE darf nicht kleiner als VORLAUF_TAGE sein");
   const baseUrl = (env.ISC_BASE_URL ?? DEFAULTS.iscBaseUrl).replace(/\/+$/, "");
   if (!/^https:\/\//.test(baseUrl) && env.ALLOW_HTTP_ISC !== "true") {
     throw new ConfigError("ISC_BASE_URL muss mit https:// beginnen");
@@ -68,12 +47,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     iscUsername: requiredFromEnv(env, "ISC_USERNAME"),
     iscPassword: requiredFromEnv(env, "ISC_PASSWORD"),
     gliederungEdv: env.GLIEDERUNG_EDV?.trim() || DEFAULTS.gliederungEdv,
-    seminarIds: parseSeminarIds(env.SEMINAR_IDS ?? DEFAULTS.seminarIds),
-    schreibenErlaubt: boolFromEnv(env, "SCHREIBEN_ERLAUBT", false),
+    vorlaufTage,
+    horizontTage,
     faelligVorBeginnTage: faelligVorBeginn(env),
-    erinnerungNachTagen: intFromEnv(env, "ERINNERUNG_NACH_TAGEN", DEFAULTS.erinnerungNachTagen, 0),
-    mahnfristTage: intFromEnv(env, "MAHNFRIST_TAGE", DEFAULTS.mahnfristTage, 1),
-    statusMail: boolFromEnv(env, "STATUS_MAIL", true),
     listeSettleMs: intFromEnv(env, "LISTE_SETTLE_MS", DEFAULTS.listeSettleMs, 0),
     laufTimeoutMs: intFromEnv(env, "LAUF_TIMEOUT_MS", DEFAULTS.laufTimeoutMs, 10_000),
     stepTimeoutMs: intFromEnv(env, "STEP_TIMEOUT_MS", DEFAULTS.stepTimeoutMs, 1000),

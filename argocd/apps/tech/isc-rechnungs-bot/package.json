@@ -2,7 +2,7 @@
   "name": "isc-rechnungs-bot",
   "version": "1.0.0",
   "private": true,
-  "description": "HTTP-API, die im DLRG ISC (Seminar-App) Rechnungen, Zahlungserinnerungen und Mahnungen per headless Chromium (Playwright) anstößt",
+  "description": "HTTP-API, die im DLRG ISC (Seminar-App) anstehende Rechnungen per headless Chromium (Playwright) nur lesend ermittelt",
   "type": "module",
   "engines": {
     "node": ">=22"

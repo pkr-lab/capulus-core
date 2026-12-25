@@ -34,15 +34,6 @@ export function minutenVon(tag: Tag, stunde: number, minute: number): number {
   return utcMillis(tag.j, tag.m, tag.t, stunde, minute) / 60_000;
 }
 
-export function parseDeZeitpunkt(text: string): { tag: Tag; minuten: number } | undefined {
-  const tag = parseDeTag(text);
-  if (!tag) return undefined;
-  const zeit = /(\d{1,2}):(\d{2})/.exec(text);
-  const stunde = zeit ? Number(zeit[1]) : 0;
-  const minute = zeit ? Number(zeit[2]) : 0;
-  return { tag, minuten: minutenVon(tag, stunde, minute) };
-}
-
 export function tageZwischen(von: Tag, bis: Tag): number {
   return Math.round((utcMillis(bis.j, bis.m, bis.t) - utcMillis(von.j, von.m, von.t)) / 86_400_000);
 }
