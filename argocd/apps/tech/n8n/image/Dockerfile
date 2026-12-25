@@ -7,7 +7,8 @@ RUN npm install n8n-nodes-imap@2.17.1 --omit=dev --legacy-peer-deps
 
 RUN apk add --no-cache --root /chroot --initdb --no-scripts \
       --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories \
-      chromium nss freetype harfbuzz ttf-freefont
+      chromium nss freetype harfbuzz ttf-freefont \
+      poppler-utils vips-tools vips-heif libheif
 
 WORKDIR /build/wwebjs
 RUN PUPPETEER_SKIP_DOWNLOAD=true PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
