@@ -18,12 +18,22 @@ test("Einsatzbereiche, auch mit Zusatz (zentral)", () => {
 
 test("Gebührenwahl nach Gliederung und Fachbereich", () => {
   assert.equal(wahl("Andernach e.V.", "Medizin"), EINSATZGRUPPE);
-  assert.equal(wahl("Andernach e.V.", "Ausbildung"), TEILNAHME);
+  assert.equal(wahl("Andernach e.V.", "Ausbildung"), undefined);
+  assert.match(waehleGebuehr(GEBUEHREN, "Andernach e.V.", "Ausbildung").grund, /manuell anlegen/);
   assert.equal(wahl("Mayen e.V.", "Ausbildung"), MAYEN);
   assert.equal(wahl("Koblenz e.V.", "Ausbildung"), TEILNAHME);
   assert.equal(wahl("Boppard e.V.", "Medizin"), TEILNAHME);
   assert.equal(wahl("", "Medizin"), TEILNAHME);
   assert.equal(waehleGebuehr(["Einsatzgruppenmitglied DLRG Andernach e.V. (0,00€)", TEILNAHME], "Andernach e.V.", "Medizin").gebuehr?.startsWith("Einsatz"), true);
+});
+
+test("Kraulkurs: Gebühren ohne OG-Namen und ohne Teilnahmegebühr", () => {
+  const kraul = ["Externe Teilnehmer*innen (100,00€)", "Mitglied DLRG Andernach e. V. (40,00€)", "Einsatzgruppen-/JET/Riegenleitermitglied (20,00€)"];
+  assert.equal(waehleGebuehr(kraul, "Andernach e.V.", "Ausbildung").gebuehr, undefined);
+  assert.equal(waehleGebuehr(kraul, "Andernach e.V.", "Medizin").gebuehr, kraul[2]);
+  assert.equal(waehleGebuehr(kraul.slice(0, 2), "Andernach e.V.", "Ausbildung").gebuehr, kraul[1]);
+  assert.equal(waehleGebuehr(kraul, "Boppard e.V.", "Ausbildung").gebuehr, undefined);
+  assert.equal(waehleGebuehr(kraul, "Boppard e.V.", "Medizin").gebuehr, undefined);
 });
 
 test("Gebührenwahl bleibt offen, wenn sie nicht eindeutig ist", () => {
