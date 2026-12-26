@@ -73,7 +73,7 @@ test('Mail-Entwurf: jedes Ticket bekommt einen Mail-Entwurf, nicht nur eigene od
   assert.equal(nodes['Eigenes Ticket?'], undefined);
   assert.equal(nodes['Als Mail-Entwurf ablegen?'], undefined);
   assert.deepEqual(ziele('LLM-Eingabe bauen', 0), ['Shared Draft prüfen']);
-  assert.deepEqual(ziele('Kurslinks in Entwurf einfügen', 0), ['Anhang nötig?']);
+  assert.deepEqual(ziele('Kurslinks in Entwurf einfügen', 0), ['Anhang nötig?', 'Entwurf für Rückmeldung merken']);
   const fremd = { ...ticket, owner_id: 17 };
   const art = [{ id: 1, sender: 'Customer', internal: false, body: 'Hallo', content_type: 'text/plain', from: 'a@b.de', created_at: '2026-11-03T10:00:00Z', message_id: 'm', reply_to: 'a@b.de' }];
   assert.equal(run('LLM-Eingabe bauen', { input: [{ ...fremd, articles: art }] })[0].json.modus, 'entwurf');
