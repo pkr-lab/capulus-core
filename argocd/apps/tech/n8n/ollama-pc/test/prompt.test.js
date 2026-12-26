@@ -236,3 +236,13 @@ test('ensureThanks fasst Antworten ohne erkennbare Anrede nicht an', () => {
   assert.equal(ensureThanks('Hallo Max, Du kannst das.'), 'Hallo Max, Du kannst das.');
   assert.equal(ensureThanks('Guten Tag,'), 'Guten Tag,');
 });
+
+test('buildMessages: Anhänge stehen bei Mail und Verlauf', () => {
+  const { messages } = buildMessages(
+    { system: 's', warnings: [] },
+    { mail: { from: 'a', text: 'anbei', attachments: ['Attest.pdf'] }, history: [{ from: 'b', text: 'hier', attachments: ['Plan.pdf'] }] },
+    { numCtx: 16384, responseReserveTokens: 2048, charsPerToken: 3 },
+  );
+  assert.match(messages[1].content, /Anhänge: Attest\.pdf/);
+  assert.match(messages[1].content, /Anhänge: Plan\.pdf\nhier/);
+});

@@ -507,3 +507,52 @@ test('LLM-Eingabe: normale Mails mit Fehlercode-Wörtern bleiben erhalten', () =
   const normal = [artikel({ id: 1, body: 'Meine Mail kam nicht an, Fehler 550 5.1.1 User unknown. Wo kann ich hochladen?' })];
   assert.equal(run('LLM-Eingabe bauen', { input: [{ ...ticket, articles: normal }] }).length, 1);
 });
+
+const neuerArtikel = (id, sender, body, extra = {}) => ({ id, sender, internal: false, body, content_type: 'text/plain', from: `${sender}@example.org`, created_at: `2026-11-0${id}T10:00:00Z`, ...extra });
+const eingabeFuer = (articles, t = {}, tickets = '') => run('LLM-Eingabe bauen', { input: [{ ...ticket, ...t, articles }], tickets });
+const nutzlast = (ergebnis) => JSON.parse(Buffer.from(ergebnis[0].json.payloadB64, 'base64').toString('utf8'));
+
+test('LLM-Eingabe: Signatur und zitierter Verlauf werden entfernt, wenn die Vereinsmail im Ticket liegt', () => {
+  const antwort = 'Ich komme gern. Muss ich etwas mitbringen?\n\nDLRG <a@b.de> schrieb am Mi. 9. Dez. 2026 um 19:17:\nHallo, bist du dabei?';
+  const p = nutzlast(eingabeFuer([neuerArtikel(1, 'Agent', 'Hallo, bist du dabei?'), neuerArtikel(2, 'Customer', `${antwort}`)]));
+  assert.equal(p.mail.text, 'Ich komme gern. Muss ich etwas mitbringen?');
+  const q = nutzlast(eingabeFuer([neuerArtikel(1, 'Customer', 'Wann ist der Kurs?\n--\nRechtsform: e.V.\nFax 123')]));
+  assert.equal(q.mail.text, 'Wann ist der Kurs?');
+});
+
+test('LLM-Eingabe: Zitat bleibt, wenn keine Vereinsmail im Ticket liegt, Weiterleitungen bleiben ganz', () => {
+  const mail = 'Ich habe keinen Zugang.\n\nSeminarverwaltung schrieb am 28.10.2026:\nUpload bis 14.11.2026';
+  assert.match(nutzlast(eingabeFuer([neuerArtikel(1, 'Customer', mail)])).mail.text, /Upload bis 14\.11\.2026/);
+  const weiter = 'Zur Info.\n-------- Weitergeleitete Nachricht --------\nVon: x\nGesendet: heute\nIch bin krank.';
+  assert.match(nutzlast(eingabeFuer([neuerArtikel(1, 'Agent', 'Hallo'), neuerArtikel(2, 'Customer', weiter)])).mail.text, /Ich bin krank/);
+});
+
+test('LLM-Eingabe: aus Seminar-App-Mails bleibt nur die Frage', () => {
+  const mail = 'Dies ist eine automatische Benachrichtigung.\nIm Seminar Kraul 2 hat Kim Muster folgende Frage gestellt:\nHallo, ich bin krank.\nFrage beantworten (über den Status).\nDeutsche Lebens-Rettungs-Gesellschaft';
+  assert.equal(nutzlast(eingabeFuer([neuerArtikel(1, 'Customer', mail)])).mail.text, 'Im Seminar Kraul 2 hat Kim Muster folgende Frage gestellt:\n\nHallo, ich bin krank.');
+});
+
+test('LLM-Eingabe: echte Anhänge werden genannt, HTML-Fassung und Signaturbilder nicht', () => {
+  const attachments = [
+    { filename: 'message.html', size: '900', preferences: { 'content-alternative': true } },
+    { filename: 'image001.png', size: '17000', preferences: { 'Content-Type': 'image/png', 'Content-ID': 'x' } },
+    { filename: 'Attest.pdf', size: '50000', preferences: { 'Content-Type': 'application/pdf' } },
+    { filename: 'foto.jpg', size: '2000000', preferences: { 'Content-Type': 'image/jpeg', 'Content-ID': 'y' } },
+  ];
+  assert.deepEqual(nutzlast(eingabeFuer([neuerArtikel(1, 'Customer', 'anbei', { attachments })])).mail.attachments, ['Attest.pdf', 'foto.jpg']);
+});
+
+test('LLM-Eingabe: Rundschreiben, Festgruß, Abwesenheit und reiner Dank bekommen keinen Entwurf', () => {
+  assert.equal(eingabeFuer([neuerArtikel(1, 'Customer', 'Anbei das Rundschreiben.')], { title: '[DLRG Ausbildung] RS 2026-103 Statistik' }).length, 0);
+  assert.equal(eingabeFuer([neuerArtikel(1, 'Customer', 'Gruß Max')], { title: 'Weihnachtsgruß' }).length, 0);
+  assert.equal(eingabeFuer([neuerArtikel(1, 'Customer', 'Ich bin nicht da.')], { title: 'Automatische Antwort: Kurs' }).length, 0);
+  const dank = [neuerArtikel(1, 'Agent', 'Alles klar.'), neuerArtikel(2, 'Customer', 'Vielen herzlichen Dank und schöne Feiertage!')];
+  assert.equal(eingabeFuer(dank).length, 0);
+  assert.equal(eingabeFuer(dank, {}, '10042').length, 1, 'per Formular angefordert');
+});
+
+test('LLM-Eingabe: Dank mit Anliegen und Fragen zum Rundschreiben bekommen einen Entwurf', () => {
+  assert.equal(eingabeFuer([neuerArtikel(1, 'Agent', 'Ok'), neuerArtikel(2, 'Customer', 'Danke, leider bin ich krank.')]).length, 1);
+  assert.equal(eingabeFuer([neuerArtikel(1, 'Customer', 'Vielen Dank!')]).length, 1);
+  assert.equal(eingabeFuer([neuerArtikel(1, 'Customer', 'Gilt das auch für uns?')], { title: 'Rundschreiben Statistik' }).length, 1);
+});

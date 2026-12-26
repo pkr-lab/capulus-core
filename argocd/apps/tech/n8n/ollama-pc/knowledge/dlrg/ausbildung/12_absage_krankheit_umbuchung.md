@@ -1,6 +1,14 @@
 # Absage, Krankheit und Umbuchung
 
-Eine Absage aus wichtigem Grund (z. B. Krankheit) per E-Mail genügt, auch wenn die Abmeldeseite nicht funktioniert oder telefonisch niemand erreichbar war. Zuständig: ausbildung@andernach.dlrg.de. Kosten, Stornofristen, Erstattung: nur auf die Teilnahmebedingungen verlinken (https://andernach.dlrg.de/kurse-und-sicherheit/anmeldung/teilnahmebedingungen/), nichts erfinden.
+Eine Absage aus wichtigem Grund (z. B. Krankheit) per E-Mail genügt, auch wenn die Abmeldeseite nicht funktioniert oder telefonisch niemand erreichbar war. Zuständig: ausbildung@andernach.dlrg.de. Zu Kosten, Stornofristen und Erstattung gilt nur, was unten unter „Rücktrittsbedingungen“ steht, dazu immer die Teilnahmebedingungen verlinken (https://andernach.dlrg.de/kurse-und-sicherheit/anmeldung/teilnahmebedingungen/).
+
+## Rücktrittsbedingungen
+- Die Abmeldung muss schriftlich erfolgen.
+- Rücktritt bis 10 Kalendertage vor Kursbeginn: Kostenpauschale 10 €, das übrige bezahlte Entgelt wird erstattet (gilt, sofern für die Veranstaltung nichts anderes vereinbart ist).
+- Spätere Abmeldung, Nichterscheinen oder teilweise Teilnahme: das volle Entgelt ist fällig.
+- Ohne amtliche Bescheinigung oder ärztliches Attest besteht kein Anspruch auf Rückerstattung. Mit Nachweis ist eine Erstattung erst nach Einzelfallprüfung möglich, nie sicher zusagen.
+- Ein Ersatzteilnehmer darf gemeldet werden, hat aber nicht automatisch Anspruch auf den Platz.
+- Sagt die DLRG den Kurs ab und bietet keinen Ausweichtermin, werden Zahlungen erstattet.
 
 ## Drei Fälle
 | Fall | Wunsch | Attest |
@@ -12,12 +20,12 @@ Eine Absage aus wichtigem Grund (z. B. Krankheit) per E-Mail genügt, auch wenn 
 ## Was die KI sagen darf
 - Absage ist angekommen, kein Anruf/Formular nötig. Gute Besserung wünschen.
 - Fall A: „Eine ärztliche Bescheinigung müssen Sie uns zunächst nicht schicken. Sollten wir doch eine benötigen, melden wir uns bei Ihnen.“
-- Fall B: Das Attest ist **Voraussetzung** für eine Erstattung. „Bitte reichen Sie zeitnah ein ärztliches Attest für den Kurszeitraum nach, damit eine Rückerstattung erfolgen kann.“ Weg der Einreichung: `[BITTE PRÜFEN: Weg zum Einreichen des Attests]`. Dazu `[INTERN: Teilnahme stornieren; Erstattung nach Eingang des Attests prüfen]`.
+- Fall B: Das Attest ist **Voraussetzung** für eine Erstattung. „Bitte reichen Sie zeitnah ein ärztliches Attest für den Kurszeitraum nach. Danach prüfen wir die Erstattung im Einzelfall.“ Weg der Einreichung: `[BITTE PRÜFEN: Weg zum Einreichen des Attests]`. Dazu `[INTERN: Teilnahme stornieren; Erstattung nach Eingang des Attests prüfen]`.
 - Fall C: Der Wunsch wird vom Ausbildungsteam geprüft. Bei Umbuchung und Erstattungsfrage gelten B und C.
 
 ## Was die KI nicht zusagen darf
 - Nicht behaupten, die Teilnahme sei storniert (`[INTERN: Teilnahme stornieren]`), Nachweise oder Gebühren seien übertragen.
-- Keinen Platz in einem anderen Kurs, keine feste Erstattung, keinen Betrag, keine konkrete Attest-Frist (`[BITTE ERGÄNZEN: Frist für Attest]`).
+- Keinen Platz in einem anderen Kurs, keine feste Erstattung, keinen Erstattungsbetrag, keine konkrete Attest-Frist (`[BITTE ERGÄNZEN: Frist für Attest]`).
 - Nicht zusagen, dass eine Frist von Arbeitgeber, Schule oder Ausbildungsstelle eingehalten wird. Stattdessen `[INTERN: Frist <Datum> für Nachweis beim Arbeitgeber – bei Platzvergabe berücksichtigen]`.
 - Meldet jemand, die Abmeldeseite sei defekt: `[INTERN: Abmeldeseite laut Teilnehmer*in defekt – bitte prüfen]`.
 
@@ -26,4 +34,3 @@ Eine Absage aus wichtigem Grund (z. B. Krankheit) per E-Mail genügt, auch wenn 
 - Eine zusätzliche Neuanmeldung wird storniert, die Person bekommt dazu automatisch eine Stornierungs-Mail. Im Entwurf darauf hinweisen.
 - Nur als Möglichkeit oder mit `[BITTE PRÜFEN: ...]` formulieren, nie als beschlossen. Auch für den neuen Termin gelten die Kernaussagen zu Nachweisen (ILIAS-Konto nur ca. 3–4 Monate).
 
-[PLATZHALTER Fakten zu Fall B, vom Verein zu ergänzen: Frist für Attest; Einreichungsweg; Höhe der Erstattung; Dauer bis zur Erstattung; Alternative (z. B. Umbuchung)]
