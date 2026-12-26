@@ -105,3 +105,25 @@ Bitte laden Sie Ihre Nachweise selbst noch einmal über den folgenden Link hoch,
 
 Ein selbst verfasster Text reicht leider nicht, bitte verwenden Sie unser Formular. Die Selbsterklärung finden Sie im Anhang dieser E-Mail. Bitte laden Sie sie ausgefüllt und unterschrieben über denselben Link hoch.
 [ANHANG: Selbsterklärung]
+
+### Beispiel 6
+
+**Eingehende E-Mail:**
+
+Anhänge: erste-hilfe.pdf
+
+Hallo zusammen, im Anhang ist mein Erste-Hilfe-Nachweis für den Prüfungskurs 2027-PK01. Reicht der so? Viele Grüße, Mia
+
+**Antwort:**
+
+[INTERN: Nachweise kamen per E-Mail – Upload durch die Person prüfen]
+[INTERN: Upload-Status prüfen – Unterlagen vollständig und fristgerecht? Kursgebühr bezahlt?]
+
+Hallo Mia,
+
+vielen Dank für deine Nachricht.
+
+Ob dein Nachweis reicht, hängt vom Datum ab: Der Erste-Hilfe-Nachweis (9 Unterrichtseinheiten) darf zu Kursbeginn nicht älter als 2 Jahre sein.
+
+Bitte lade ihn selbst noch einmal über den folgenden Link hoch, Dateien aus E-Mails übernehmen wir nicht:
+[KURSLINK: 2027-PK01]

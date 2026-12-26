@@ -556,3 +556,22 @@ test('LLM-Eingabe: Dank mit Anliegen und Fragen zum Rundschreiben bekommen einen
   assert.equal(eingabeFuer([neuerArtikel(1, 'Customer', 'Vielen Dank!')]).length, 1);
   assert.equal(eingabeFuer([neuerArtikel(1, 'Customer', 'Gilt das auch für uns?')], { title: 'Rundschreiben Statistik' }).length, 1);
 });
+
+function entwurfFuer(mail, reply = 'Hallo,\nbitte hochladen.') {
+  const payloadB64 = b64({ context: '', history: [], mail: { subject: 'Kurs', text: 'anbei', ...mail } });
+  return run('Antwortentwurf extrahieren', { json: ollama(reply), refs: { 'LLM-Eingabe bauen': { ...eingabe, payloadB64 } } }).json;
+}
+
+test('Antwortentwurf: Nachweise per E-Mail setzen immer beide Prüfnotizen, ohne Doppel', () => {
+  const out = entwurfFuer({ text: 'anbei mein Erste-Hilfe-Schein', attachments: ['scan.pdf'] }, '[INTERN: Upload-Status prüfen – bitte]\n[INTERN: Anhang prüfen: scan.pdf]\nHallo,\nbitte hochladen.');
+  assert.deepEqual(out.hinweise, [
+    'Nachweise kamen per E-Mail – Upload durch die Person prüfen',
+    'Upload-Status prüfen – Unterlagen vollständig und fristgerecht? Kursgebühr bezahlt?',
+    'Anhang prüfen: scan.pdf',
+  ]);
+});
+
+test('Antwortentwurf: ohne Anhang oder ohne Nachweis keine Pflichtnotizen', () => {
+  assert.deepEqual(entwurfFuer({ text: 'Wo lade ich meinen Nachweis hoch?' }).hinweise, []);
+  assert.deepEqual(entwurfFuer({ text: 'anbei die Rechnung', attachments: ['rechnung.pdf'] }).hinweise, []);
+});
