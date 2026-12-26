@@ -3,12 +3,15 @@
 const { ensureReady, preload, chat, stats } = require('./ollama');
 const { channelOf, loadPromptFiles, buildMessages, cleanReply, stripClosing, ensureThanks } = require('./prompt');
 const { OllamaPcError } = require('./errors');
+const { aufbereiten } = require('./auskunft');
 
 const MAX_ATTEMPTS = 2;
 const SAFETY_FACTOR = 0.9;
 
 async function generateReply(config, input, { log = () => {}, ready } = {}) {
   const channel = channelOf(input);
+  const stand = input && input.isc ? aufbereiten(input.isc).kontext : '';
+  if (stand) input = { ...input, context: [input.context, stand].filter(Boolean).join('\n\n') };
   const prompts = loadPromptFiles(config, { profile: input && input.profile, channel, input });
   log(
     `Firmenwissen (Mandant ${config.mandant}, Profil ${(input && input.profile) || 'alle'}): ${prompts.knowledge.files.length} Datei(en), ca. ${prompts.knowledge.tokens} Token (${Math.round(prompts.knowledge.ratio * 100)}% von num_ctx ${config.numCtx})`,
@@ -58,6 +61,7 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
     preload_ms: preloadMs,
     history_omitted: built.omitted,
     knowledge: prompts.knowledge,
+    isc: Boolean(stand),
     stats: stats(body),
     warnings,
   };

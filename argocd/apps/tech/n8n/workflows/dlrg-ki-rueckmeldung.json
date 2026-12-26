@@ -1,0 +1,183 @@
+{
+  "name": "DLRG KI - Rückmeldung",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 5 * * *"
+            }
+          ]
+        }
+      },
+      "id": "f29acea0-34a6-5c08-ad7e-bf7ec51bd284",
+      "name": "Täglich 05:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "dlrg_ki_rueckmeldung"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "gesendet_am",
+              "condition": "isEmpty"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "cbffbb93-1f57-55e5-ac82-8a48083235c4",
+      "name": "Offene Entwürfe lesen",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://ticket.emue365.de/api/v1/ticket_articles/by_ticket/' + $json.ticket_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "329d6117-3129-5635-b135-1321f1d079a5",
+      "name": "Artikel laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "DYSeqKzcJFVzUL04",
+          "name": "Zammad ticket.emue365 API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const zeilen = $('Offene Entwürfe lesen').all().map((i) => i.json);\nconst antworten = $input.all();\n\nfunction klartext(a) {\n  const text = /html/i.test(a.content_type || '')\n    ? String(a.body || '').replace(/<br\\s*\\/?>|<\\/(p|div|li)>/gi, '\\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')\n    : String(a.body || '');\n  const alle = text.split('\\n').map((z) => z.replace(/\\s+/g, ' ').trim());\n  const ende = alle.findIndex((z) => /^(--$|mit freundlichen|freundliche gr|viele gr|liebe gr|beste gr|herzliche gr)|schrieb am .*:$/i.test(z));\n  return (ende < 0 ? alle : alle.slice(0, ende)).filter(Boolean).join('\\n');\n}\n\nconst saetze = (t) => String(t).split(/\\n|(?<=[.!?])\\s+(?=[A-ZÄÖÜ])/).map((s) => s.trim()).filter(Boolean);\nconst woerter = (t) => String(t).toLowerCase().match(/[\\p{L}\\p{N}]+/gu) || [];\nconst paare = (t) => { const w = woerter(t); return w.slice(1).map((b, i) => `${w[i]} ${b}`); };\n\nfunction aehnlichkeit(a, b) {\n  const x = paare(a);\n  const rest = paare(b);\n  const summe = x.length + rest.length;\n  let gleich = 0;\n  for (const p of x) {\n    const i = rest.indexOf(p);\n    if (i >= 0) { gleich += 1; rest.splice(i, 1); }\n  }\n  return summe ? Math.round((200 * gleich) / summe) : 0;\n}\n\nconst ergebnis = [];\nconst herkunft = (i) => (Array.isArray(i.pairedItem) ? i.pairedItem[0] : i.pairedItem)?.item;\nzeilen.forEach((zeile, index) => {\n  const liste = antworten.filter((i) => herkunft(i) === index).map((i) => i.json);\n  const gesendet = liste\n    .filter((a) => a.sender === 'Agent' && !a.internal && a.type === 'email' && new Date(a.created_at) > new Date(zeile.erstellt))\n    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];\n  if (!gesendet) return;\n  const text = klartext(gesendet);\n  const entwurf = saetze(zeile.entwurf);\n  const antwort = saetze(text);\n  ergebnis.push({ json: {\n    id: zeile.id,\n    gesendet: text,\n    gesendet_am: gesendet.created_at,\n    aehnlichkeit: aehnlichkeit(zeile.entwurf, text),\n    entfernt: entwurf.filter((s) => !antwort.includes(s)).join('\\n'),\n    ergaenzt: antwort.filter((s) => !entwurf.includes(s)).join('\\n'),\n  }, pairedItem: { item: index } });\n});\nreturn ergebnis;"
+      },
+      "id": "38fa3e49-de3c-5d4b-8fde-cc38a136f58d",
+      "name": "Vergleichen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "dlrg_ki_rueckmeldung"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "gesendet": "={{ $json.gesendet }}",
+            "gesendet_am": "={{ $json.gesendet_am }}",
+            "aehnlichkeit": "={{ $json.aehnlichkeit }}",
+            "entfernt": "={{ $json.entfernt }}",
+            "ergaenzt": "={{ $json.ergaenzt }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "bb7a01a5-476d-5d13-9dbd-c5e0818cc6c6",
+      "name": "Ergebnis speichern",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Täglich 05:30": {
+      "main": [
+        [
+          {
+            "node": "Offene Entwürfe lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Offene Entwürfe lesen": {
+      "main": [
+        [
+          {
+            "node": "Artikel laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Artikel laden": {
+      "main": [
+        [
+          {
+            "node": "Vergleichen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vergleichen": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  }
+}
