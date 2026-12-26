@@ -428,7 +428,7 @@ controlPlane1:
   # true = controlplane-1 ist laenger absichtlich offline. Dann entfallen seine Alarme (inkl. Telefon-
   # Paging), die etcd-Erwartung sinkt um ein Mitglied und die Scrape-Ziele auf .95 werden entfernt.
   # Beim Zurueckholen des Nodes wieder auf false setzen (und ihn vorher in etcd wieder aufnehmen).
-  offline: true
+  offline: false
   memoryRequestsRatio: 0.5
 
 writeAuth:
