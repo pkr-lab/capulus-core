@@ -246,3 +246,21 @@ test('buildMessages: Anhänge stehen bei Mail und Verlauf', () => {
   assert.match(messages[1].content, /Anhänge: Attest\.pdf/);
   assert.match(messages[1].content, /Anhänge: Plan\.pdf\nhier/);
 });
+
+test('Themenauswahl: nur passende Themendateien, Grundwissen immer, ohne Treffer alles', () => {
+  const config = loadConfig({ OLLAMA_URL: 'http://x', OLLAMA_MANDANT: 'dlrg' });
+  const namen = (mail) => loadPromptFiles(config, { profile: 'ausbildung', input: { mail } }).knowledge.files;
+  const alle = loadPromptFiles(config, { profile: 'ausbildung' }).knowledge.files;
+  const absage = namen({ subject: 'Kurs', text: 'Ich bin krank und muss absagen.' });
+  assert.ok(absage.includes('ausbildung/12_absage_krankheit_umbuchung.md'));
+  assert.ok(!absage.includes('ausbildung/05_e_learning_ilias.md'));
+  assert.ok(alle.filter((n) => n.startsWith('alle/')).every((n) => absage.includes(n)));
+  assert.ok(namen({ text: 'siehe Datei', attachments: ['scan.pdf'] }).includes('ausbildung/06_uploads_und_nachweise.md'));
+  assert.deepEqual(namen({ text: 'Hallo zusammen' }), alle);
+});
+
+test('Themenauswahl: jede Themendatei steht in themen.json', () => {
+  const themen = require('../knowledge-refs/themen.json').dlrg;
+  const dateien = require('node:fs').readdirSync(require('node:path').join(__dirname, '..', 'knowledge', 'dlrg', 'ausbildung'));
+  assert.deepEqual(Object.keys(themen).sort(), dateien.map((d) => `ausbildung/${d}`).sort());
+});

@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const { OllamaPcError } = require('./errors');
-const { loadKnowledge, formatKnowledge, PLACEHOLDER_MARKER } = require('./knowledge');
+const { loadKnowledge, selectByTopic, formatKnowledge, PLACEHOLDER_MARKER } = require('./knowledge');
 
 const CHAT_TEMPLATE_OVERHEAD_TOKENS = 64;
 const OMISSION_NOTE_TOKENS = 48;
@@ -33,7 +33,17 @@ function channelOf(input) {
   return channel;
 }
 
-function loadPromptFiles(config, { profile, channel = 'email' } = {}) {
+function loadTopics(config) {
+  const raw = config.themenFile ? readOptional(config.themenFile) : '';
+  return raw ? JSON.parse(raw)[config.mandant] : undefined;
+}
+
+function topicText({ context, history = [], mail = {} } = {}) {
+  const attached = mail.attachments && mail.attachments.length ? 'Anhänge' : '';
+  return [mail.subject, mail.text, attached, context, ...history.slice(-2).map((entry) => entry.text)].filter(Boolean).join('\n');
+}
+
+function loadPromptFiles(config, { profile, channel = 'email', input } = {}) {
   const warnings = [];
   const instagram = channel === 'instagram';
   const systemFile = instagram ? config.instagramSystemPromptFile : config.systemPromptFile;
@@ -51,7 +61,8 @@ function loadPromptFiles(config, { profile, channel = 'email' } = {}) {
     examples = '';
   }
 
-  const knowledgeFiles = loadKnowledge(config.knowledgeDir, profile, { exclude: instagram ? EMAIL_ONLY_KNOWLEDGE : [] });
+  const allFiles = loadKnowledge(config.knowledgeDir, profile, { exclude: instagram ? EMAIL_ONLY_KNOWLEDGE : [] });
+  const knowledgeFiles = instagram || !input ? allFiles : selectByTopic(allFiles, loadTopics(config), topicText(input));
   for (const file of knowledgeFiles) {
     if (file.ignoredLines > 0) {
       warnings.push(`Firmenwissen ${file.name}: ${file.ignoredLines} Zeile(n) mit ${PLACEHOLDER_MARKER}…] ignoriert`);

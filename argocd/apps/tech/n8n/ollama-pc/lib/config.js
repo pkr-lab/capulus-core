@@ -65,6 +65,7 @@ function loadConfig(env = process.env) {
     knowledgeDir: text(env, 'OLLAMA_KNOWLEDGE_DIR', path.join(__dirname, '..', 'knowledge', mandant)),
     knowledgeWarnRatio: number(env, 'OLLAMA_KNOWLEDGE_WARN_RATIO', 0.4),
     kurslinksFile: text(env, 'OLLAMA_KURSLINKS_FILE', path.join(__dirname, '..', 'knowledge-refs', 'kurslinks.json')),
+    themenFile: text(env, 'OLLAMA_THEMEN_FILE', path.join(__dirname, '..', 'knowledge-refs', 'themen.json')),
     systemPromptFile: text(env, 'OLLAMA_SYSTEM_PROMPT_FILE', path.join(promptsDir, mandant, 'email_system.md')),
     examplesFile: text(env, 'OLLAMA_EXAMPLES_FILE', path.join(promptsDir, mandant, 'email_examples.md')),
     instagramSystemPromptFile: text(env, 'OLLAMA_INSTAGRAM_SYSTEM_PROMPT_FILE', path.join(promptsDir, mandant, 'instagram_system.md')),
