@@ -1019,7 +1019,7 @@
     runbook: pkr-lab-docs:EDV-Kretzer/01000_Nutzung/01002_Nutzung.md#status-hinweis-wartung-störung
     overlap: true
   owner: peter
-  blast_radius: "Fine-grained Token mit Actions: Read and write nur auf pkr-lab/EDV-Kretzer. Kann dort Workflows starten (Status-Hinweis, damit auch das Deployment nach netcup), sonst nichts."
+  blast_radius: "Fine-grained Token mit Actions: Read and write nur auf pkr-lab/website. Kann dort Workflows starten (Status-Hinweis, damit auch das Deployment nach netcup), sonst nichts."
 
 - id: n8n-github-release-docs
   service: n8n

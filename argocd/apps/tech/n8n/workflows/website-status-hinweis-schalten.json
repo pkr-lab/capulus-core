@@ -1,9 +1,9 @@
 {
-  "name": "EDV-Kretzer – Status-Hinweis schalten",
+  "name": "website – Status-Hinweis schalten",
   "nodes": [
     {
       "parameters": {
-        "formTitle": "Status-Hinweis auf edv-kretzer.de",
+        "formTitle": "Status-Hinweis auf pkr-docs.de",
         "formDescription": "Schaltet den Banner auf der Website ein oder aus. Sichtbar nach ca. einer Minute.",
         "formFields": {
           "values": [
@@ -136,7 +136,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.github.com/repos/pkr-lab/EDV-Kretzer/actions/workflows/status.yml/dispatches",
+        "url": "https://api.github.com/repos/pkr-lab/website/actions/workflows/status.yml/dispatches",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -174,7 +174,7 @@
     },
     {
       "parameters": {
-        "content": "## Status-Hinweis schalten\nStartet den GitHub-Workflow Status-Hinweis im Repo EDV-Kretzer. Der Workflow schreibt data/status.json und deployt.\n\nBenötigt die Zugangsdaten GitHub PAT (Status-Schalter) mit der Berechtigung Actions: Read and write für das Repo pkr-lab/EDV-Kretzer.\n\nDie Bereiche stehen im Formular-Knoten und lassen sich dort ändern.\n\nZusätzlich geht eine Mail an peter.kretzer@dlrg.org (Credential SMTP an Status-Mail senden).",
+        "content": "## Status-Hinweis schalten\nStartet den GitHub-Workflow Status-Hinweis im Repo website. Der Workflow schreibt data/status.json auf den Branch status-data und deployt.\n\nBenötigt die Zugangsdaten GitHub PAT (Status-Schalter) mit der Berechtigung Actions: Read and write für das Repo pkr-lab/website.\n\nDie Bereiche stehen im Formular-Knoten und lassen sich dort ändern.\n\nZusätzlich geht eine Mail an peter.kretzer@dlrg.org (Credential SMTP an Status-Mail senden).",
         "height": 220,
         "width": 380
       },
@@ -189,7 +189,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const MAIL_AN = 'peter.kretzer@dlrg.org';\nconst MAIL_VON = 'rpa.pkr-service@andernach.dlrg.de';\nconst ID_ZEILE = 'ID-IT-xi8klGKdh8';\n// Mail-Aufbau (HTML und Teams-Karte) liegt in `Publish: Benachrichtigung`, hier entstehen nur die Daten (mailLayout).\nconst FARBEN = { rot: 'rot', amber: 'amber', gruen: 'gruen', blau: 'blau', grau: 'grau', indigo: 'indigo' };\nconst absaetze = (text) => ({ t: 'absaetze', text });\nconst felder = (zeilen) => ({ t: 'felder', zeilen });\nconst box = (inhalt, farbe, titel) => ({ t: 'box', inhalt, farbe, titel });\nconst liste = (eintraege) => ({ t: 'liste', eintraege });\nconst knopf = (text, url, farbe) => ({ t: 'knopf', text, url, farbe });\nconst klein = (text) => ({ t: 'klein', text });\nconst layout = (angaben) => JSON.stringify({ ...angaben, idZeile: ID_ZEILE });\nconst mitId = (text) => String(text).replace(/\\s+$/, '') + '\\n\\n' + ID_ZEILE;\nconst datum = (iso, kurz) => {\n  const d = new Date(iso);\n  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: kurz ? 'short' : 'medium' }) + ' Uhr';\n};\nconst f = $('Formular').first().json;\nconst i = $input.first().json.inputs;\nconst an = i.aktiv === 'true';\nconst bis = i.bis ? datum(i.bis, true) : 'offen';\nconst zeilen = an\n  ? [\n    'Der Status-Hinweis auf edv-kretzer.de wurde eingeschaltet.',\n    '',\n    'Aktion: ' + f['Aktion'],\n    'Bereiche: ' + (i.bereiche || '-'),\n    'Text: ' + i.text,\n    'Gültig bis: ' + bis,\n    '',\n    'Sichtbar nach ca. einer Minute.',\n  ]\n  : [\n    'Der Status-Hinweis auf edv-kretzer.de wurde ausgeschaltet.',\n    '',\n    'Sichtbar nach ca. einer Minute.',\n  ];\nconst farbe = !an ? FARBEN.gruen : i.art === 'incident' ? FARBEN.rot : i.art === 'info' ? FARBEN.blau : FARBEN.amber;\nconst abschnitte = an\n  ? [\n    felder([['Bereiche', i.bereiche || '-'], ['Gültig bis', bis]]),\n    box(absaetze(i.text), farbe, 'Text auf der Website'),\n    knopf('Website öffnen', 'https://edv-kretzer.de', farbe),\n    klein('Der Hinweis ist nach ca. einer Minute sichtbar.'),\n  ]\n  : [\n    absaetze('Der Status-Hinweis auf edv-kretzer.de wurde ausgeschaltet.'),\n    knopf('Website öffnen', 'https://edv-kretzer.de', farbe),\n    klein('Die Änderung ist nach ca. einer Minute sichtbar.'),\n  ];\nconst html = layout({\n  label: 'edv-kretzer.de · Status-Hinweis',\n  farbe,\n  titel: f['Aktion'],\n  badge: an ? 'Eingeschaltet' : 'Ausgeschaltet',\n  vorschau: an ? i.text : 'Status-Hinweis ausgeschaltet',\n  abschnitte,\n});\nreturn [{ json: { mailAn: MAIL_AN, mailVon: MAIL_VON, betreff: 'Status-Hinweis: ' + f['Aktion'] + (an && i.bereiche ? ' (' + i.bereiche + ')' : ''), text: mitId(zeilen.join('\\n')), mailLayout: html } }];\n"
+        "jsCode": "const MAIL_AN = 'peter.kretzer@dlrg.org';\nconst MAIL_VON = 'rpa.pkr-service@andernach.dlrg.de';\nconst ID_ZEILE = 'ID-IT-xi8klGKdh8';\n// Mail-Aufbau (HTML und Teams-Karte) liegt in `Publish: Benachrichtigung`, hier entstehen nur die Daten (mailLayout).\nconst FARBEN = { rot: 'rot', amber: 'amber', gruen: 'gruen', blau: 'blau', grau: 'grau', indigo: 'indigo' };\nconst absaetze = (text) => ({ t: 'absaetze', text });\nconst felder = (zeilen) => ({ t: 'felder', zeilen });\nconst box = (inhalt, farbe, titel) => ({ t: 'box', inhalt, farbe, titel });\nconst liste = (eintraege) => ({ t: 'liste', eintraege });\nconst knopf = (text, url, farbe) => ({ t: 'knopf', text, url, farbe });\nconst klein = (text) => ({ t: 'klein', text });\nconst layout = (angaben) => JSON.stringify({ ...angaben, idZeile: ID_ZEILE });\nconst mitId = (text) => String(text).replace(/\\s+$/, '') + '\\n\\n' + ID_ZEILE;\nconst datum = (iso, kurz) => {\n  const d = new Date(iso);\n  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: kurz ? 'short' : 'medium' }) + ' Uhr';\n};\nconst f = $('Formular').first().json;\nconst i = $input.first().json.inputs;\nconst an = i.aktiv === 'true';\nconst bis = i.bis ? datum(i.bis, true) : 'offen';\nconst zeilen = an\n  ? [\n    'Der Status-Hinweis auf pkr-docs.de wurde eingeschaltet.',\n    '',\n    'Aktion: ' + f['Aktion'],\n    'Bereiche: ' + (i.bereiche || '-'),\n    'Text: ' + i.text,\n    'Gültig bis: ' + bis,\n    '',\n    'Sichtbar nach ca. einer Minute.',\n  ]\n  : [\n    'Der Status-Hinweis auf pkr-docs.de wurde ausgeschaltet.',\n    '',\n    'Sichtbar nach ca. einer Minute.',\n  ];\nconst farbe = !an ? FARBEN.gruen : i.art === 'incident' ? FARBEN.rot : i.art === 'info' ? FARBEN.blau : FARBEN.amber;\nconst abschnitte = an\n  ? [\n    felder([['Bereiche', i.bereiche || '-'], ['Gültig bis', bis]]),\n    box(absaetze(i.text), farbe, 'Text auf der Website'),\n    knopf('Website öffnen', 'https://www.pkr-docs.de', farbe),\n    klein('Der Hinweis ist nach ca. einer Minute sichtbar.'),\n  ]\n  : [\n    absaetze('Der Status-Hinweis auf pkr-docs.de wurde ausgeschaltet.'),\n    knopf('Website öffnen', 'https://www.pkr-docs.de', farbe),\n    klein('Die Änderung ist nach ca. einer Minute sichtbar.'),\n  ];\nconst html = layout({\n  label: 'pkr-docs.de · Status-Hinweis',\n  farbe,\n  titel: f['Aktion'],\n  badge: an ? 'Eingeschaltet' : 'Ausgeschaltet',\n  vorschau: an ? i.text : 'Status-Hinweis ausgeschaltet',\n  abschnitte,\n});\nreturn [{ json: { mailAn: MAIL_AN, mailVon: MAIL_VON, betreff: 'Status-Hinweis: ' + f['Aktion'] + (an && i.bereiche ? ' (' + i.bereiche + ')' : ''), text: mitId(zeilen.join('\\n')), mailLayout: html } }];\n"
       },
       "id": "dbf6034e-3697-4651-8fa7-cef0a169a7cd",
       "name": "Status-Mail bauen",
@@ -290,7 +290,7 @@
             {
               "id": "9745fdcc-d57c-5fb4-b788-9c3ad37e86a1",
               "name": "quelle",
-              "value": "EDV-Kretzer – Status-Hinweis schalten",
+              "value": "website – Status-Hinweis schalten",
               "type": "string"
             },
             {
