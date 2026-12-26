@@ -10,7 +10,7 @@ description: |
     manuelles hostPath-Mounting nötig, das übernimmt der Chart) und pusht sie
     an VictoriaLogs.
   - Storage: VictoriaLogs single-node, wie vmsingle in argocd/apps/tech/monitoring
-    per local-path auf dem Node "homeserver" gepinnt.
+    per local-path auf dem Node "controlplane-0" gepinnt.
   - UI: Abfrage über Grafana (Namespace monitoring) mit der Datasource
     "VictoriaLogs" (LogsQL), siehe templates/datasource-victorialogs.yaml.
 type: application

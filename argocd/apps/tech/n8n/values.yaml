@@ -86,7 +86,7 @@ resources:
 affinity: {}
 
 nodeSelector:
-  kubernetes.io/hostname: homeserver
+  kubernetes.io/hostname: controlplane-0
 tolerations: []
 
 resticBackup:

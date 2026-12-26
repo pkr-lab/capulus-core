@@ -174,7 +174,7 @@ zammad:
       storageClass: local-path
       size: 50Gi
     nodeSelector:
-      kubernetes.io/hostname: homeserver
+      kubernetes.io/hostname: controlplane-0
     resources:
       requests:
         cpu: 50m

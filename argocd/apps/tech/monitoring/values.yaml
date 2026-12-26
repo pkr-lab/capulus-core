@@ -43,7 +43,7 @@ victoria-metrics-k8s-stack:
           requests:
             storage: 10Gi
       nodeSelector:
-        kubernetes.io/hostname: homeserver
+        kubernetes.io/hostname: controlplane-0
       affinity: {}
 
   vmagent:
@@ -372,7 +372,7 @@ victoria-metrics-k8s-stack:
               - source_labels: [__meta_kubernetes_pod_node_name]
                 target_label: host
               - source_labels: [host]
-                regex: homeserver
+                regex: controlplane-0
                 target_label: host
                 replacement: control-plane-0
               - target_label: kind
