@@ -18,7 +18,7 @@ victoria-logs-single:
       size: 10Gi
 
     nodeSelector:
-      kubernetes.io/hostname: homeserver
+      kubernetes.io/hostname: controlplane-0
 
 victoria-logs-collector:
   remoteWrite:

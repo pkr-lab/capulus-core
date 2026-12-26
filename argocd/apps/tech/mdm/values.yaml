@@ -172,7 +172,7 @@ backup:
       memory: 256Mi
 
 nodeSelector:
-  kubernetes.io/hostname: homeserver
+  kubernetes.io/hostname: controlplane-0
 
 secrets:
   main:
