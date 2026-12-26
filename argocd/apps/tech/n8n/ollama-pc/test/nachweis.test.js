@@ -146,7 +146,7 @@ test('Meldung gruppiert nach Seminar und zählt Prüffälle', async () => {
   const eintrag = (seminar, hinweise) => ({ json: { seminar, datei: 'd.pdf', ok: false, hinweise } });
   const [ergebnis] = await run('Meldung bauen', { input: [eintrag('2027-CK02', []), eintrag('2027-0018', ['unklar'])] });
   assert.equal(ergebnis.json.titel, 'Neue Nachweise: 2, davon 1 zu prüfen');
-  assert.ok(ergebnis.json.text.indexOf('2027-0018') < ergebnis.json.text.indexOf('2027-CK02'));
+  assert.match(ergebnis.json.text, /Bitte selbst prüfen[\s\S]*2027-0018[\s\S]*unklar[\s\S]*Automatisch erkannt[\s\S]*2027-CK02/);
 });
 
 test('aus Bildern gelesene Angaben sind immer zu vergleichen', async () => {
@@ -169,11 +169,12 @@ test('Crashkurs: Vollständigkeit je Person', async () => {
   const meldung = async (input) => (await run('Meldung bauen', { input, refs: aufteilenRef }))[0].json;
 
   const komplett = await meldung([...theorie, datei('erste_hilfe', 'EH'), datei('selbsterklaerung', 'SE')]);
-  assert.match(komplett.text, /Erika Muster: alle Nachweise erkannt/);
+  assert.match(komplett.text, /Erika Muster · 2027-0018 · alle Nachweise erkannt/);
+  assert.match(komplett.text, /Bitte selbst prüfen[\s\S]*unterschrieben\?[\s\S]*Automatisch erkannt/);
 
   const lueckig = await meldung([...theorie.slice(1), theorie[1], datei('erste_hilfe', 'EH', 30)]);
   assert.match(lueckig.titel, /1 unvollständig/);
-  assert.match(lueckig.text, /Online-Theorie 10 von 11 \(es fehlen: Modul A\), Erste Hilfe \(höchstens 2 Jahre alt\), Selbsterklärung/);
+  assert.match(lueckig.text, /Es fehlt:\*\* Online-Theorie 10 von 11 \(es fehlen: Modul A\)[\s\S]*Es fehlt:\*\* Erste Hilfe \(höchstens 2 Jahre alt\)[\s\S]*Es fehlt:\*\* Selbsterklärung/);
 });
 
 test('Ordner mit ISC-Seminarnummer wird erkannt', async () => {
@@ -197,12 +198,12 @@ test('nur sichere Nachweise gehen an den Nachweis-Bot', async () => {
 });
 
 test('Probelauf wird in der Meldung als solcher ausgewiesen', async () => {
-  const meldung = { 'Meldung bauen': [{ json: { titel: 'Neue Nachweise: 1', text: 'x', anmeldungen: [{}] } }] };
+  const meldung = { 'Meldung bauen': [{ json: { titel: 'Neue Nachweise: 1', text: 'x\n\n## ✅ Automatisch erkannt', anmeldungen: [{}] } }] };
   const ergaenzen = async (antwort) => (await run('Meldung ergänzen', { refs: meldung, input: [{ json: antwort }] }))[0].json;
   const voraussetzungen = [{ aktion: 'wuerde_markieren', text: 'Erste Hilfe', grund: 'ok' }, { aktion: 'nicht_erkannt', text: 'Theorie', grund: '3 von 11' }];
   const dry = await ergaenzen({ ok: true, modus: 'dry', ergebnisse: [{ person: 'Erika Muster', seminar: '2027-CK01', status: 'geprueft', voraussetzungen }] });
   assert.match(dry.titel, /ISC-Probelauf/);
-  assert.match(dry.text, /nichts geändert[\s\S]*würde markiert: Erste Hilfe[\s\S]*NICHT erkannt: Theorie \(3 von 11\)/);
+  assert.match(dry.text, /- \[ \] NICHT erkannt: Theorie \(3 von 11\)[\s\S]*Automatisch erkannt[\s\S]*nichts geändert[\s\S]*würde markiert: Erste Hilfe/);
   assert.match((await ergaenzen({ error: 'ECONNREFUSED' })).text, /Nachweis-Bot nicht erreichbar/);
 });
 
