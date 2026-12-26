@@ -74,14 +74,19 @@ function loadPromptFiles(config, { profile, channel = 'email' } = {}) {
   };
 }
 
-function formatMail({ from, date, subject, text }) {
-  const header = [from && `Von: ${from}`, date && `Datum: ${date}`, subject && `Betreff: ${subject}`].filter(Boolean);
+function attachmentLine(attachments) {
+  return Array.isArray(attachments) && attachments.length ? `Anhänge: ${attachments.join(', ')}` : '';
+}
+
+function formatMail({ from, date, subject, text, attachments }) {
+  const header = [from && `Von: ${from}`, date && `Datum: ${date}`, subject && `Betreff: ${subject}`, attachmentLine(attachments)].filter(Boolean);
   return header.length ? `${header.join('\n')}\n\n${text}` : text;
 }
 
-function formatHistoryEntry({ from, date, text }) {
+function formatHistoryEntry({ from, date, text, attachments }) {
   const label = [date && `[${date}]`, from].filter(Boolean).join(' ');
-  return label ? `${label}:\n${text}` : text;
+  const body = [attachmentLine(attachments), text].filter(Boolean).join('\n');
+  return label ? `${label}:\n${body}` : body;
 }
 
 function validateInput(input) {
