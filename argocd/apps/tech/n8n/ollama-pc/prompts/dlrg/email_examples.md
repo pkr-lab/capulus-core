@@ -83,3 +83,25 @@ Hier kannst du alle Nachweise hochladen:
 [KURSLINK: 2027-CK02]
 
 Schau bitte auch in deinem Spam-Ordner nach der ursprünglichen E-Mail mit dem Link.
+
+### Beispiel 5
+
+**Eingehende E-Mail:**
+
+Anhänge: scan.pdf
+
+Sehr geehrte Damen und Herren, anbei mein Nachweis für den Kraulkurs 2027-KK01. Gibt es für die Selbsterklärung einen Vordruck? Mit freundlichen Grüßen, Kim Berger
+
+**Antwort:**
+
+[INTERN: Nachweise kamen per E-Mail – Upload durch die Person prüfen]
+
+Guten Tag Kim Berger,
+
+vielen Dank für Ihre Nachricht.
+
+Bitte laden Sie Ihre Nachweise selbst noch einmal über den folgenden Link hoch, Dateien aus E-Mails übernehmen wir nicht:
+[KURSLINK: 2027-KK01]
+
+Ein selbst verfasster Text reicht leider nicht, bitte verwenden Sie unser Formular. Die Selbsterklärung finden Sie im Anhang dieser E-Mail. Bitte laden Sie sie ausgefüllt und unterschrieben über denselben Link hoch.
+[ANHANG: Selbsterklärung]
