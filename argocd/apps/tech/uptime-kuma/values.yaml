@@ -25,6 +25,7 @@ env:
   PUID: "1000"
   PGID: "1000"
   NODE_EXTRA_CA_CERTS: "/etc/ssl/homeserver-ca/homeserver-root-ca.pem"
+  NODE_OPTIONS: "--network-family-autoselection-attempt-timeout=2000"
 
 service:
   type: ClusterIP
