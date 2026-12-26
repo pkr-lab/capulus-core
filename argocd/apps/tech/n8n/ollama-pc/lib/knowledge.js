@@ -66,10 +66,17 @@ function loadKnowledge(dir, profile, { exclude = [] } = {}) {
   return resolveProfiles(dir, profile).flatMap((name) => loadProfileDir(dir, name, exclude));
 }
 
+function selectByTopic(files, themen, text) {
+  if (!themen || !text) return files;
+  const matches = (name) => new RegExp(themen[name], 'i').test(text);
+  if (!files.some((file) => themen[file.name] && matches(file.name))) return files;
+  return files.filter((file) => !themen[file.name] || matches(file.name));
+}
+
 function formatKnowledge(files) {
   if (!files.length) return '';
   const body = files.map((file) => `### Datei: ${file.name}\n\n${file.text}`).join('\n\n');
   return `<firmenwissen>\n${body}\n</firmenwissen>`;
 }
 
-module.exports = { loadKnowledge, formatKnowledge, PLACEHOLDER_MARKER };
+module.exports = { loadKnowledge, selectByTopic, formatKnowledge, PLACEHOLDER_MARKER };

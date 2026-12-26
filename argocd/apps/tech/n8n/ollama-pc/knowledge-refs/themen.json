@@ -1,0 +1,14 @@
+{
+  "dlrg": {
+    "ausbildung/02_schwimmausbildung_trainingszeiten.md": "training|hallenbad|uhrzeit|freischwimm|seepferdchen|mitglied|beitrag|schwimmkurs|mein (sohn|kind)|meine tochter",
+    "ausbildung/03_crashkurs_rettungsschwimmen.md": "crash|rettungsschwimm|drsa|\\d{2}-ck\\d",
+    "ausbildung/04_pruefungsinhalte_bronze_silber.md": "bronze|silber|prüfung|pruefung|drsa|rettungsschwimm|abzeichen|voraussetzung",
+    "ausbildung/05_e_learning_ilias.md": "e-?learning|ilias|lernen\\.dlrg|theorie|zugangsdaten|login|einloggen|zertifikat",
+    "ausbildung/06_uploads_und_nachweise.md": "upload|hochlad|nachweis|unterlag|zertifikat|urkunde|erste.?hilfe|eh-schein|selbsterklärung|bescheinigung|anbei|anhang|anhänge|angehängt|link",
+    "ausbildung/07_pruefungskurs_drsa.md": "prüfungskurs|pruefungskurs|\\d{2}-pk\\d|drsa|auffrisch",
+    "ausbildung/11_erwachsenenschwimmkurs.md": "erwachsene|\\d{2}-esk\\d|\\besk\\b|schwimmkurs|kraul",
+    "ausbildung/12_absage_krankheit_umbuchung.md": "absage|absagen|abmeld|abzumelden|storn|krank|attest|umbuch|rücktritt|zurücktreten|erstatt|gebühr|verhindert|nicht (teilnehmen|kommen|dabei)",
+    "ausbildung/13_warteliste_und_nachruecken.md": "warteliste|nachrück|platz|plätze|anmeld|angemeldet|teilnahme",
+    "ausbildung/14_seminar_app_benachrichtigung.md": "folgende frage gestellt|seminar-?app|selbsterklärung|not found"
+  }
+}

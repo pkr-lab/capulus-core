@@ -9,7 +9,7 @@ const SAFETY_FACTOR = 0.9;
 
 async function generateReply(config, input, { log = () => {}, ready } = {}) {
   const channel = channelOf(input);
-  const prompts = loadPromptFiles(config, { profile: input && input.profile, channel });
+  const prompts = loadPromptFiles(config, { profile: input && input.profile, channel, input });
   log(
     `Firmenwissen (Mandant ${config.mandant}, Profil ${(input && input.profile) || 'alle'}): ${prompts.knowledge.files.length} Datei(en), ca. ${prompts.knowledge.tokens} Token (${Math.round(prompts.knowledge.ratio * 100)}% von num_ctx ${config.numCtx})`,
   );
