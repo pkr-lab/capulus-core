@@ -26,13 +26,13 @@ Neue App: Ordner unter `argocd/apps/<cluster>/<app>/` anlegen (Helm-Chart oder M
 
 ## Dokumentation
 
-Die gesamte Dokumentation liegt im Repo [pkr-lab-docs](https://github.com/pkr-lab/pkr-lab-docs):
+Die gesamte Dokumentation liegt im Repo [pkr-lab/docs](https://github.com/pkr-lab/docs):
 
-- [Überblick und Architektur](https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/index.md)
-- [Installation](https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/installation.md)
-- [Konfiguration](https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/konfiguration.md)
-- [Nutzung](https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/nutzung.md)
-- [Releases](https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/releases.md)
+- [Überblick und Architektur](https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/index.md)
+- [Installation](https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/0b000_Projekt/0b002_Installation.md)
+- [Konfiguration](https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/0b000_Projekt/0b003_Konfiguration.md)
+- [Nutzung](https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/0b000_Projekt/0b004_Nutzung.md)
+- [Releases](https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/0b000_Projekt/0b005_Releases.md)
 
 ## Lizenz
 

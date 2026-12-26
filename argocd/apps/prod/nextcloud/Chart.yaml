@@ -3,9 +3,9 @@ apiVersion: v2
 name: nextcloud
 description: |
   Nextcloud — Datei-Sync, Kalender, Kontakte. Eigene PostgreSQL- und
-  Redis-Instanzen (kein Bitnami-Subchart, siehe https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/3-apps-workloads/30030-wikijs.md für die
+  Redis-Instanzen (kein Bitnami-Subchart, siehe https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/01000_Prod/01200_Information/01201_Wikijs/index.md für die
   Begründung). Nutzdaten liegen auf der "nas"-StorageClass (UGREEN NAS,
-  siehe https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/2-betrieb-hardware/20000-nas-storage.md).
+  siehe https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/00000_Hardware/00001_NasStorage.md).
 
   Web-Interface:
     https://nextcloud.prod.homeserver

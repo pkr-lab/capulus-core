@@ -367,7 +367,7 @@ jobs:
             gh label create image-bump --color 5319e7 --description "Neuer Image-Tag nach Build" 2>/dev/null || true
             gh pr create --base main --head "$branch" --label image-bump \
               --title "chore($APP): image.tag auf $TAG" \
-              --body "Neues Image \`$IMAGE:$TAG\` wurde gebaut und gepusht ($RUN_URL). Der PR setzt \`image.tag\` in \`$VALUES\` ($change). **Merge = Rollout in TECH.** Hinweis: GHCR-Packages sind anfangs privat - bei ImagePullBackOff die Sichtbarkeit pruefen (f0060-build-images.md)."
+              --body "Neues Image \`$IMAGE:$TAG\` wurde gebaut und gepusht ($RUN_URL). Der PR setzt \`image.tag\` in \`$VALUES\` ($change). **Merge = Rollout in TECH.** Hinweis: GHCR-Packages sind anfangs privat - bei ImagePullBackOff die Sichtbarkeit pruefen (capulus/capulus-core/07000_CiCd/07006_BuildImages.md)."
           else
             echo "PR fuer $branch ist offen - Branch wurde aktualisiert."
           fi
