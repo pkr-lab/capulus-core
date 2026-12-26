@@ -36,7 +36,7 @@
     },
     {
       "customType": "regex",
-      "description": "Tailscale-Client in den Workflows (Eingabe `version` von tailscale/github-action), siehe https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/6-hintergruende/600a0-ci-workflows-und-skripte.md.",
+      "description": "Tailscale-Client in den Workflows (Eingabe `version` von tailscale/github-action), siehe https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/09000_Hintergruende/0900a_CiWorkflowsUndSkripte.md.",
       "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
       "matchStrings": ["tags: tag:ci\\s+version: (?<currentValue>[0-9.]+)"],
       "depNameTemplate": "tailscale/tailscale",
@@ -99,7 +99,7 @@
       "dependencyDashboardApproval": true,
       "draftPR": true,
       "addLabels": ["manuelle-migration"],
-      "prBodyNotes": ["⚠️ **Nicht einfach mergen.** Postgres-Major: vorher Dump/Restore oder pg_upgrade für diese App, sonst CrashLoop mit `database files are incompatible with server`. Vorgehen: https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/2-betrieb-hardware/20080-postgres-major-upgrade.md"]
+      "prBodyNotes": ["⚠️ **Nicht einfach mergen.** Postgres-Major: vorher Dump/Restore oder pg_upgrade für diese App, sonst CrashLoop mit `database files are incompatible with server`. Vorgehen: https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/00000_Hardware/00005_PostgresMajorUpgrade.md"]
     },
     {
       "description": "Group all Helm chart + image tag bumps for a single app into one PR instead of one PR per field.",
@@ -112,7 +112,7 @@
       "schedule": ["at any time"]
     },
     {
-      "description": "ENTW zuerst (https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/f-cicd-automatisierung/f00b0-promotion-chain.md): auf dem Branch `entw` aktualisiert Renovate ausschliesslich argocd/apps/entw/, von dort uebernimmt die Promotion-Kette die Versionen nach TECH/PROD. Eine spaetere Regel schlaegt die vorige.",
+      "description": "ENTW zuerst (https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/07000_CiCd/0700a_PromotionChain.md): auf dem Branch `entw` aktualisiert Renovate ausschliesslich argocd/apps/entw/, von dort uebernimmt die Promotion-Kette die Versionen nach TECH/PROD. Eine spaetere Regel schlaegt die vorige.",
       "matchBaseBranches": ["entw"],
       "enabled": false
     },
@@ -145,14 +145,14 @@
       "groupName": "argocd/apps/cloudflared"
     },
     {
-      "description": "Nextcloud app image paused: all_squash on the NFS 'nas' StorageClass breaks the container's chown-based upgrade rsync on every version mismatch between image and PVC (CrashLoopBackOff, see argocd/apps/prod/nextcloud/values.yaml and https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/3-apps-workloads/300b0-nextcloud.md#datenbank-major-upgrade-postgres-16--18). Updates entstehen deshalb erst nach Freigabe im Dependency Dashboard und dann als Entwurfs-PR mit Warnhinweis.",
+      "description": "Nextcloud app image paused: all_squash on the NFS 'nas' StorageClass breaks the container's chown-based upgrade rsync on every version mismatch between image and PVC (CrashLoopBackOff, see argocd/apps/prod/nextcloud/values.yaml and https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/01000_Prod/01100_Dateien/01101_Nextcloud/index.md#datenbank-major-upgrade-postgres-16--18). Updates entstehen deshalb erst nach Freigabe im Dependency Dashboard und dann als Entwurfs-PR mit Warnhinweis.",
       "matchFileNames": ["argocd/apps/prod/nextcloud/values.yaml"],
       "matchPackageNames": ["nextcloud"],
       "groupName": "nextcloud-app-image",
       "dependencyDashboardApproval": true,
       "draftPR": true,
       "addLabels": ["manuelle-migration"],
-      "prBodyNotes": ["⚠️ **Nicht einfach mergen.** Nextcloud-Upgrades scheitern mit all_squash auf der NFS-StorageClass `nas` (chown im Upgrade-rsync, CrashLoopBackOff). Vorgehen siehe 300b0-nextcloud.md in pkr-lab-docs."]
+      "prBodyNotes": ["⚠️ **Nicht einfach mergen.** Nextcloud-Upgrades scheitern mit all_squash auf der NFS-StorageClass `nas` (chown im Upgrade-rsync, CrashLoopBackOff). Vorgehen siehe capulus/capulus-core/01000_Prod/01100_Dateien/01101_Nextcloud/index.md in pkr-lab/docs."]
     },
     {
       "description": "github-release-watcher: die Einträge `currentFrom.image` sind Suchschlüssel für die Regex des Watchers, keine Image-Referenzen. Ein angehängter Digest (Pin dependencies vom 16.11.) lässt die Versionssuche scheitern. Nur das eigene Python-Image wird aktualisiert.",

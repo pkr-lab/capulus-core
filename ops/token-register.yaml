@@ -8,7 +8,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Zugangsdaten je Alamos-Alarmierungsstation (Digitalfunk-Pager-Bridge)."
@@ -23,7 +23,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Kann Alarmierungen ueber alamos-relay ausloesen und lesen."
@@ -38,7 +38,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30070-n8n.md#webhook-authentifizierung
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02700_Automatisierung/02701_N8n/index.md#webhook-authentifizierung
     overlap: false
   owner: peter
   blast_radius: "Kann Einsatz-Tickets im Webhook alamos-einsatz ausloesen. Gleicher Wert im n8n-Credential Webhook alamos-einsatz."
@@ -53,7 +53,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30070-n8n.md#webhook-authentifizierung
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02700_Automatisierung/02701_N8n/index.md#webhook-authentifizierung
     overlap: false
   owner: peter
   blast_radius: "Kann Banana-Pi-Ausfall-Tickets im Webhook banana-pi-down ausloesen. Gleicher Wert im n8n-Credential Webhook banana-pi-down."
@@ -68,7 +68,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30070-n8n.md#webhook-authentifizierung
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02700_Automatisierung/02701_N8n/index.md#webhook-authentifizierung
     overlap: false
   owner: peter
   blast_radius: "Kann Nightly-Update-Tickets im Webhook nightly-worker-update ausloesen. Gleicher Wert im n8n-Credential Webhook nightly-worker-update (Vault-Variable vault_n8n_nightly_webhook_token)."
@@ -83,7 +83,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/d-sicherheit/d0040-internal-tls.md#zertifikat-für-argocd-auf-der-entw-vm
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06004_InternalTls.md#zertifikat-für-argocd-auf-der-entw-vm
     overlap: false
   owner: peter
   blast_radius: "TLS-Zertifikat des ENTW-ArgoCD-Ingress (argocd.dev.homeserver). Bei Ablauf blockiert das Gate der ENTW-Stufe in der Promotion-Kette."
@@ -98,7 +98,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/d-sicherheit/d0040-internal-tls.md#zertifikat-für-den-wol-agent-auf-dem-vereinsheim-pi
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06004_InternalTls.md#zertifikat-für-den-wol-agent-auf-dem-vereinsheim-pi
     overlap: false
   owner: peter
   blast_radius: "TLS-Zertifikat und Schlüssel des WoL-Agents (IP-SAN 100.123.214.4). Bei Ablauf lehnt die iOS-App den Agent ab und Aufwecken des Vereinsheim-PCs aus der App fällt aus. Ein abgeflossener Schlüssel erlaubt einen Mitschnitt des WoL-Tokens im Tailnet nur zusammen mit einem Man-in-the-Middle-Platz."
@@ -113,7 +113,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Lese-/Schreibzugriff auf den Artefakt-Speicher von Argo Workflows."
@@ -128,7 +128,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Kann Images unter ghcr.io im Namen des Repos pushen."
@@ -143,7 +143,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Zugriff auf die carplay-api, von der iOS-App genutzt."
@@ -158,7 +158,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/1-benachrichtigungen/10010-ntfy.md#zugangsdaten-und-token-rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02300_Benachrichtigung/02301_Ntfy/index.md#zugangsdaten-und-token-rotation
     overlap: true
   owner: peter
   blast_radius: "Lesezugriff (reader) auf die ntfy-Topics, darunter Alarmtexte aus dem Vereins-/Feuerwehrumfeld."
@@ -173,7 +173,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/1-benachrichtigungen/10010-ntfy.md#zugangsdaten-und-token-rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02300_Benachrichtigung/02301_Ntfy/index.md#zugangsdaten-und-token-rotation
     overlap: true
   owner: peter
   blast_radius: "Schreibzugriff (publisher) auf die ntfy-Topics: gefaelschte Alarme und Entwarnungen."
@@ -188,7 +188,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/1-benachrichtigungen/10010-ntfy.md#zugangsdaten-und-token-rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02300_Benachrichtigung/02301_Ntfy/index.md#zugangsdaten-und-token-rotation
     overlap: true
   owner: peter
   blast_radius: "Schreibzugriff (publisher) auf die ntfy-Topics: gefaelschte Alarme und Entwarnungen."
@@ -204,7 +204,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/1-benachrichtigungen/10010-ntfy.md#zugangsdaten-und-token-rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02300_Benachrichtigung/02301_Ntfy/index.md#zugangsdaten-und-token-rotation
     overlap: true
   owner: peter
   blast_radius: "Schreibzugriff (publisher) auf die ntfy-Topics von Host-Skripten und n8n: gefaelschte Alarme und Entwarnungen. Liegt als Vault-Variable ntfy_publisher_token und im n8n-Credential ntfy-publisher."
@@ -221,7 +221,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/1-benachrichtigungen/10020-telefon-alarm.md#zugriffsschutz-token
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02300_Benachrichtigung/02303_TelefonAlarm/index.md#zugriffsschutz-token
     overlap: false
   owner: peter
   blast_radius: "Loest Telefonanrufe der Bereitschaft aus (POST /alert) oder haelt den Totmann-Alarm still (POST /watchdog). Liegt als SealedSecret in alert-caller und monitoring und als Vault-Variable vault_alert_caller_token fuer den Pi."
@@ -236,7 +236,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Kann ueber carplay-api den Power-Agent (Worker-Steuerung) ansprechen."
@@ -251,7 +251,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Aktuell deaktiviert (enabled: false). Bestaetigungscode fuer einen Shutdown ueber carplay-api."
@@ -266,7 +266,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/e-externe-erreichbarkeit/e0010-cloudflare-deploy.md#credentials-rotieren
+    runbook: pkr-lab-docs:capulus/capulus-core/05000_Netzwerk/05009_CloudflareDeploy.md#credentials-rotieren
     overlap: true
   owner: peter
   blast_radius: "Kontrolle ueber den Cloudflare-Tunnel homeserver (TECH), damit alle unter *.pkr-lab.de erreichbaren TECH-Dienste."
@@ -281,7 +281,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/e-externe-erreichbarkeit/e0010-cloudflare-deploy.md#credentials-rotieren
+    runbook: pkr-lab-docs:capulus/capulus-core/05000_Netzwerk/05009_CloudflareDeploy.md#credentials-rotieren
     overlap: true
   owner: peter
   blast_radius: "Kontrolle ueber den Cloudflare-Tunnel homeserver-prod (PROD)."
@@ -312,7 +312,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/f-cicd-automatisierung/f0040-github-release-watcher.md
+    runbook: pkr-lab-docs:capulus/capulus-core/07000_CiCd/07004_GithubReleaseWatcher.md
     overlap: true
   owner: peter
   blast_radius: "Kann Tickets in Zammad (Gruppe Support::Administration) anlegen."
@@ -327,7 +327,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/d-sicherheit/d0072-lldap.md
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02900_Admin/02906_Lldap/index.md
     overlap: true
   owner: peter
   blast_radius: "JWT-Secret, Key-Seed, Root- und Bind-Passwoerter von lldap, inklusive des Bind-Passworts fuer Authentik."
@@ -343,7 +343,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/6-hintergruende/60040-helm-charts-tech.md#argo-workflows-und-garage
+    runbook: pkr-lab-docs:capulus/capulus-core/09000_Hintergruende/09004_HelmChartsTech.md#argo-workflows-und-garage
     overlap: false
   owner: peter
   blast_radius: "RPC-Secret und S3-Key des internen Garage (Artefakt- und Log-Speicher von Argo Workflows)."
@@ -358,7 +358,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Web-Login von Pi-hole (interne DNS-Aufloesung)."
@@ -373,7 +373,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300a0-vaultwarden.md
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02900_Admin/02903_Vaultwarden/index.md
     overlap: true
   owner: peter
   blast_radius: "Zugriff auf das Vaultwarden-Admin-Panel (/admin), volle Kontrolle ueber alle Nutzer und Tresore."
@@ -388,7 +388,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300a0-vaultwarden.md
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02900_Admin/02903_Vaultwarden/index.md
     overlap: true
   owner: peter
   blast_radius: "SMTP-Zugang (Mailkonto info@pkr-service.de bei netcup), den Vaultwarden fuer Einladungs- und Benachrichtigungsmails nutzt. Benutzername und Absender liegen im selben SealedSecret."
@@ -403,7 +403,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Interner Postgres- und Redis-Zugriff des Zammad-Ticketsystems."
@@ -418,7 +418,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "DB-Zugriff der Immich-Instanz (PROD)."
@@ -433,7 +433,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Admin- und DB-Passwort von Nextcloud (PROD)."
@@ -448,7 +448,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "DB-Zugriff von Wiki.js (PROD)."
@@ -463,7 +463,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Personal Access Token (Scope pages:write) des Wiki.js-Benutzers wiki-sync; kann Seiten anlegen, ändern und löschen, der Sync arbeitet unter dem Pfad docs/ (und optional unter wikijs.legacyPrefixes). Läuft laut Wiki.js nach höchstens 3 Jahren ab, zur Rotation Laufzeit 1y wählen."
@@ -478,7 +478,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/4-planung/40090-standby-cluster-ha-paar.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#rotation
     overlap: true
   owner: peter
   blast_radius: "DB-Zugriff von Xibo Signage (PROD)."
@@ -493,7 +493,7 @@
   max_age_days: 730
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/d-sicherheit/d0060-secrets-rotation.md
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
     overlap: false
   owner: peter
   blast_radius: "Schluessel zu allen !vault-Werten im Repo (capulus-ansible: group_vars, host_vars) - kompletter Ansible-Fundus."
@@ -512,7 +512,7 @@
   max_age_days: 90
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-ansible/2-betrieb-hardware/20030-nightly-worker-update.md
+    runbook: pkr-lab-docs:capulus/capulus-ansible/00000_Hardware/00100_Energie/00103_NightlyWorkerUpdate/index.md
     overlap: true
   owner: peter
   live_check: tailscale-device
@@ -530,7 +530,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/f-cicd-automatisierung/f00a0-tailscale-runner-poc.md
+    runbook: pkr-lab-docs:capulus/capulus-core/07000_CiCd/07009_TailscaleRunnerPoc.md
     overlap: true
   owner: peter
   blast_radius: "Kann kurzlebige Auth-Keys mit Tag tag:ci erzeugen (Beitritt der GitHub-Runner zum Tailnet). Federated Identity ohne dauerhaftes Secret, nur fuer Laeufe von main in pkr-lab/capulus-core."
@@ -575,7 +575,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/6-hintergruende/600a0-ci-workflows-und-skripte.md
+    runbook: pkr-lab-docs:capulus/capulus-core/09000_Hintergruende/0900a_CiWorkflowsUndSkripte.md
     overlap: true
   owner: peter
   live_check: github-pat
@@ -592,7 +592,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/6-hintergruende/600a0-ci-workflows-und-skripte.md
+    runbook: pkr-lab-docs:capulus/capulus-core/09000_Hintergruende/0900a_CiWorkflowsUndSkripte.md
     overlap: true
   owner: peter
   live_check: github-pat
@@ -609,7 +609,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/f-cicd-automatisierung/f0050-gitlab-mirror.md
+    runbook: pkr-lab-docs:capulus/capulus-core/07000_CiCd/07005_GitlabMirror.md
     overlap: true
   owner: peter
   blast_radius: "Push-Zugriff auf das passive GitLab-Mirror-Repo."
@@ -624,7 +624,7 @@
   max_age_days: 30
   rotation:
     mode: auto
-    runbook: pkr-lab-docs:capulus-core/d-sicherheit/d0060-secrets-rotation.md
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
     overlap: true
   owner: peter
   blast_radius: "Kann alle SealedSecrets des jeweiligen Clusters entschluesseln. Rotiert automatisch per Controller, siehe Runbook."
@@ -639,7 +639,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300k0-isc-news-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02104_IscNewsBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach: kann dort News anlegen, bearbeiten und veroeffentlichen. Eigener Account mit News-Rechten, nicht der Hauptaccount."
@@ -654,7 +654,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300k0-isc-news-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02104_IscNewsBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-news-bot: wer es hat, kann ueber den Dienst News im ISC anlegen und veroeffentlichen. Nur n8n kennt es (Header-Auth-Credential)."
@@ -669,7 +669,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300x0-isc-manager-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02103_IscManagerBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach: kann dort Personen lesen, anlegen und aendern. Eigener Account mit Personenrechten, nicht der Hauptaccount."
@@ -684,7 +684,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300x0-isc-manager-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02103_IscManagerBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Zugang zum SEWOBE-Benutzer fuer mv.dlrg.net (Mitgliederverwaltung, Gliederung 1002011): liest Personendaten. Nur zusammen mit dem TOTP-Secret nutzbar."
@@ -699,7 +699,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300x0-isc-manager-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02103_IscManagerBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Base32-Secret des zweiten Faktors fuer den SEWOBE-Benutzer: erzeugt gueltige Anmeldecodes. Zusammen mit dem SEWOBE-Passwort voller Zugang zu SEWOBE."
@@ -714,7 +714,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300x0-isc-manager-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02103_IscManagerBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-manager-bot: wer es hat, kann ueber den Dienst Personen aus SEWOBE ins ISC uebertragen. Nur n8n kennt es (Header-Auth-Credential)."
@@ -729,7 +729,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300y0-isc-rechnungs-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02105_IscRechnungsBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): kann in der Seminar-App Rechnungen anlegen, Status setzen und Zahlungsziele aendern. Der Bot ist per SEMINAR_IDS auf freigegebene Seminare beschraenkt."
@@ -744,7 +744,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300y0-isc-rechnungs-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02105_IscRechnungsBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-rechnungs-bot: wer es hat, kann ueber den Dienst Teilnehmernamen und Rechnungsstand der kommenden Seminare abfragen und im Modus active einen Lauf ausloesen, der Rechnungen anlegt und verschickt. Nur n8n kennt es (Header-Auth-Credential)."
@@ -819,7 +819,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/02000_Tech/02100_Isc/02107_IscDuplikateBot/index.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02107_IscDuplikateBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): kann in der Personen-App Datensaetze zusammenfuehren und Personen loeschen."
@@ -834,7 +834,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/02000_Tech/02100_Isc/02107_IscDuplikateBot/index.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02107_IscDuplikateBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-duplikate-bot: wer es hat, kann Namen, Geburtsdaten, Anschriften und Kontakte der Duplikate abfragen und Paare zusammenfuehren, wobei ein Datensatz geloescht wird. Nur n8n kennt es (Header-Auth-Credential)."
@@ -849,7 +849,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300z0-isc-abzeichen-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02101_IscAbzeichenBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach: liest Urkunden mit Namen und Geburtsdaten. Konto mit Leserechten fuer die Urkunden-App verwenden."
@@ -864,7 +864,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300z0-isc-abzeichen-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02101_IscAbzeichenBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-abzeichen-bot: wer es hat, kann ueber den Dienst die Abnahmen eines Tages mit Namen und Geburtsdaten lesen. Nur n8n kennt es (Header-Auth-Credential)."
@@ -879,7 +879,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300z1-isc-anwesenheit-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02102_IscAnwesenheitBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach: liest Teilnehmer und Anwesenheiten der Trainingsgruppen mit Namen und Geburtsdaten. Konto mit Leserechten fuer die Training-App verwenden."
@@ -894,7 +894,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300z1-isc-anwesenheit-bot.md#secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02102_IscAnwesenheitBot/index.md#secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-anwesenheit-bot: wer es hat, kann ueber den Dienst abfragen, wie oft Personen zu bestimmten DLRG-Manager-IDs anwesend waren. Nur n8n kennt es (Header-Auth-Credential)."
@@ -909,7 +909,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/1-benachrichtigungen/10020-telefon-alarm.md#3-secrets-anlegen-und-versiegeln
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02300_Benachrichtigung/02303_TelefonAlarm/index.md#3-secrets-anlegen-und-versiegeln
     overlap: true
   owner: peter
   blast_radius: "Passwort des Linphone-Kontos capulus-core: wer es hat, kann damit auf sip.linphone.org anrufen und Anrufe als capulus-core ausloesen. Das Konto hat keine weiteren Rechte."
@@ -925,7 +925,7 @@
   max_age_days: 365
   rotation:
     mode: scripted
-    runbook: pkr-lab-docs:capulus-core/6-hintergruende/60060-monitoring-und-alerting.md#schreib-endpunkte-vm-write-und-logs-write-basic-auth
+    runbook: pkr-lab-docs:capulus/capulus-core/09000_Hintergruende/09006_MonitoringUndAlerting.md#schreib-endpunkte-vm-write-und-logs-write-basic-auth
     overlap: false
   owner: peter
   blast_radius: "Basic-Auth-Zugang vm-writer: Metriken in VictoriaMetrics einspeisen (vmagent aller Hosts). Gleicher Wert als Vault-Variable vault_vm_write_auth_password. Erst nach dem Einschalten von writeAuth.enabled aktiv."
@@ -941,7 +941,7 @@
   max_age_days: 365
   rotation:
     mode: scripted
-    runbook: pkr-lab-docs:capulus-core/6-hintergruende/60060-monitoring-und-alerting.md#schreib-endpunkte-vm-write-und-logs-write-basic-auth
+    runbook: pkr-lab-docs:capulus/capulus-core/09000_Hintergruende/09006_MonitoringUndAlerting.md#schreib-endpunkte-vm-write-und-logs-write-basic-auth
     overlap: false
   owner: peter
   blast_radius: "Basic-Auth-Zugang logs-writer: Journal-Zeilen in VictoriaLogs einspeisen (systemd-journal-upload aller Hosts). Gleicher Wert als Vault-Variable vault_logs_write_auth_password; kann bei Upload-Fehlern im Journal stehen."
@@ -956,7 +956,7 @@
   max_age_days: 3650
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/2-betrieb-hardware/20010-nas-backup.md#restic-für-vaultwarden-im-cluster
+    runbook: pkr-lab-docs:capulus/capulus-core/00000_Hardware/00002_NasBackup.md#restic-für-vaultwarden-im-cluster
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten Vaultwarden-Sicherung (restic auf dem NAS-Volume). Wer es und das Volume hat, liest Datenbank, rsa_key und config.json. Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
@@ -971,7 +971,7 @@
   max_age_days: 3650
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/2-betrieb-hardware/20010-nas-backup.md#restic-für-n8n-im-cluster
+    runbook: pkr-lab-docs:capulus/capulus-core/00000_Hardware/00002_NasBackup.md#restic-für-n8n-im-cluster
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten n8n-Sicherung (restic auf dem NAS-Volume). Wer es und das Volume hat, liest Datenbank, Credentials-Schluessel (config) und WhatsApp-Session. Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
@@ -986,7 +986,7 @@
   max_age_days: 3650
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/2-betrieb-hardware/20010-nas-backup.md#restic-für-uptime-kuma-im-cluster
+    runbook: pkr-lab-docs:capulus/capulus-core/00000_Hardware/00002_NasBackup.md#restic-für-uptime-kuma-im-cluster
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten Uptime-Kuma-Sicherung (restic auf dem NAS-Volume). Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
@@ -1001,7 +1001,7 @@
   max_age_days: 3650
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/2-betrieb-hardware/20010-nas-backup.md#restic-für-zammad-im-cluster
+    runbook: pkr-lab-docs:capulus/capulus-core/00000_Hardware/00002_NasBackup.md#restic-für-zammad-im-cluster
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten Zammad-Sicherung (restic auf dem NAS-Volume). Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
@@ -1016,7 +1016,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:EDV-Kretzer/nutzung.md#status-hinweis-wartung-störung
+    runbook: pkr-lab-docs:EDV-Kretzer/01000_Nutzung/01002_Nutzung.md#status-hinweis-wartung-störung
     overlap: true
   owner: peter
   blast_radius: "Fine-grained Token mit Actions: Read and write nur auf pkr-lab/EDV-Kretzer. Kann dort Workflows starten (Status-Hinweis, damit auch das Deployment nach netcup), sonst nichts."
@@ -1031,7 +1031,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30070-n8n.md#sammelrelease-alle-40-tage
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02700_Automatisierung/02701_N8n/index.md#sammelrelease-alle-40-tage
     overlap: true
   owner: peter
   blast_radius: "Fine-grained Token nur auf pkr-lab/docs mit Contents und Pull requests: Read and write. Kann dort Branches, Dateien und Pull Requests anlegen und aendern."
@@ -1046,7 +1046,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30070-n8n.md#n8n-api-key
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02700_Automatisierung/02701_N8n/index.md#n8n-api-key
     overlap: true
   owner: peter
   blast_radius: "Schluessel der n8n Public API (Header X-N8N-API-KEY) ohne Ablaufdatum: voller Lese- und Schreibzugriff auf Workflows, Ausfuehrungen und Credentials der n8n-Instanz. Liegt nur im n8n-Credential n8n API (Watchdog), das der Workflow-Watchdog alle 5 Minuten nutzt; wird der Schluessel in n8n geloescht, scheitert der Watchdog mit 401 und veroeffentlicht abgeschaltete Workflows nicht mehr. Deployments per API nutzen eigene, befristete Schluessel, die nicht gespeichert werden."
@@ -1061,7 +1061,7 @@
   max_age_days: 365
   rotation:
     mode: scripted
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300r0-ticket-gate.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02500_Support/02502_TicketGate/index.md#rotation
     overlap: false
   owner: peter
   blast_radius: "Schluessel fuer Codes, Sessions und Verifikations-Token. Bei Rotation werden offene Sessions und Codes ungueltig."
@@ -1076,7 +1076,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300r0-ticket-gate.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02500_Support/02502_TicketGate/index.md#rotation
     overlap: false
   owner: peter
   blast_radius: "Mailkonto info@pkr-service.de bei netcup (Versand der Bestaetigungscodes). Benutzername und Absender liegen im selben SealedSecret."
@@ -1091,7 +1091,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300r0-ticket-gate.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02500_Support/02502_TicketGate/index.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Zammad-API mit Agent-Rechten: kann Tickets anlegen und lesen."
@@ -1107,7 +1107,7 @@
   max_age_days: 730
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300v0-mdm-betrieb.md#datenbank-passwörter-rotieren
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02800_Geraete/02801_Mdm/00004_Betrieb.md#datenbank-passwörter-rotieren
     overlap: false
   owner: peter
   blast_radius: "Datenbank-Passwoerter (Superuser, nanomdm, nanodep, mdmauto) der MDM-Postgres. Der Superuser liest alle Tabellen inklusive Push-Zertifikat-Schluessel, DEP-Token und DEP-Schluessel; mdmauto liest nur Geraete-IDs, Seriennummern und das Push-Zertifikat ohne Schluessel. Ein Wechsel erfordert ALTER ROLE in der Datenbank und neues Versiegeln."
@@ -1123,7 +1123,7 @@
   max_age_days: 365
   rotation:
     mode: scripted
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300v0-mdm-betrieb.md#api-schlüssel-rotieren
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02800_Geraete/02801_Mdm/00004_Betrieb.md#api-schlüssel-rotieren
     overlap: false
   owner: peter
   blast_radius: "Admin-API-Schluessel von NanoMDM und NanoDEP. Wer sie hat, kann alle iPads sperren, loeschen oder umkonfigurieren und das DEP-Konto ueber den Proxy ansprechen. Gleiche Werte in den n8n-Credentials MDM NanoMDM API und MDM NanoDEP API."
@@ -1139,7 +1139,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300v0-mdm-betrieb.md#scep-challenge-rotieren
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02800_Geraete/02801_Mdm/00004_Betrieb.md#scep-challenge-rotieren
     overlap: false
   owner: peter
   blast_radius: "SCEP-Challenge, steht auch im Enrollment-Profil. Wer sie kennt, kann ein Geraetezertifikat der MDM-CA beziehen und ein fremdes Geraet beim MDM anmelden. Ein Wechsel erfordert ein neues Enrollment-Profil."
@@ -1155,7 +1155,7 @@
   max_age_days: 365
   rotation:
     mode: scripted
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300v0-mdm-betrieb.md#webhook-token-rotieren
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02800_Geraete/02801_Mdm/00004_Betrieb.md#webhook-token-rotieren
     overlap: false
   owner: peter
   blast_radius: "Geheimer Teil der Webhook-Pfade, mit denen NanoMDM und depsyncer n8n aufrufen. Wer ihn kennt und n8n erreicht, kann Geraete-Events vortaeuschen und damit Profil-Installationen anstossen."
@@ -1171,7 +1171,7 @@
   max_age_days: 3650
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300v0-mdm-betrieb.md#backup-und-restore
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02800_Geraete/02801_Mdm/00004_Betrieb.md#backup-und-restore
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten MDM-Sicherung (restic auf dem NAS-Volume). Wer es und das Volume hat, liest beide Datenbanken inklusive Push-Zertifikat-Schluessel, DEP-Token und SCEP-CA-Schluessel. Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar. Zusaetzlich im Passwortmanager ablegen."
@@ -1187,7 +1187,7 @@
   max_age_days: 7300
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300v0-mdm-betrieb.md#scep-ca-erneuern
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02800_Geraete/02801_Mdm/00004_Betrieb.md#scep-ca-erneuern
     overlap: false
   owner: peter
   blast_radius: "Schluessel und Zertifikat der SCEP-CA, die die Identitaet aller iPads gegenueber dem MDM ausstellt. Wer den Schluessel hat, kann beliebige Geraetezertifikate ausstellen. Eine neue CA bedeutet Neu-Enrollment aller iPads."
@@ -1202,7 +1202,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300v0-mdm-betrieb.md#jährliche-verlängerung
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02800_Geraete/02801_Mdm/00004_Betrieb.md#jährliche-verlängerung
     overlap: false
   owner: peter
   blast_radius: "APNs-Push-Zertifikat samt Schluessel fuer den MDM-Push. Wer es hat, kann Push-Benachrichtigungen an alle iPads senden. Laeuft nach einem Jahr ab; Verlaengerung ueber das n8n-Formular MDM Verlaengerung, mit Renew und derselben Apple Account."
@@ -1217,7 +1217,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300v0-mdm-betrieb.md#jährliche-verlängerung
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02800_Geraete/02801_Mdm/00004_Betrieb.md#jährliche-verlängerung
     overlap: false
   owner: peter
   blast_radius: "DEP-Token und Schluesselpaar fuer Apple Business. Wer sie hat, kann Geraete des Kontos abfragen und Enrollment-Profile zuweisen. Laeuft nach einem Jahr ab; Verlaengerung ueber das n8n-Formular MDM Verlaengerung."
@@ -1233,7 +1233,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30080-mattermost.md#db-passwort-rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02600_Kommunikation/02601_Mattermost/index.md
     overlap: false
   owner: peter
   blast_radius: "Passwort des Postgres-Nutzers mattermost (eigene DB im mattermost-Namespace). Wer es hat, kann auf alle Mattermost-Nachrichten und -Dateien zugreifen. Gleicher Wert verschluesselt in capulus-ansible und als SealedSecret in diesem Repo."
@@ -1248,7 +1248,7 @@
   max_age_days: 3650
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/2-betrieb-hardware/20010-nas-backup.md#restic-für-mattermost-im-cluster
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02600_Kommunikation/02601_Mattermost/index.md#backup
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten Mattermost-Sicherung (restic auf dem NAS-Volume). Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
@@ -1263,7 +1263,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30080-mattermost.md#smtp-passwort-rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02600_Kommunikation/02601_Mattermost/index.md
     overlap: false
   owner: peter
   blast_radius: "Passwort des Postfachs info@pkr-service.de bei Netcup (SMTP fuer Mattermost-Benachrichtigungen). Wer es hat, kann ueber dieses Postfach Mails senden und empfangen. Rotation: Passwort bei Netcup aendern, danach scripts/seal-mattermost-smtp.sh ausfuehren."
@@ -1278,7 +1278,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/30080-mattermost.md#bot-token-rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02600_Kommunikation/02601_Mattermost/index.md
     overlap: false
   owner: peter
   blast_radius: "Access-Token des Mattermost-Bots n8n-bot (gleicher Wert wie im n8n-Credential Mattermost Bot (News) und im GitHub-Repo-Secret MATTERMOST_BOT_TOKEN). Kann in allen Channels posten, in denen der Bot Mitglied ist, und lesen. Rotation: neues Token in Mattermost erzeugen, dann scripts/seal-release-watcher-mattermost-token.sh, das GitHub-Secret und das n8n-Credential aktualisieren."
@@ -1293,7 +1293,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300y0-plaudi.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/01000_Prod/01300_Assistenz/01301_Plaudi/index.md#rotation
     overlap: true
   owner: peter
   blast_radius: "Anthropic-API-Schluessel von Plaudi: wer ihn hat, verursacht Kosten auf dem Konto. Ausgabenlimit in der Anthropic-Konsole setzen."
@@ -1309,7 +1309,7 @@
   max_age_days: 365
   rotation:
     mode: scripted
-    runbook: pkr-lab-docs:capulus-core/3-apps-workloads/300y0-plaudi.md#rotation
+    runbook: pkr-lab-docs:capulus/capulus-core/01000_Prod/01300_Assistenz/01301_Plaudi/index.md#rotation
     overlap: false
   owner: peter
   blast_radius: "Bearer-Token fuer POST /v1/mail von ticket-gate (MAIL_WEBHOOK_TOKEN in Plaudi, MAIL_RELAY_TOKEN in ticket-gate): wer es hat, kann ueber das Postfach info@pkr-service.de Mails an beliebige Adressen senden, begrenzt auf 60 pro Stunde und 10 je Empfaenger."

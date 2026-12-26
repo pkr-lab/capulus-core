@@ -4,7 +4,7 @@ dem Register. Legt bei 60/30/14/7/1 Tagen ein Issue mit Label token-expiry an bz
 kommentiert es bei jeder neu erreichten Schwelle, und schliesst es wieder, sobald ein
 Token nicht mehr innerhalb von 60 Tagen faellig ist. Exit-Code 1, sobald ein Token unter
 7 Tagen liegt (der Workflow-Lauf wird dadurch rot). Beschreibung:
-https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/4-planung/40090-standby-cluster-ha-paar.md#ablaufüberwachung-token-watch
+https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/0a000_Planung/0a009_StandbyClusterHaPaar.md#ablaufüberwachung-token-watch
 """
 import datetime
 import json
@@ -23,7 +23,7 @@ LABEL = "token-expiry"
 MARKER = re.compile(r"<!-- token-watch:threshold=(\d+) -->")
 TITLE_PREFIX = "Token laeuft ab: "
 DOCS_PREFIX = "pkr-lab-docs:"
-DOCS_URL = "https://github.com/pkr-lab/pkr-lab-docs/blob/main/"
+DOCS_URL = "https://github.com/pkr-lab/docs/blob/main/"
 
 
 def gh(*args, check=True):

@@ -68,7 +68,7 @@ jobs:
           # SealedSecret, cert-manager, VictoriaMetrics usw. Ohne ihn wuerden
           # diese Typen mit -ignore-missing-schemas nur uebersprungen, nicht
           # geprueft - genau die ApplicationSet-/AppProject-Fehler aus
-          # b0020-argocd-projects.md fielen dann weiterhin erst im Cluster auf.
+          # capulus/capulus-core/04000_Plattform/04003_ArgocdProjects.md fielen dann weiterhin erst im Cluster auf.
           # -ignore-missing-schemas bleibt fuer CRDs, die auch der Katalog
           # nicht kennt. Die Schemas werden bei jedem Lauf per HTTPS geladen,
           # daher ein Retry gegen kurze Netzwerkfehler (connection reset).

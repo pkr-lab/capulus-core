@@ -301,7 +301,7 @@
   },
   "versionId": "a5928c02-fe2b-4986-84b5-d6aebd2cc9d3",
   "meta": {
-    "description": "Ersetzt xibosignage-inbox-to-display.json (bitte im n8n-UI deaktivieren): holt periodisch alle Bild-Widgets der Xibo-CMS-Playlist \"infotafel\" ueber die REST-API (OAuth2 Client Credentials), skaliert sie auf Pi-3B+-taugliche Aufloesung und schreibt sie mit einem Reihenfolge-Praefix (xibo-playlist-<order>-<mediaId>) nach /data/xibosignage-display -- der Raspberry-Pi-Kiosk (ansible/roles/xibo_kiosk) liest von dort per NFS und zeigt sie sortiert per Dateiname. Entfernt zusaetzlich Dateien, die nicht mehr in der Playlist sind. Details: docs/3-apps-workloads/300e0-xibosignage.md.",
+    "description": "Ersetzt xibosignage-inbox-to-display.json (bitte im n8n-UI deaktivieren): holt periodisch alle Bild-Widgets der Xibo-CMS-Playlist \"infotafel\" ueber die REST-API (OAuth2 Client Credentials), skaliert sie auf Pi-3B+-taugliche Aufloesung und schreibt sie mit einem Reihenfolge-Praefix (xibo-playlist-<order>-<mediaId>) nach /data/xibosignage-display -- der Raspberry-Pi-Kiosk (ansible/roles/xibo_kiosk) liest von dort per NFS und zeigt sie sortiert per Dateiname. Entfernt zusaetzlich Dateien, die nicht mehr in der Playlist sind. Details: capulus/capulus-core/01000_Prod/01200_Information/01202_Xibosignage/index.md.",
     "instanceId": "d3f71021076be8bdc8614296f3c7749ae0813e877410d7e61391b83252e612f7"
   },
   "nodeGroups": [],

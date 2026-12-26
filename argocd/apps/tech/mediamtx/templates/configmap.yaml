@@ -22,7 +22,7 @@ data:
     srt: no
 
     # Publish- und Leseautorisierung über mediamtx' eingebaute interne
-    # Benutzerverwaltung (docs/3-apps-workloads/30040-mediamtx.md) — kein externer
+    # Benutzerverwaltung (capulus/capulus-core/02000_Tech/02600_Kommunikation/02603_Mediamtx/index.md) — kein externer
     # Identity-Provider mehr nötig.
     authMethod: internal
     authInternalUsers:

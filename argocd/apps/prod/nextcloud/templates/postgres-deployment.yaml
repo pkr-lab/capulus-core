@@ -19,7 +19,7 @@ spec:
       labels:
         {{- include "nextcloud.postgresql.selectorLabels" . | nindent 8 }}
     spec:
-      # Siehe https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/3-apps-workloads/30030-wikijs.md — als UID/GID 999 direkt starten, damit der
+      # Siehe https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/01000_Prod/01200_Information/01201_Wikijs/index.md — als UID/GID 999 direkt starten, damit der
       # interne chown-Fixup übersprungen wird (scheitert sonst auf dem
       # NFS-Mount der "nas"-StorageClass).
       securityContext:

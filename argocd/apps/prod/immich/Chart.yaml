@@ -8,7 +8,7 @@ description: |
   Persistenz (Fotobibliothek, Postgres, ML-Modell-Cache) liegt auf der
   dedizierten "immich-nas"-StorageClass (/volume2/immich-storage,
   getrennt vom generischen "nas"-Export k3s-storage — siehe
-  https://github.com/pkr-lab/pkr-lab-docs/blob/main/capulus-core/3-apps-workloads/300c0-immich.md und argocd/apps/tech/immich-storage/).
+  https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/01000_Prod/01100_Dateien/01102_Immich/index.md und argocd/apps/tech/immich-storage/).
 
   Web-Interface:
     https://immich.prod.homeserver

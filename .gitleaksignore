@@ -1,7 +1,7 @@
 # Bekannte Altfunde von gitleaks - ausschliesslich Commits, die schon in der Historie liegen.
 # Ohne diese Liste scheitert jeder Lauf, der die ganze Historie scannt (Cron/workflow_call aus
 # promote-entw.yml), dauerhaft. Neue Funde in neuen Commits werden weiterhin gemeldet.
-# Format: <commit>:<datei>:<regel>:<zeile>   (docs/f-cicd-automatisierung/f0070-ci-lint.md)
+# Format: <commit>:<datei>:<regel>:<zeile>   (capulus/capulus-core/07000_CiCd/07007_CiLint.md)
 
 # --- Platzhalter in Doku-Beispielen (`curl -u publisher:<Passwort>`, Header-Beispiel) ---
 4f7d752fecec257130caf9bbfa765e414540399b:docs/10-gotify.md:curl-auth-header:118

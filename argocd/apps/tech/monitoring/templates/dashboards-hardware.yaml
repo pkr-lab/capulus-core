@@ -8,7 +8,7 @@
 # Grafana exportieren/zurueckspielen lassen. Filter aller Panels ist das Label
 # `host` (siehe values.yaml prometheus-node-exporter.vmScrape und die
 # VMStaticScrapes vmstaticscrape-*.yaml). Doku:
-# docs/2-betrieb-hardware/20060-hardware-monitoring.md.
+# capulus/capulus-ansible/00000_Hardware/00300_Server/00302_HardwareMonitoring/index.md.
 #
 # Der Ordner kommt ueber die `grafana_folder`-Annotation
 # (sidecar.dashboards.folderAnnotation in values.yaml).
