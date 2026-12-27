@@ -140,6 +140,7 @@ test("nurLesend: lässt Lesezugriffe durch und sperrt alles, was schreiben kann"
   assert.equal(erlaubt("GET", url("news?page=uebersicht&create"), null), true);
   assert.equal(erlaubt("GET", url("personen?page=uebersicht&action=edit&uid=1"), null), true);
   assert.equal(erlaubt("POST", url("personen?page=ajax&action=loadpersonlist"), "limit=1"), true);
+  assert.equal(erlaubt("POST", url("personen?page=ajax&action=loadpersonlocation"), "locid=1"), true);
   assert.equal(erlaubt("POST", url("urkunden?page=service"), "action=ladeUrkundenListe"), true);
   assert.equal(erlaubt("GET", url("seminar?page=planung&action=removerechnung"), null), false);
   assert.equal(erlaubt("GET", url("seminar?page=planung&actionMain=copy"), null), false);

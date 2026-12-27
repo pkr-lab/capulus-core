@@ -307,12 +307,16 @@ function mergeDataAndLocationForm(kind, id) {
   var a = ADDRESSES.filter(function (x) { return x.id === id; })[0];
   var f = document.getElementById('personlocationform');
   f.style.display = 'block';
-  document.getElementById('locId').setAttribute('value', String(id));
-  document.getElementById('locId').value = String(id);
-  document.getElementById('strasse').value = a.strasse;
-  document.getElementById('plz').value = a.plz;
-  document.getElementById('ort').value = a.ort;
-  document.getElementById('country').value = a.country;
+  fetch('/apps/personen?page=ajax&action=loadpersonlocation', { method: 'POST' })
+    .then(function (r) { if (!r.ok) throw new Error(); })
+    .then(function () {
+      document.getElementById('locId').setAttribute('value', String(id));
+      document.getElementById('locId').value = String(id);
+      document.getElementById('strasse').value = a.strasse;
+      document.getElementById('plz').value = a.plz;
+      document.getElementById('ort').value = a.ort;
+      document.getElementById('country').value = a.country;
+    });
 }
 suggest(document.getElementById('gliederung'), document.getElementById('gliederungedvnummer'), document.getElementById('sugg'));
 document.getElementById('grunddatensubmit').addEventListener('click', function () {
@@ -404,6 +408,10 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
       const form = new URLSearchParams(await readBody(req));
       if (!options.failSwitch && form.get("edvnummer")?.startsWith(MOCK_EDV)) activeEdv = MOCK_EDV;
       return redirect("/");
+    }
+    if (url.pathname === "/apps/personen" && req.method === "POST" && url.searchParams.get("action") === "loadpersonlocation") {
+      req.resume();
+      return json({});
     }
     if (url.pathname === "/apps/personen" && req.method === "POST" && url.searchParams.get("action") === "loadpersonlist") {
       req.resume();

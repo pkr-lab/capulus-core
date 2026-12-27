@@ -11,6 +11,7 @@ import { normalisiereUrkunde } from "./urkunden.js";
 
 const GESAMT_TIMEOUT_MS = 600_000;
 const LESENDE_AKTIONEN = new Set(["edit", "new", "list", "offenetn", "seminarAdminList", "loadpersonlist"]);
+const LESENDE_POSTS = new Set(["loadpersonlist", "loadpersonlocation"]);
 
 export type PruefStatus = "ok" | "fehler" | "uebersprungen";
 export type PruefSchritt = { name: string; status: PruefStatus; errorCode?: ErrorCode; meldung?: string; durationMs: number };
@@ -44,7 +45,7 @@ export function nurLesend(dienste: string[] = []): Erlaubt {
     const aktionen = searchParams.getAll("action");
     if (methode === "GET" || methode === "HEAD") return aktionen.every((aktion) => LESENDE_AKTIONEN.has(aktion));
     if (methode !== "POST") return false;
-    if (aktionen.join() === "loadpersonlist") return true;
+    if (LESENDE_POSTS.has(aktionen.join())) return true;
     return dienste.some((dienst) => `${url} ${body ?? ""}`.includes(dienst));
   };
 }

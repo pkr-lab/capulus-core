@@ -4,24 +4,29 @@ import { IscBotError } from "../basis.js";
 import { finderUrl } from "./selectors.js";
 import { normalizeForComparison } from "../text.js";
 
-export async function findDuplicate(page: Page, cfg: Config, title: string, step = "duplicate"): Promise<number | undefined> {
-  const needle = title.replace(/\s+/g, " ").trim();
-  if (needle.length < 3) return undefined;
+export async function sucheNews(page: Page, cfg: Config, needle: string, step: string): Promise<Array<[string, number]>> {
   const response = await page.context().request.get(finderUrl(cfg.iscBaseUrl, cfg.gliederungEdv, needle), {
     timeout: cfg.stepTimeoutMs,
   });
   if (!response.ok()) {
-    throw new IscBotError("FORM_CHANGED", `Duplikatprüfung fehlgeschlagen (HTTP ${response.status()})`, { step });
+    throw new IscBotError("FORM_CHANGED", `News-Suche fehlgeschlagen (HTTP ${response.status()})`, { step });
   }
   const data: unknown = await response.json().catch(() => undefined);
   if (!Array.isArray(data)) {
-    throw new IscBotError("FORM_CHANGED", "Duplikatprüfung lieferte ein unerwartetes Format", { step });
+    throw new IscBotError("FORM_CHANGED", "News-Suche lieferte ein unerwartetes Format", { step });
   }
-  for (const entry of data) {
-    if (!Array.isArray(entry) || typeof entry[0] !== "string") continue;
-    if (normalizeForComparison(entry[0]) !== normalizeForComparison(needle)) continue;
+  return data.flatMap((entry): Array<[string, number]> => {
+    if (!Array.isArray(entry) || typeof entry[0] !== "string") return [];
     const id = Number(entry[1]);
-    if (Number.isInteger(id) && id > 0) return id;
+    return Number.isInteger(id) && id > 0 ? [[entry[0], id]] : [];
+  });
+}
+
+export async function findDuplicate(page: Page, cfg: Config, title: string, step = "duplicate"): Promise<number | undefined> {
+  const needle = title.replace(/\s+/g, " ").trim();
+  if (needle.length < 3) return undefined;
+  for (const [titel, id] of await sucheNews(page, cfg, needle, step)) {
+    if (normalizeForComparison(titel) === normalizeForComparison(needle)) return id;
   }
   return undefined;
 }
