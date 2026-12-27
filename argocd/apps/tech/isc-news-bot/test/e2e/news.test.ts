@@ -1,12 +1,12 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { IscNewsRunner, launchChromium } from "../../src/runner.js";
-import { RunLock } from "../../src/mutex.js";
-import { Logger } from "../../src/logger.js";
+import { RunLock } from "../../src/basis.js";
+import { Logger } from "../../src/basis.js";
 import { validateNewsRequest } from "../../src/validation.js";
-import { startMockIsc, OTHER_EDV, type MockIsc, type MockOptions } from "../fixtures/mock-isc.js";
+import { startMockIsc, OTHER_EDV, type MockIsc, type MockOptions } from "../../../../../../libs/isc-common/test/mock-isc.js";
 import { testConfig } from "../fixtures/config.js";
-import { browserAvailable } from "../fixtures/browser.js";
+import { browserAvailable } from "../../../../../../libs/isc-common/test/browser.js";
 import { JPEG_BASE64, PNG_BASE64, WEBP_BASE64 } from "../fixtures/images.js";
 
 const silent = new Logger(true);
@@ -95,6 +95,28 @@ test("Schlagworte pro Bild werden gesetzt und nicht vermischt", { timeout: RUN_T
     const assets = mock.news[0]?.assets ?? [];
     assert.equal(assets[0]?.keywords, "Sommer,See");
     assert.equal(assets[1]?.keywords, "Team");
+  });
+});
+
+test("Veröffentlichen: das Wort gesperrt in der News selbst zählt nicht als Sperre", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  await withMock({ sichtbareVorschau: true }, {}, async (mock, runner, cfg) => {
+    const news = body({ mode: "publish", title: "Freibad gesperrt", subtitle: "Zufahrt gesperrt", html: "<p>Der Weg ist gesperrt.</p>" });
+    const result = await runner.createNews(validateNewsRequest(news, cfg));
+
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.status, "veroeffentlicht");
+    assert.equal(mock.news[0]?.status, "veroeffentlicht");
+  });
+});
+
+test("Veröffentlichen: bleibt die News gesperrt, kommt PUBLISH_FAILED", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  await withMock({ sichtbareVorschau: true, freigabeWirkungslos: true }, { stepTimeoutMs: 3_000 }, async (_mock, runner, cfg) => {
+    const result = await runner.createNews(validateNewsRequest(body({ mode: "publish" }), cfg));
+
+    assert.equal(result.ok, false);
+    assert.equal(result.errorCode, "PUBLISH_FAILED");
   });
 });
 

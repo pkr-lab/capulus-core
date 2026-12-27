@@ -4,8 +4,8 @@ import type { AddressInfo } from "node:net";
 import { AnwesenheitRunner, launchChromium } from "../../src/runner.js";
 import { createServer } from "../../src/server.js";
 import { Logger, RunLock } from "../../src/basis.js";
-import { startMockIsc, OTHER_EDV, type MockOptions } from "../../../isc-news-bot/test/fixtures/mock-isc.js";
-import { browserAvailable } from "../../../isc-news-bot/test/fixtures/browser.js";
+import { startMockIsc, OTHER_EDV, type MockOptions } from "../../../../../../libs/isc-common/test/mock-isc.js";
+import { browserAvailable } from "../../../../../../libs/isc-common/test/browser.js";
 import { testConfig } from "../fixtures/config.js";
 import { ID_DOPPELT, ID_ERIKA, ID_KEINER, ID_MAX, ID_MITGLIED, MOCK_GRUPPEN, MOCK_TEILNEHMER, ts } from "../fixtures/training.js";
 
@@ -76,7 +76,7 @@ test("POST /emails: liest nur gültige E-Mail-Adressen und meldet unlesbare Kont
     const payload = (await response.json()) as { kontakte: unknown };
     assert.deepEqual(payload.kontakte, [
       { personUid: 1, emails: ["eltern@example.org"] },
-      { personUid: 2, emails: [], emailFehler: true },
+      { personUid: 2, emails: [], emailFehler: true, errorCode: "FORM_CHANGED" },
       { personUid: 3, emails: [] },
     ]);
   });
@@ -91,6 +91,23 @@ test("POST /anwesenheiten: fehlt dlrg_DoPost, kommt FORM_CHANGED", { timeout: RU
     assert.equal(payload.errorCode, "FORM_CHANGED");
     assert.equal(payload.step, "training");
   });
+});
+
+test("Fehlschlag mit SCREENSHOT_BEI_FEHLER: Antwort enthält einen Screenshot", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const mock = await startMockIsc({ trainingOhneService: true });
+  try {
+    for (const screenshotBeiFehler of [false, true]) {
+      const cfg = testConfig(mock.baseUrl, { stepTimeoutMs: 3_000, screenshotBeiFehler });
+      const runner = new AnwesenheitRunner(cfg, launchChromium, new RunLock(cfg.lockWaitMs), silent);
+      const result = await runner.anwesenheiten({ managerIds: [ID_ERIKA], tage: 180, heute: "2026-12-17" });
+      assert.ok(!result.ok);
+      assert.equal(result.errorCode, "FORM_CHANGED");
+      assert.equal(typeof result.screenshotBase64, screenshotBeiFehler ? "string" : "undefined");
+    }
+  } finally {
+    await mock.close();
+  }
 });
 
 test("POST /anwesenheiten: falsche Ansicht wird hergestellt (Gruppe, Filter, Spalten)", { timeout: RUN_TIMEOUT }, async (t) => {

@@ -23,7 +23,7 @@ fetch("/apps/seminar?page=restNachweise&action=list&anm_nr=7&lehrgangId=1")</scr
   return `${kopf}<table id="LehrgangUebersicht" data-url="/apps/seminar?page=restAdminUebersicht&action=seminarAdminList"></table>`;
 }
 
-async function lauf(modus: "dry" | "active") {
+async function lauf(modus: "dry" | "active", teilnehmerSeiteKaputt = false) {
   const geschrieben: string[] = [];
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -50,7 +50,7 @@ async function lauf(modus: "dry" | "active") {
     }
     if (seiteName === "restVoraussetzungen") return json([eh, alter].filter((v) => !gesetzt.includes(v.uid)));
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(seite(url));
+    res.end(teilnehmerSeiteKaputt && url.searchParams.has("anm_nr") ? seite(url).replace("teilnehmerVoraussetzungNachweisliste", "umgebaut") : seite(url));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as { port: number }).port;
@@ -68,7 +68,7 @@ async function lauf(modus: "dry" | "active") {
     });
     const runner = new NachweisRunner(cfg, launchChromium, new RunLock(1000), logger);
     const anmeldung = { seminar: "2027-CK01", vorname: "Erika", nachname: "Muster", elearning: 0, ersteHilfeDatum: "2026-01-20", gesundheit: false };
-    const ergebnis = await runner.pruefe([anmeldung, { ...anmeldung, nachname: "Fremd" }]);
+    const ergebnis = await runner.pruefe(teilnehmerSeiteKaputt ? [anmeldung] : [anmeldung, { ...anmeldung, nachname: "Fremd" }]);
     return { ergebnis, geschrieben };
   } finally {
     server.close();
@@ -90,4 +90,12 @@ test("active hakt genau die erfüllten Voraussetzungen ohne Mail ab", { timeout:
   assert.deepEqual(geschrieben.map((g) => new URLSearchParams(g).get("vor_id")), ["2", "3"]);
   assert.equal(body.get("mailOption"), "none");
   assert.equal(ergebnis.ergebnisse[0]!.voraussetzungen[0]!.aktion, "markiert");
+});
+
+test("scheitert jede Anmeldung, meldet der Lauf ok=false mit Fehlercode", { timeout: 90_000 }, async () => {
+  const { ergebnis } = await lauf("dry", true);
+  assert.equal(ergebnis.ok, false);
+  assert.equal(ergebnis.errorCode, "FORM_CHANGED");
+  assert.equal(ergebnis.ergebnisse[0]!.status, "fehler");
+  assert.equal(ergebnis.ergebnisse[0]!.errorCode, "FORM_CHANGED");
 });

@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { MOCK_EDV, MOCK_PASS, MOCK_USER, cookies, esc, homePage, layout, loginPage, redirect } from "../../../isc-news-bot/test/fixtures/mock-isc.js";
+import { MOCK_EDV, MOCK_PASS, MOCK_USER, cookies, esc, homePage, layout, loginPage, redirect } from "../../../../../../libs/isc-common/test/mock-isc.js";
 
 export { MOCK_EDV, MOCK_PASS, MOCK_USER };
 

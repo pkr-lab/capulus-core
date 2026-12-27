@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BotError } from "../../src/errors.js";
+import { IscBotError } from "../../src/basis.js";
 import { isTemporaryManagerId, matchPerson } from "../../src/sync/matching.js";
 import type { Candidate, Target } from "../../src/sync/types.js";
 
@@ -27,7 +27,7 @@ function cand(overrides: Partial<Candidate> = {}): Candidate {
 }
 
 function code(error: unknown): string | undefined {
-  return error instanceof BotError ? error.code : undefined;
+  return error instanceof IscBotError ? error.code : undefined;
 }
 
 test("Abgleich: Treffer über die DLRG-Manager-Id", () => {

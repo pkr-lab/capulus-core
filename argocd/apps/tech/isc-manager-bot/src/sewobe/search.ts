@@ -1,8 +1,8 @@
 import type { Page } from "playwright";
 import type { Config } from "../config.js";
-import { BotError } from "../errors.js";
+import { IscBotError } from "../basis.js";
 import { collapse, normalizeName } from "../text.js";
-import { isPlaywrightTimeout } from "../pw.js";
+import { isPlaywrightTimeout } from "../basis.js";
 import { SEWOBE } from "./selectors.js";
 
 export type Hit = {
@@ -59,7 +59,7 @@ export async function searchTerm(page: Page, cfg: Config, term: string, settleMs
     ]);
   } catch (error) {
     if (isPlaywrightTimeout(error) || error instanceof AggregateError) {
-      throw new BotError("TIMEOUT", "SEWOBE-Suche lieferte kein Ergebnis in der erwarteten Zeit", { step });
+      throw new IscBotError("TIMEOUT", "SEWOBE-Suche lieferte kein Ergebnis in der erwarteten Zeit", { step });
     }
     throw error;
   }
@@ -72,7 +72,7 @@ export function selectHit(hits: Hit[], vorname: string, nachname: string, mitgli
   if (mitgliedsnummer !== undefined) exact = exact.filter((hit) => hit.number === mitgliedsnummer);
 
   if (exact.length === 0) {
-    throw new BotError("SEWOBE_NO_MATCH", "Keine Person in SEWOBE mit genau diesem Vor- und Nachnamen gefunden", {
+    throw new IscBotError("SEWOBE_NO_MATCH", "Keine Person in SEWOBE mit genau diesem Vor- und Nachnamen gefunden", {
       step: "sewobe-search",
       details: [`Suchergebnisse insgesamt: ${hits.length}`],
     });
@@ -80,11 +80,11 @@ export function selectHit(hits: Hit[], vorname: string, nachname: string, mitgli
   const active = exact.filter((hit) => hit.active);
   if (active.length === 0) return { kind: "inactive" };
   if (active.length > 1) {
-    throw new BotError("SEWOBE_AMBIGUOUS", `Mehrere aktive Personen in SEWOBE mit diesem Namen (${active.length}), keine Zuordnung möglich`, {
+    throw new IscBotError("SEWOBE_AMBIGUOUS", `Mehrere aktive Personen in SEWOBE mit diesem Namen (${active.length}), keine Zuordnung möglich`, {
       step: "sewobe-search",
     });
   }
   const only = active[0];
-  if (!only) throw new BotError("SEWOBE_NO_MATCH", "Keine Person in SEWOBE gefunden", { step: "sewobe-search" });
+  if (!only) throw new IscBotError("SEWOBE_NO_MATCH", "Keine Person in SEWOBE gefunden", { step: "sewobe-search" });
   return { kind: "found", hit: only };
 }

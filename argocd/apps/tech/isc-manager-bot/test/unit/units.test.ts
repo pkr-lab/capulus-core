@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isoPrefix, parseGermanDate } from "../../src/datetime.js";
-import { BotError, ValidationError } from "../../src/errors.js";
-import { isAuthorized } from "../../src/auth.js";
+import { IscBotError, ValidationError } from "../../src/basis.js";
+import { isAuthorized } from "../../src/basis.js";
 import { Logger } from "../../src/logger.js";
-import { RunLock } from "../../src/mutex.js";
+import { RunLock } from "../../src/basis.js";
 import { collapse, normalizeName, scrubMessage } from "../../src/text.js";
 import { loadConfig, normalizeTotpSecret } from "../../src/config.js";
 import { validateNewMembersRequest, validateSyncRequest } from "../../src/validation.js";
@@ -103,7 +103,7 @@ test("Land: Auswahl über den Anzeigenamen, unbekannte Länder werden abgelehnt"
   assert.equal(resolveCountry(options, "Österreich"), "AT");
   assert.throws(
     () => resolveCountry(options, "Atlantis"),
-    (error: unknown) => error instanceof BotError && error.code === "LAND_UNBEKANNT",
+    (error: unknown) => error instanceof IscBotError && error.code === "LAND_UNBEKANNT",
   );
 });
 
@@ -119,20 +119,20 @@ test("SEWOBE-Treffer: genau ein aktiver exakter Treffer wird gewählt", () => {
 test("SEWOBE-Treffer: kein exakter Treffer ist ein Fehler", () => {
   assert.throws(
     () => selectHit([hit({ company: "Musterfrau, Erika Maria" })], "Erika", "Musterfrau", undefined),
-    (error: unknown) => error instanceof BotError && error.code === "SEWOBE_NO_MATCH",
+    (error: unknown) => error instanceof IscBotError && error.code === "SEWOBE_NO_MATCH",
   );
-  assert.throws(() => selectHit([], "Erika", "Musterfrau", undefined), BotError);
+  assert.throws(() => selectHit([], "Erika", "Musterfrau", undefined), IscBotError);
 });
 
 test("SEWOBE-Treffer: mehrere aktive Treffer sind uneindeutig, die Mitgliedsnummer löst auf", () => {
   const hits = [hit(), hit({ number: "1002011000002" })];
   assert.throws(
     () => selectHit(hits, "Erika", "Musterfrau", undefined),
-    (error: unknown) => error instanceof BotError && error.code === "SEWOBE_AMBIGUOUS",
+    (error: unknown) => error instanceof IscBotError && error.code === "SEWOBE_AMBIGUOUS",
   );
   const selection = selectHit(hits, "Erika", "Musterfrau", "1002011000002");
   assert.equal(selection.kind === "found" && selection.hit.number, "1002011000002");
-  assert.throws(() => selectHit(hits, "Erika", "Musterfrau", "1002011000009"), BotError);
+  assert.throws(() => selectHit(hits, "Erika", "Musterfrau", "1002011000009"), IscBotError);
 });
 
 test("SEWOBE-Treffer: nicht aktive Person wird übersprungen", () => {
@@ -168,7 +168,7 @@ test("Mutex: ein Lauf gleichzeitig, Wartende kommen dran", async () => {
 test("Mutex: Wartezeit überschritten ergibt BUSY", async () => {
   const lock = new RunLock(30);
   const release = await lock.acquire();
-  await assert.rejects(lock.acquire(), (error: unknown) => error instanceof BotError && error.code === "BUSY");
+  await assert.rejects(lock.acquire(), (error: unknown) => error instanceof IscBotError && error.code === "BUSY");
   release();
 });
 

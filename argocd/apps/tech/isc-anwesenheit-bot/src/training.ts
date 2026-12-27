@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { IscBotError, isPlaywrightTimeout } from "./basis.js";
+import { IscBotError, isPlaywrightTimeout, oeffneApp, rufeDienst } from "./basis.js";
 import type { Config } from "./config.js";
 
 const TRAINING_SEITE = "/apps/training?page=gruppen&ID=-1";
@@ -15,39 +15,12 @@ const SPALTEN = [
 ] as const;
 const ANWESENHEIT_SERVICE = "/apps/training?page=service&format=json&ent=gruppenAnwesenheiten";
 
-type Antwort = { ok: true; data: unknown } | { ok: false; error: string };
 type TrainingConfig = Pick<Config, "iscBaseUrl" | "stepTimeoutMs">;
 
-async function rufeService(page: Page, cfg: TrainingConfig, service: string, aktion: string, name: string, step: string): Promise<unknown[]> {
-  const antwort = await page.evaluate(
-    ({ service, aktion, name, timeoutMs }) =>
-      new Promise<Antwort>((resolve) => {
-        const timer = setTimeout(() => resolve({ ok: false, error: `Keine Antwort von ${name} nach ${timeoutMs} ms` }), timeoutMs);
-        const post = (window as unknown as { dlrg_DoPost: (...args: unknown[]) => void }).dlrg_DoPost;
-        try {
-          post(
-            service,
-            aktion,
-            {},
-            (data: unknown) => {
-              clearTimeout(timer);
-              resolve({ ok: true, data });
-            },
-            () => {
-              clearTimeout(timer);
-              resolve({ ok: false, error: `${name} meldet einen Fehler` });
-            },
-          );
-        } catch (error) {
-          clearTimeout(timer);
-          resolve({ ok: false, error: error instanceof Error ? error.message : String(error) });
-        }
-      }),
-    { service, aktion, name, timeoutMs: cfg.stepTimeoutMs },
-  );
-  if (!antwort.ok) throw new IscBotError("FORM_CHANGED", antwort.error, { step });
-  if (!Array.isArray(antwort.data)) throw new IscBotError("FORM_CHANGED", `${name} lieferte keine Liste`, { step });
-  return antwort.data;
+async function rufeListe(page: Page, cfg: TrainingConfig, dienst: string, aktion: string, name: string, step: string): Promise<unknown[]> {
+  const daten = await rufeDienst(page, cfg, { dienst, aktion, name, step });
+  if (!Array.isArray(daten)) throw new IscBotError("FORM_CHANGED", `${name} lieferte keine Liste`, { step });
+  return daten;
 }
 
 async function gruppenAuswahl(page: Page): Promise<string> {
@@ -123,19 +96,9 @@ export async function ladeTrainingsdaten(
   cfg: TrainingConfig,
   step = "training",
 ): Promise<{ teilnehmer: unknown[]; gruppen: unknown[]; tabellenzeilen: number; hinweise: string[] }> {
-  await page.goto(`${cfg.iscBaseUrl}${TRAINING_SEITE}`, { waitUntil: "domcontentloaded" });
-  try {
-    await page.waitForFunction(() => typeof (window as unknown as Record<string, unknown>).dlrg_DoPost === "function", null, {
-      timeout: cfg.stepTimeoutMs,
-    });
-  } catch (error) {
-    if (isPlaywrightTimeout(error)) {
-      throw new IscBotError("FORM_CHANGED", "Training-App ohne dlrg_DoPost, keine Berechtigung oder Seite geändert", { step });
-    }
-    throw error;
-  }
+  await oeffneApp(page, cfg, TRAINING_SEITE, "Training-App", step);
   const { zeilen: tabellenzeilen, hinweise } = await ansichtHerstellen(page, cfg);
-  const teilnehmer = await rufeService(page, cfg, TEILNEHMER_SERVICE, "loadTeilnehmerListe", "loadTeilnehmerListe", step);
-  const gruppen = await rufeService(page, cfg, ANWESENHEIT_SERVICE, "", "gruppenAnwesenheiten", step);
+  const teilnehmer = await rufeListe(page, cfg, TEILNEHMER_SERVICE, "loadTeilnehmerListe", "loadTeilnehmerListe", step);
+  const gruppen = await rufeListe(page, cfg, ANWESENHEIT_SERVICE, "", "gruppenAnwesenheiten", step);
   return { teilnehmer, gruppen, tabellenzeilen, hinweise };
 }

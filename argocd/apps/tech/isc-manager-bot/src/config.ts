@@ -1,4 +1,4 @@
-import { ConfigError } from "./errors.js";
+import { ConfigError, boolFromEnv, intFromEnv, requiredFromEnv } from "./basis.js";
 
 export type Config = {
   port: number;
@@ -25,6 +25,7 @@ export type Config = {
   numberPrefix: string;
   numberFrom: number;
   numberTo: number;
+  screenshotBeiFehler?: boolean;
 };
 
 const DEFAULTS = {
@@ -47,24 +48,6 @@ const DEFAULTS = {
   numberTo: 20,
   maxBodyBytes: 64 * 1024,
 };
-
-function intFromEnv(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number): number {
-  const raw = env[name];
-  if (raw === undefined || raw.trim() === "") return fallback;
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < min) {
-    throw new ConfigError(`${name} muss eine ganze Zahl >= ${min} sein`);
-  }
-  return value;
-}
-
-function requiredFromEnv(env: NodeJS.ProcessEnv, name: string): string {
-  const value = env[name];
-  if (!value || value.trim() === "") {
-    throw new ConfigError(`Pflicht-Umgebungsvariable fehlt: ${name}`);
-  }
-  return value;
-}
 
 function baseUrl(env: NodeJS.ProcessEnv, name: string, fallback: string, allowHttpFlag: string): string {
   const url = (env[name] ?? fallback).replace(/\/+$/, "");
@@ -114,5 +97,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     numberPrefix: numberPrefix(env),
     numberFrom: intFromEnv(env, "NUMBER_FROM", DEFAULTS.numberFrom, 1),
     numberTo: intFromEnv(env, "NUMBER_TO", DEFAULTS.numberTo, 1),
+    screenshotBeiFehler: boolFromEnv(env, "SCREENSHOT_BEI_FEHLER", false),
   };
 }

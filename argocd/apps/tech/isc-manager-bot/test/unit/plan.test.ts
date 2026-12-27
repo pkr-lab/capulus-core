@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BotError } from "../../src/errors.js";
+import { IscBotError } from "../../src/basis.js";
 import { planCreate, planUpdate } from "../../src/sync/plan.js";
 import type { IscState, Target } from "../../src/sync/types.js";
 
@@ -156,6 +156,6 @@ test("Plan: Neuanlage enthält alle Felder und die Mitgliedschaft", () => {
 test("Plan: Neuanlage ohne Geschlecht bricht mit GESCHLECHT_FEHLT ab", () => {
   assert.throws(
     () => planCreate({ ...target, gender: undefined }, GLIEDERUNG),
-    (error: unknown) => error instanceof BotError && error.code === "GESCHLECHT_FEHLT",
+    (error: unknown) => error instanceof IscBotError && error.code === "GESCHLECHT_FEHLT",
   );
 });

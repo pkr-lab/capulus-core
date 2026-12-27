@@ -1,19 +1,27 @@
-import type { Browser, BrowserContext, Page } from "playwright";
 import type { Config } from "./config.js";
 import {
   IscBotError,
-  ensureGliederung,
-  isPlaywrightTimeout,
-  login,
-  logoutQuietly,
-  withDeadline,
+  OHNE_SERVICEWORKER,
+  anmelden,
+  errorCodeOf,
+  fehlerbericht,
+  gleicheEmail,
+  imBrowser,
+  ladeSeminare,
+  ladeZeilen,
+  meldung,
+  passtName,
+  screenshotWenn,
+  type Anfrage,
   type BrowserLauncher,
   type ErrorCode,
   type Logger,
   type RunLock,
+  type Seminar,
+  type Sitzung,
+  type Zeile,
 } from "./basis.js";
-import { gleicheEmail, passtName, type Anfrage } from "./abgleich.js";
-import { ladeDetail, ladeSeminare, ladeZeilen, type Detail, type Seminar, type Voraussetzung, type Zeile } from "./isc.js";
+import { ladeDetail, type Detail, type Voraussetzung } from "./isc.js";
 import { sperreSchreibzugriffe } from "./nurlesen.js";
 
 export type Treffer = Omit<Zeile, "anmNr"> & {
@@ -24,12 +32,16 @@ export type Treffer = Omit<Zeile, "anmNr"> & {
   voraussetzungen: Voraussetzung[] | null;
 };
 
+export type Teilfehler = { seminarId: string; step: string; errorCode: ErrorCode };
+
 export type AuskunftResult = {
   ok: boolean;
   nurLesen: true;
   treffer: Treffer[];
   geprueft: number;
   unvollstaendig: boolean;
+  fehler?: Teilfehler[];
+  screenshotBase64?: string;
   blockierteZugriffe?: number;
   errorCode?: ErrorCode;
   step?: string;
@@ -61,66 +73,35 @@ export class AuskunftRunner {
 
   async auskunft(anfrage: Anfrage): Promise<AuskunftResult> {
     const started = Date.now();
-    const release = await this.lock.acquire();
-    const state = { step: "start" };
-    let browser: Browser | undefined;
-    let context: BrowserContext | undefined;
-    let page: Page | undefined;
-    try {
-      browser = await this.launch();
-      context = await browser.newContext({
-        locale: "de-DE",
-        timezoneId: "Europe/Berlin",
-        viewport: { width: 1366, height: 900 },
-        acceptDownloads: false,
-        serviceWorkers: "block",
-      });
-      page = await context.newPage();
-      page.setDefaultTimeout(this.cfg.stepTimeoutMs);
-      return await withDeadline(this.durchlauf(context, page, anfrage, state, started), this.cfg.abfrageTimeoutMs);
-    } catch (error) {
-      const code: ErrorCode = error instanceof IscBotError ? error.code : isPlaywrightTimeout(error) ? "TIMEOUT" : "INTERNAL";
-      const step = (error instanceof IscBotError ? error.step : undefined) ?? state.step;
-      this.log.error("Abfrage fehlgeschlagen", { errorCode: code, step });
-      return {
-        ok: false,
-        nurLesen: true,
-        treffer: [],
-        geprueft: 0,
-        unvollstaendig: true,
-        errorCode: code,
-        step,
-        error: this.log.redact(error instanceof Error ? error.message.split("\n")[0]! : String(error)),
-        durationMs: Date.now() - started,
-      };
-    } finally {
-      await context?.unrouteAll({ behavior: "ignoreErrors" }).catch(() => undefined);
-      await withDeadline(logoutQuietly(page), 5000).catch(() => undefined);
-      await context?.close().catch(() => undefined);
-      await browser?.close().catch(() => undefined);
-      release();
-    }
+    const lauf = await imBrowser(
+      {
+        launch: this.launch,
+        lock: this.lock,
+        timeoutMs: this.cfg.abfrageTimeoutMs,
+        stepTimeoutMs: this.cfg.stepTimeoutMs,
+        screenshot: screenshotWenn(this.cfg.screenshotBeiFehler),
+        kontext: OHNE_SERVICEWORKER,
+      },
+      (sitzung) => this.durchlauf(sitzung, anfrage, started),
+    );
+    if (lauf.ok) return lauf.wert;
+    const bericht = fehlerbericht(lauf, this.log);
+    this.log.error("Abfrage fehlgeschlagen", { errorCode: bericht.errorCode, step: bericht.step });
+    return { ok: false, nurLesen: true, treffer: [], geprueft: 0, unvollstaendig: true, ...bericht, durationMs: Date.now() - started };
   }
 
-  private meldeFehler(text: string, seminarId: string, step: string, error: unknown): void {
-    const meldung = this.log.redact(error instanceof Error ? error.message.split("\n")[0]! : String(error));
-    this.log.error(text, { seminarId, step, meldung });
+  private teilfehler(text: string, seminarId: string, step: string, error: unknown): Teilfehler {
+    const fehler = { seminarId, step, errorCode: errorCodeOf(error) };
+    this.log.error(text, { ...fehler, meldung: meldung(error, this.log) });
+    return fehler;
   }
 
-  private async durchlauf(
-    context: BrowserContext,
-    page: Page,
-    anfrage: Anfrage,
-    state: { step: string },
-    started: number,
-  ): Promise<AuskunftResult> {
-    state.step = "login";
-    await login(page, this.cfg);
-    state.step = "gliederung";
-    await ensureGliederung(page, this.cfg);
+  private async durchlauf(sitzung: Sitzung, anfrage: Anfrage, started: number): Promise<AuskunftResult> {
+    const { context, page } = sitzung;
+    await anmelden(sitzung, this.cfg);
     const blockiert = await sperreSchreibzugriffe(context, this.log);
 
-    state.step = "seminare";
+    sitzung.step = "seminare";
     const heute = this.now();
     const jahr = heute.getUTCFullYear();
     const jahre = [jahr - 1, jahr, jahr + 1];
@@ -129,21 +110,22 @@ export class AuskunftRunner {
     let unvollstaendig = alle.length > seminare.length;
 
     const treffer: Treffer[] = [];
+    const fehler: Teilfehler[] = [];
     let geprueft = 0;
     for (const seminar of seminare) {
       try {
-        state.step = "liste";
+        sitzung.step = "liste";
         const passende = (await ladeZeilen(page, this.cfg, seminar.id)).filter((zeile) =>
           anfrage.personen.some((person) => passtName(person, zeile.vorname, zeile.nachname)),
         );
         for (const { anmNr, ...zeile } of passende) {
-          state.step = "teilnehmer";
+          sitzung.step = "teilnehmer";
           let detail: Detail | undefined;
           try {
             detail = await ladeDetail(page, this.cfg, seminar.id, anmNr);
           } catch (error) {
             unvollstaendig = true;
-            this.meldeFehler("Teilnehmerseite konnte nicht gelesen werden", seminar.id, state.step, error);
+            fehler.push(this.teilfehler("Teilnehmerseite konnte nicht gelesen werden", seminar.id, sitzung.step, error));
           }
           treffer.push({
             sicherheit: detail && gleicheEmail(anfrage.email, detail.emails) ? "email" : "name",
@@ -157,12 +139,12 @@ export class AuskunftRunner {
         geprueft += 1;
       } catch (error) {
         unvollstaendig = true;
-        this.meldeFehler("Seminar konnte nicht gelesen werden", seminar.id, state.step, error);
+        fehler.push(this.teilfehler("Seminar konnte nicht gelesen werden", seminar.id, sitzung.step, error));
       }
     }
-    if (seminare.length > 0 && geprueft === 0) throw new IscBotError("FORM_CHANGED", "Kein Seminar lesbar", { step: state.step });
+    if (seminare.length > 0 && geprueft === 0) throw new IscBotError(fehler[0]?.errorCode ?? "FORM_CHANGED", "Kein Seminar lesbar", { step: fehler[0]?.step ?? sitzung.step });
     const durationMs = Date.now() - started;
     this.log.info("Abfrage abgeschlossen", { geprueft, treffer: treffer.length, unvollstaendig, durationMs });
-    return { ok: true, nurLesen: true, treffer, geprueft, unvollstaendig, blockierteZugriffe: blockiert(), durationMs };
+    return { ok: true, nurLesen: true, treffer, geprueft, unvollstaendig, ...(fehler.length > 0 ? { fehler } : {}), blockierteZugriffe: blockiert(), durationMs };
   }
 }

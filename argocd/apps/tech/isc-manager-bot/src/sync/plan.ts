@@ -1,4 +1,4 @@
-import { BotError } from "../errors.js";
+import { IscBotError } from "../basis.js";
 import { collapse, normalizeName } from "../text.js";
 import { CONTACT_LABEL, GENDER_LABEL, sameContactValue } from "./mapping.js";
 import type { AddressValues, Contact, FieldChange, Gender, IscAddress, IscState, Plan, Target } from "./types.js";
@@ -108,7 +108,7 @@ export function planUpdate(state: IscState, target: Target, membershipName: stri
 
 export function planCreate(target: Target, membershipName: string): Plan {
   if (target.gender === undefined) {
-    throw new BotError("GESCHLECHT_FEHLT", "Neue Person kann nicht angelegt werden: Anrede in SEWOBE liefert kein Geschlecht", {
+    throw new IscBotError("GESCHLECHT_FEHLT", "Neue Person kann nicht angelegt werden: Anrede in SEWOBE liefert kein Geschlecht", {
       step: "plan",
     });
   }

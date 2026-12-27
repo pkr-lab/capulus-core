@@ -1,6 +1,6 @@
 import { loadConfig } from "../src/config.js";
-import { logger } from "../src/logger.js";
-import { RunLock } from "../src/mutex.js";
+import { logger } from "../src/basis.js";
+import { RunLock } from "../src/basis.js";
 import { IscNewsRunner, launchChromium } from "../src/runner.js";
 import { validateNewsRequest } from "../src/validation.js";
 

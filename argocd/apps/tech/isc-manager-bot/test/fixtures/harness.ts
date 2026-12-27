@@ -2,7 +2,7 @@ import type http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Config } from "../../src/config.js";
 import { Logger } from "../../src/logger.js";
-import { RunLock } from "../../src/mutex.js";
+import { RunLock } from "../../src/basis.js";
 import { SyncRunner, launchChromium } from "../../src/runner.js";
 import { createServer } from "../../src/server.js";
 import { TotpSource } from "../../src/totp.js";

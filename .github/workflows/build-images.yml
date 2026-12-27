@@ -16,8 +16,9 @@ on:
       - "argocd/apps/tech/alert-caller/.dockerignore"
       - "argocd/apps/tech/alert-caller/patches/**"
       - "argocd/apps/tech/alert-caller/requirements.txt"
+      - "libs/isc-common/**"
       - "argocd/apps/tech/isc-news-bot/Dockerfile"
-      - "argocd/apps/tech/isc-news-bot/.dockerignore"
+      - "argocd/apps/tech/isc-news-bot/Dockerfile.dockerignore"
       - "argocd/apps/tech/isc-news-bot/package.json"
       - "argocd/apps/tech/isc-news-bot/package-lock.json"
       - "argocd/apps/tech/isc-news-bot/tsconfig.json"
@@ -25,7 +26,7 @@ on:
       - "argocd/apps/tech/isc-news-bot/test/**"
       - "argocd/apps/tech/isc-news-bot/scripts/**"
       - "argocd/apps/tech/isc-manager-bot/Dockerfile"
-      - "argocd/apps/tech/isc-manager-bot/.dockerignore"
+      - "argocd/apps/tech/isc-manager-bot/Dockerfile.dockerignore"
       - "argocd/apps/tech/isc-manager-bot/package.json"
       - "argocd/apps/tech/isc-manager-bot/package-lock.json"
       - "argocd/apps/tech/isc-manager-bot/tsconfig.json"
@@ -90,8 +91,9 @@ on:
       - "argocd/apps/tech/alert-caller/.dockerignore"
       - "argocd/apps/tech/alert-caller/patches/**"
       - "argocd/apps/tech/alert-caller/requirements.txt"
+      - "libs/isc-common/**"
       - "argocd/apps/tech/isc-news-bot/Dockerfile"
-      - "argocd/apps/tech/isc-news-bot/.dockerignore"
+      - "argocd/apps/tech/isc-news-bot/Dockerfile.dockerignore"
       - "argocd/apps/tech/isc-news-bot/package.json"
       - "argocd/apps/tech/isc-news-bot/package-lock.json"
       - "argocd/apps/tech/isc-news-bot/tsconfig.json"
@@ -99,7 +101,7 @@ on:
       - "argocd/apps/tech/isc-news-bot/test/**"
       - "argocd/apps/tech/isc-news-bot/scripts/**"
       - "argocd/apps/tech/isc-manager-bot/Dockerfile"
-      - "argocd/apps/tech/isc-manager-bot/.dockerignore"
+      - "argocd/apps/tech/isc-manager-bot/Dockerfile.dockerignore"
       - "argocd/apps/tech/isc-manager-bot/package.json"
       - "argocd/apps/tech/isc-manager-bot/package-lock.json"
       - "argocd/apps/tech/isc-manager-bot/tsconfig.json"
@@ -194,53 +196,57 @@ jobs:
             image: ghcr.io/pkr-lab/mdm-scep
           - app: isc-news-bot
             path: argocd/apps/tech/isc-news-bot
+            context: .
+            also: libs/isc-common
             values: argocd/apps/tech/isc-news-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-news-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-news-bot
           - app: isc-manager-bot
             path: argocd/apps/tech/isc-manager-bot
+            context: .
+            also: libs/isc-common
             values: argocd/apps/tech/isc-manager-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-manager-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-manager-bot
           - app: isc-rechnungs-bot
             path: argocd/apps/tech/isc-rechnungs-bot
-            context: argocd/apps/tech
-            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test
+            context: .
+            also: libs/isc-common
             values: argocd/apps/tech/isc-rechnungs-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-rechnungs-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-rechnungs-bot
           - app: isc-auskunft-bot
             path: argocd/apps/tech/isc-auskunft-bot
-            context: argocd/apps/tech
-            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test
+            context: .
+            also: libs/isc-common
             values: argocd/apps/tech/isc-auskunft-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-auskunft-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-auskunft-bot
           - app: isc-nachweis-bot
             path: argocd/apps/tech/isc-nachweis-bot
-            context: argocd/apps/tech
-            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test argocd/apps/tech/isc-auskunft-bot/src
+            context: .
+            also: libs/isc-common
             values: argocd/apps/tech/isc-nachweis-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-nachweis-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-nachweis-bot
           - app: isc-duplikate-bot
             path: argocd/apps/tech/isc-duplikate-bot
-            context: argocd/apps/tech
-            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test
+            context: .
+            also: libs/isc-common
             values: argocd/apps/tech/isc-duplikate-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-duplikate-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-duplikate-bot
           - app: isc-abzeichen-bot
             path: argocd/apps/tech/isc-abzeichen-bot
-            context: argocd/apps/tech
-            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test
+            context: .
+            also: libs/isc-common
             values: argocd/apps/tech/isc-abzeichen-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-abzeichen-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-abzeichen-bot
           - app: isc-anwesenheit-bot
             path: argocd/apps/tech/isc-anwesenheit-bot
-            context: argocd/apps/tech
-            also: argocd/apps/tech/isc-news-bot/src argocd/apps/tech/isc-news-bot/test
+            context: .
+            also: libs/isc-common
             values: argocd/apps/tech/isc-anwesenheit-bot/values.yaml
             dockerfile: argocd/apps/tech/isc-anwesenheit-bot/Dockerfile
             image: ghcr.io/pkr-lab/isc-anwesenheit-bot

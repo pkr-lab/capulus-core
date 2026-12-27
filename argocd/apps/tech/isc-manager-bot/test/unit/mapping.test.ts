@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BotError } from "../../src/errors.js";
+import { IscBotError } from "../../src/basis.js";
 import { mapGender, sameContactValue, toTarget } from "../../src/sync/mapping.js";
 import type { SewobePerson } from "../../src/sync/types.js";
 
@@ -89,9 +89,9 @@ test("Mapping: mehrzeilige Straße wird auf eine Zeile gebracht", () => {
 test("Mapping: fehlende Pflichtdaten ergeben SEWOBE_DATA_INVALID mit allen Gründen", () => {
   assert.throws(
     () => toTarget(sewobe({ vorname: "", geburtstag: "31.02.2020", mitgliedsnummer: "12" })),
-    (error: unknown) => error instanceof BotError && error.code === "SEWOBE_DATA_INVALID" && error.details.length === 3,
+    (error: unknown) => error instanceof IscBotError && error.code === "SEWOBE_DATA_INVALID" && error.details.length === 3,
   );
-  assert.throws(() => toTarget(sewobe({ geburtstag: "" })), BotError);
+  assert.throws(() => toTarget(sewobe({ geburtstag: "" })), IscBotError);
 });
 
 test("Kontaktvergleich: googlemail.com und gmail.com gelten als gleich, Telefon nur nach Ziffern", () => {

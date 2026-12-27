@@ -1,10 +1,10 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "isc-nachweis-bot.fullname" . }}-config
+  name: {{ include "isc.fullname" . }}-config
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "isc-nachweis-bot.labels" . | nindent 4 }}
+    {{- include "isc.labels" . | nindent 4 }}
 data:
   MODUS: {{ .Values.config.modus | quote }}
   ISC_BASE_URL: {{ .Values.config.iscBaseUrl | quote }}
@@ -17,3 +17,4 @@ data:
   STEP_TIMEOUT_MS: {{ .Values.config.stepTimeoutMs | quote }}
   LOCK_WAIT_MS: {{ .Values.config.lockWaitMs | quote }}
   MAX_BODY_BYTES: {{ .Values.config.maxBodyBytes | quote }}
+  SCREENSHOT_BEI_FEHLER: {{ .Values.config.screenshotBeiFehler | quote }}

@@ -1,0 +1,8 @@
+*
+!argocd/apps/tech/isc-news-bot/package.json
+!argocd/apps/tech/isc-news-bot/package-lock.json
+!argocd/apps/tech/isc-news-bot/tsconfig.json
+!argocd/apps/tech/isc-news-bot/src
+!argocd/apps/tech/isc-news-bot/test
+!argocd/apps/tech/isc-news-bot/scripts
+!libs/isc-common

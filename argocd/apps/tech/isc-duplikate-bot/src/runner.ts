@@ -1,17 +1,18 @@
-import type { Browser, BrowserContext, Page } from "playwright";
+import type { Page } from "playwright";
 import type { Config } from "./config.js";
 import {
   IscBotError,
-  ensureGliederung,
-  isPlaywrightTimeout,
+  OHNE_SERVICEWORKER,
+  anmelden,
+  fehlerbericht,
+  imBrowser,
   launchChromium,
-  login,
-  logoutQuietly,
-  withDeadline,
+  screenshotWenn,
   type BrowserLauncher,
   type ErrorCode,
   type Logger,
   type RunLock,
+  type Sitzung,
 } from "./basis.js";
 import { PLATZHALTER_DATUM, teileEin, type Gruppe, type Person } from "./einteilung.js";
 import { ladeDuplikate, leseVergleich, oeffneVergleich } from "./isc/lesen.js";
@@ -22,7 +23,7 @@ import { sperreSchreibzugriffe, type Freigabe } from "./waechter.js";
 
 export { launchChromium, type BrowserLauncher };
 
-type Fehlschlag = { ok: false; errorCode: ErrorCode; error: string; step: string; durationMs: number };
+type Fehlschlag = { ok: false; errorCode: ErrorCode; error: string; step: string; screenshotBase64?: string; durationMs: number };
 
 export type DuplikateResult =
   | { ok: true; gelesen: number; ignoriert: number; sicher: Gruppe[]; pruefen: Gruppe[]; durationMs: number }
@@ -198,55 +199,27 @@ export class DuplikateRunner implements DuplikateApi {
 
   private async sitzung<T extends { ok: true }>(
     freigabe: Freigabe | undefined,
-    arbeit: (page: Page, state: { step: string }, started: number) => Promise<T>,
+    arbeit: (page: Page, sitzung: Sitzung, started: number) => Promise<T>,
   ): Promise<T | Fehlschlag> {
     const started = Date.now();
-    const releaseLock = await this.lock.acquire();
-    const state = { step: "start" };
-    let browser: Browser | undefined;
-    let context: BrowserContext | undefined;
-    let page: Page | undefined;
-    try {
-      browser = await this.launch();
-      context = await browser.newContext({
-        locale: "de-DE",
-        timezoneId: "Europe/Berlin",
-        viewport: { width: 1366, height: 900 },
-        acceptDownloads: false,
-        serviceWorkers: "block",
-      });
-      page = await context.newPage();
-      page.setDefaultTimeout(this.cfg.stepTimeoutMs);
-      const offen = context;
-      const seite = page;
-      return await withDeadline(
-        (async () => {
-          state.step = "login";
-          await login(seite, this.cfg);
-          state.step = "gliederung";
-          await ensureGliederung(seite, this.cfg);
-          await sperreSchreibzugriffe(offen, this.log, freigabe);
-          return arbeit(seite, state, started);
-        })(),
-        this.cfg.laufTimeoutMs,
-      );
-    } catch (error) {
-      const errorCode: ErrorCode = error instanceof IscBotError ? error.code : isPlaywrightTimeout(error) ? "TIMEOUT" : "INTERNAL";
-      const step = (error instanceof IscBotError ? error.step : undefined) ?? state.step;
-      this.log.error("Lauf fehlgeschlagen", { step, errorCode });
-      return {
-        ok: false,
-        errorCode,
-        error: this.log.redact(error instanceof Error ? error.message : String(error)),
-        step,
-        durationMs: Date.now() - started,
-      };
-    } finally {
-      await context?.unrouteAll({ behavior: "ignoreErrors" }).catch(() => undefined);
-      await withDeadline(logoutQuietly(page), 5000).catch(() => undefined);
-      await context?.close().catch(() => undefined);
-      await browser?.close().catch(() => undefined);
-      releaseLock();
-    }
+    const lauf = await imBrowser(
+      {
+        launch: this.launch,
+        lock: this.lock,
+        timeoutMs: this.cfg.laufTimeoutMs,
+        stepTimeoutMs: this.cfg.stepTimeoutMs,
+        screenshot: screenshotWenn(this.cfg.screenshotBeiFehler),
+        kontext: OHNE_SERVICEWORKER,
+      },
+      async (sitzung) => {
+        await anmelden(sitzung, this.cfg);
+        await sperreSchreibzugriffe(sitzung.context, this.log, freigabe);
+        return arbeit(sitzung.page, sitzung, started);
+      },
+    );
+    if (lauf.ok) return lauf.wert;
+    const bericht = fehlerbericht(lauf, this.log);
+    this.log.error("Lauf fehlgeschlagen", { step: bericht.step, errorCode: bericht.errorCode });
+    return { ok: false, ...bericht, durationMs: Date.now() - started };
   }
 }

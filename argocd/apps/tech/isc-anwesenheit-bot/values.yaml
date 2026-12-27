@@ -62,6 +62,7 @@ readinessProbe:
   failureThreshold: 3
 
 config:
+  screenshotBeiFehler: "false"
   iscBaseUrl: "https://dlrg.net"
   gliederungEdv: "1002011"
   laufTimeoutMs: "150000"

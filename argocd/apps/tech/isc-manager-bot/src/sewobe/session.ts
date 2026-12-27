@@ -1,9 +1,9 @@
 import type { Locator, Page } from "playwright";
 import type { Config } from "../config.js";
-import { BotError } from "../errors.js";
+import { IscBotError } from "../basis.js";
 import type { TotpSource } from "../totp.js";
 import { SEWOBE } from "./selectors.js";
-import { clickAndSettle, waitForFirst } from "../pw.js";
+import { clickAndSettle, waitForFirst } from "../basis.js";
 
 async function readHierarchie(page: Page): Promise<string[]> {
   const select = page.locator(SEWOBE.hierarchie);
@@ -21,14 +21,14 @@ async function submitTwoFactor(page: Page, code: string, cfg: Config): Promise<v
 export async function sewobeLogin(page: Page, cfg: Config, totp: TotpSource): Promise<void> {
   const step = "sewobe-login";
   await page.goto(`${cfg.sewobeBaseUrl}/`, { waitUntil: "domcontentloaded" }).catch(() => {
-    throw new BotError("LOGIN_UNEXPECTED", "Login-Seite von SEWOBE nicht erreichbar", { step });
+    throw new IscBotError("LOGIN_UNEXPECTED", "Login-Seite von SEWOBE nicht erreichbar", { step });
   });
   const loginForm = page.locator(SEWOBE.login.form);
   const search = page.locator(SEWOBE.search);
   const twoFactor = page.locator(SEWOBE.twoFactor.input);
 
   const initial = await waitForFirst([search, loginForm], cfg.stepTimeoutMs);
-  if (initial === -1) throw new BotError("LOGIN_UNEXPECTED", "Weder Login-Formular noch Startseite von SEWOBE erkannt", { step });
+  if (initial === -1) throw new IscBotError("LOGIN_UNEXPECTED", "Weder Login-Formular noch Startseite von SEWOBE erkannt", { step });
   if (initial === 1) {
     await page.locator(SEWOBE.login.user).fill(cfg.sewobeUsername, { timeout: cfg.stepTimeoutMs });
     await page.locator(SEWOBE.login.pass).fill(cfg.sewobePassword, { timeout: cfg.stepTimeoutMs });
@@ -37,8 +37,8 @@ export async function sewobeLogin(page: Page, cfg: Config, totp: TotpSource): Pr
     );
 
     const afterPassword = await waitForFirst([search, twoFactor, loginForm], cfg.stepTimeoutMs);
-    if (afterPassword === -1) throw new BotError("LOGIN_UNEXPECTED", "Nach der Anmeldung bei SEWOBE unerwartete Seite", { step });
-    if (afterPassword === 2) throw new BotError("LOGIN_FAILED", "Anmeldung bei SEWOBE abgelehnt: Login-Formular ist weiterhin sichtbar", { step });
+    if (afterPassword === -1) throw new IscBotError("LOGIN_UNEXPECTED", "Nach der Anmeldung bei SEWOBE unerwartete Seite", { step });
+    if (afterPassword === 2) throw new IscBotError("LOGIN_FAILED", "Anmeldung bei SEWOBE abgelehnt: Login-Formular ist weiterhin sichtbar", { step });
     if (afterPassword === 1) {
       await submitTwoFactor(page, await totp.next(), cfg);
       let after = await waitForFirst([search, twoFactor, loginForm], cfg.stepTimeoutMs);
@@ -47,14 +47,14 @@ export async function sewobeLogin(page: Page, cfg: Config, totp: TotpSource): Pr
         after = await waitForFirst([search, twoFactor, loginForm], cfg.stepTimeoutMs);
       }
       if (after !== 0) {
-        throw new BotError("TOTP_FAILED", "SEWOBE hat den Anmeldecode abgelehnt (auch beim zweiten Versuch)", { step });
+        throw new IscBotError("TOTP_FAILED", "SEWOBE hat den Anmeldecode abgelehnt (auch beim zweiten Versuch)", { step });
       }
     }
   }
 
   const options = await readHierarchie(page);
   if (options.length > 0 && !options.some((text) => text.includes(cfg.gliederungEdv))) {
-    throw new BotError("WRONG_GLIEDERUNG", `Gliederung ${cfg.gliederungEdv} ist in SEWOBE nicht auswählbar`, { step });
+    throw new IscBotError("WRONG_GLIEDERUNG", `Gliederung ${cfg.gliederungEdv} ist in SEWOBE nicht auswählbar`, { step });
   }
 }
 

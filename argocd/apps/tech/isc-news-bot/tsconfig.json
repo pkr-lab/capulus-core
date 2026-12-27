@@ -12,9 +12,12 @@
     "forceConsistentCasingInFileNames": true,
     "sourceMap": false,
     "declaration": false,
-    "rootDir": ".",
+    "rootDir": "../../../..",
     "outDir": "dist",
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "playwright": ["./node_modules/playwright/index.d.ts"]
+    }
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
 }

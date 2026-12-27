@@ -1,4 +1,4 @@
-import { BotError } from "../errors.js";
+import { IscBotError } from "../basis.js";
 import type { Plan, SewobePerson, Target } from "./types.js";
 import { planCreate } from "./plan.js";
 import { toTarget } from "./mapping.js";
@@ -47,7 +47,7 @@ export function nextFreeNumber(used: ReadonlySet<string>, prefix: string, from: 
     const candidate = `${prefix}${String(index).padStart(6, "0")}`;
     if (!used.has(candidate)) return candidate;
   }
-  throw new BotError("KEINE_NUMMER_FREI", "Im konfigurierten Nummernbereich ist keine Nummer frei", {
+  throw new IscBotError("KEINE_NUMMER_FREI", "Im konfigurierten Nummernbereich ist keine Nummer frei", {
     step: "nummer",
   });
 }

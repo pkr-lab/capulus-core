@@ -1,10 +1,10 @@
 import type { Page } from "playwright";
 import type { Config } from "../config.js";
-import { IscBotError } from "../errors.js";
+import { IscBotError } from "../basis.js";
 import type { DecodedImage } from "../images.js";
 import type { ParsedNews } from "../validation.js";
 import { SEL } from "./selectors.js";
-import { requireAttached, requireVisible } from "./helpers.js";
+import { requireAttached, requireVisible } from "../basis.js";
 
 export type UploadedImage = { fileName: string; ok: true; messages: string[] };
 

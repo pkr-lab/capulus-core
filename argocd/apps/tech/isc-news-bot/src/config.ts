@@ -1,4 +1,4 @@
-import { ConfigError } from "./errors.js";
+import { ConfigError, intFromEnv, requiredFromEnv, boolFromEnv } from "./basis.js";
 
 export type Mode = "draft" | "publish";
 
@@ -18,6 +18,7 @@ export type Config = {
   maxBodyBytes: number;
   stepTimeoutMs: number;
   lockWaitMs: number;
+  screenshotBeiFehler?: boolean;
 };
 
 const DEFAULTS = {
@@ -34,24 +35,6 @@ const DEFAULTS = {
   stepTimeoutMs: 30_000,
   lockWaitMs: 60_000,
 };
-
-export function intFromEnv(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number): number {
-  const raw = env[name];
-  if (raw === undefined || raw.trim() === "") return fallback;
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < min) {
-    throw new ConfigError(`${name} muss eine ganze Zahl >= ${min} sein: ${raw}`);
-  }
-  return value;
-}
-
-export function requiredFromEnv(env: NodeJS.ProcessEnv, name: string): string {
-  const value = env[name];
-  if (!value || value.trim() === "") {
-    throw new ConfigError(`Pflicht-Umgebungsvariable fehlt: ${name}`);
-  }
-  return value;
-}
 
 function parseMode(raw: string | undefined, fallback: Mode): Mode {
   if (raw === undefined || raw.trim() === "") return fallback;
@@ -84,5 +67,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     maxBodyBytes: intFromEnv(env, "MAX_BODY_BYTES", DEFAULTS.maxBodyBytes, 1),
     stepTimeoutMs: intFromEnv(env, "STEP_TIMEOUT_MS", DEFAULTS.stepTimeoutMs, 1000),
     lockWaitMs: intFromEnv(env, "LOCK_WAIT_MS", DEFAULTS.lockWaitMs, 0),
+    screenshotBeiFehler: boolFromEnv(env, "SCREENSHOT_BEI_FEHLER", false),
   };
 }

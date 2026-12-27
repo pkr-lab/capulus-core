@@ -1,9 +1,9 @@
 import type { Page } from "playwright";
 import type { Config } from "../config.js";
-import { IscBotError, ValidationError } from "../errors.js";
+import { IscBotError, ValidationError } from "../basis.js";
 import { TYPE_BY_NAME, type ParsedNews } from "../validation.js";
 import { SEL, createUrl } from "./selectors.js";
-import { fillField, requireAttached, requireVisible, selectOptionValue } from "./helpers.js";
+import { fillField, requireAttached, requireVisible, selectOptionValue } from "../basis.js";
 import type { CategoryOption } from "../categories.js";
 
 export function normalizeHtml(value: string): string {

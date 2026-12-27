@@ -1,0 +1,6 @@
+---
+apiVersion: v2
+name: isc-chart
+description: Gemeinsame Vorlagen für die ISC-Bots.
+type: library
+version: 0.1.0

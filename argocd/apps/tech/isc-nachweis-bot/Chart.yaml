@@ -14,3 +14,7 @@ keywords:
   - rpa
 maintainers:
   - name: home-server-admin
+dependencies:
+  - name: isc-chart
+    version: 0.1.0
+    repository: file://../../../../libs/isc-chart

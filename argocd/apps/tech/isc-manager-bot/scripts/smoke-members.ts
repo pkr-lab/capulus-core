@@ -1,6 +1,6 @@
 import { loadConfig } from "../src/config.js";
 import { logger } from "../src/logger.js";
-import { RunLock } from "../src/mutex.js";
+import { RunLock } from "../src/basis.js";
 import { SyncRunner, launchChromium } from "../src/runner.js";
 import { TotpSource } from "../src/totp.js";
 import { validateNewMembersRequest } from "../src/validation.js";

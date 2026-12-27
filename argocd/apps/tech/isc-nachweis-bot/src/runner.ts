@@ -1,27 +1,29 @@
-import type { Browser, BrowserContext, Page } from "playwright";
+import type { Page } from "playwright";
 import type { Config, Modus } from "./config.js";
 import {
-  IscBotError,
-  ensureGliederung,
-  isPlaywrightTimeout,
+  OHNE_SERVICEWORKER,
+  anmelden,
+  errorCodeOf,
+  fehlerbericht,
+  imBrowser,
   ladeSeminare,
   ladeZeilen,
-  login,
-  logoutQuietly,
+  meldung,
   passtName,
-  withDeadline,
+  screenshotWenn,
   type BrowserLauncher,
   type ErrorCode,
   type Logger,
   type RunLock,
   type Seminar,
+  type Sitzung,
 } from "./basis.js";
 import { beurteile, type Anmeldung, type Urteil } from "./entscheidung.js";
 import { hakeAb, ladeStand } from "./isc.js";
 import { sperre } from "./schreibschutz.js";
 
 export type Status = "geprueft" | "seminar_unbekannt" | "nicht_gefunden" | "mehrdeutig" | "fehler";
-export type Ergebnis = { seminar: string; person: string; status: Status; voraussetzungen: Urteil[] };
+export type Ergebnis = { seminar: string; person: string; status: Status; voraussetzungen: Urteil[]; errorCode?: ErrorCode; step?: string };
 
 export type NachweisResult = {
   ok: boolean;
@@ -30,6 +32,7 @@ export type NachweisResult = {
   errorCode?: ErrorCode;
   step?: string;
   error?: string;
+  screenshotBase64?: string;
   durationMs: number;
 };
 
@@ -47,8 +50,6 @@ export class NachweisRunner {
 
   async pruefe(anmeldungen: Anmeldung[]): Promise<NachweisResult> {
     const started = Date.now();
-    const release = await this.lock.acquire();
-    const state = { step: "start" };
     const ergebnisse: Ergebnis[] = [];
     const fertig = (rest: Partial<NachweisResult>): NachweisResult => ({
       ok: true,
@@ -57,56 +58,38 @@ export class NachweisRunner {
       durationMs: Date.now() - started,
       ...rest,
     });
-    let browser: Browser | undefined;
-    let context: BrowserContext | undefined;
-    let page: Page | undefined;
-    try {
-      browser = await this.launch();
-      context = await browser.newContext({
-        locale: "de-DE",
-        timezoneId: "Europe/Berlin",
-        viewport: { width: 1366, height: 900 },
-        acceptDownloads: false,
-        serviceWorkers: "block",
-      });
-      page = await context.newPage();
-      page.setDefaultTimeout(this.cfg.stepTimeoutMs);
-      await withDeadline(this.durchlauf(context, page, anmeldungen, ergebnisse, state), this.cfg.abfrageTimeoutMs);
-      this.log.info("Prüfung abgeschlossen", { modus: this.cfg.modus, anmeldungen: ergebnisse.length });
-      return fertig({});
-    } catch (error) {
-      const errorCode: ErrorCode = error instanceof IscBotError ? error.code : isPlaywrightTimeout(error) ? "TIMEOUT" : "INTERNAL";
-      const step = (error instanceof IscBotError ? error.step : undefined) ?? state.step;
-      this.log.error("Prüfung fehlgeschlagen", { errorCode, step });
-      return fertig({ ok: false, errorCode, step, error: this.meldung(error) });
-    } finally {
-      await context?.unrouteAll({ behavior: "ignoreErrors" }).catch(() => undefined);
-      await withDeadline(logoutQuietly(page), 5000).catch(() => undefined);
-      await context?.close().catch(() => undefined);
-      await browser?.close().catch(() => undefined);
-      release();
+    const lauf = await imBrowser(
+      {
+        launch: this.launch,
+        lock: this.lock,
+        timeoutMs: this.cfg.abfrageTimeoutMs,
+        stepTimeoutMs: this.cfg.stepTimeoutMs,
+        screenshot: screenshotWenn(this.cfg.screenshotBeiFehler),
+        kontext: OHNE_SERVICEWORKER,
+      },
+      (sitzung) => this.durchlauf(sitzung, anmeldungen, ergebnisse),
+    );
+    if (!lauf.ok) {
+      const bericht = fehlerbericht(lauf, this.log);
+      this.log.error("Prüfung fehlgeschlagen", { errorCode: bericht.errorCode, step: bericht.step });
+      return fertig({ ok: false, ...bericht });
     }
+    this.log.info("Prüfung abgeschlossen", { modus: this.cfg.modus, anmeldungen: ergebnisse.length });
+    const gescheitert = ergebnisse.filter((e) => e.status === "fehler");
+    const erster = gescheitert[0];
+    if (erster && gescheitert.length === ergebnisse.length) {
+      return fertig({ ok: false, errorCode: erster.errorCode ?? "INTERNAL", step: erster.step ?? "anmeldung", error: "Keine Anmeldung konnte geprüft werden" });
+    }
+    return fertig({});
   }
 
-  private meldung(error: unknown): string {
-    return this.log.redact(error instanceof Error ? error.message.split("\n")[0]! : String(error));
-  }
-
-  private async durchlauf(
-    context: BrowserContext,
-    page: Page,
-    anmeldungen: Anmeldung[],
-    ergebnisse: Ergebnis[],
-    state: { step: string },
-  ): Promise<void> {
-    state.step = "login";
-    await login(page, this.cfg);
-    state.step = "gliederung";
-    await ensureGliederung(page, this.cfg);
+  private async durchlauf(sitzung: Sitzung, anmeldungen: Anmeldung[], ergebnisse: Ergebnis[]): Promise<void> {
+    const { context, page } = sitzung;
+    await anmelden(sitzung, this.cfg);
     const freigegeben = new Set<string>();
     await sperre(context, this.log, freigegeben);
 
-    state.step = "seminare";
+    sitzung.step = "seminare";
     const jahre = [...new Set(anmeldungen.map((a) => Number(a.seminar.slice(0, 4))))];
     const seminare = await ladeSeminare(page, this.cfg, jahre);
 
@@ -119,10 +102,12 @@ export class NachweisRunner {
       };
       ergebnisse.push(ergebnis);
       try {
-        state.step = "anmeldung";
+        sitzung.step = "anmeldung";
         await this.bearbeite(page, anmeldung, seminare, freigegeben, ergebnis);
       } catch (error) {
-        this.log.error("Anmeldung konnte nicht bearbeitet werden", { seminar: anmeldung.seminar, meldung: this.meldung(error) });
+        ergebnis.errorCode = errorCodeOf(error);
+        ergebnis.step = sitzung.step;
+        this.log.error("Anmeldung konnte nicht bearbeitet werden", { seminar: anmeldung.seminar, errorCode: ergebnis.errorCode, meldung: meldung(error, this.log) });
       } finally {
         freigegeben.clear();
       }
@@ -162,7 +147,13 @@ export class NachweisRunner {
     freigegeben.add(anmNr);
     for (const urteil of faellig) {
       urteil.aktion = "fehlgeschlagen";
-      if (await hakeAb(page, seminar.id, anmNr, urteil.id).catch(() => false)) urteil.aktion = "markiert";
+      try {
+        if (await hakeAb(page, seminar.id, anmNr, urteil.id)) urteil.aktion = "markiert";
+        else urteil.grund += "; ISC hat das Abhaken abgelehnt";
+      } catch (error) {
+        urteil.grund += `; Abhaken fehlgeschlagen (${errorCodeOf(error)})`;
+        this.log.error("Abhaken fehlgeschlagen", { errorCode: errorCodeOf(error), meldung: meldung(error, this.log) });
+      }
     }
     const danach = await ladeStand(page, this.cfg, seminar.id, anmNr);
     for (const urteil of faellig.filter((u) => u.aktion === "markiert")) {

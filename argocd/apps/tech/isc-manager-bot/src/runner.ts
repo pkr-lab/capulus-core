@@ -1,9 +1,21 @@
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import type { BrowserContext, Page } from "playwright";
 import type { Config } from "./config.js";
-import { BotError, type ErrorCode } from "./errors.js";
+import {
+  CONTEXT_OPTIONS,
+  IscBotError,
+  errorCodeOf,
+  imBrowser,
+  isPlaywrightTimeout,
+  launchChromium,
+  screenshotWenn,
+  withDeadline,
+  type BrowserLauncher,
+  type ErrorCode,
+  type Lauf,
+  type RunLock,
+  type Sitzung,
+} from "./basis.js";
 import type { Logger } from "./logger.js";
-import { RunLock } from "./mutex.js";
-import { isPlaywrightTimeout } from "./pw.js";
 import { scrubMessage } from "./text.js";
 import { TotpSource } from "./totp.js";
 import type { ParsedNewMembers, ParsedNewPersons, ParsedSync } from "./validation.js";
@@ -32,10 +44,7 @@ import { toTarget } from "./sync/mapping.js";
 import { planCreate, planUpdate } from "./sync/plan.js";
 import type { FieldChange, Plan, SyncOutcome, Target } from "./sync/types.js";
 
-export type BrowserLauncher = () => Promise<Browser>;
-
-export const launchChromium: BrowserLauncher = () =>
-  chromium.launch({ headless: true, chromiumSandbox: false, args: ["--disable-dev-shm-usage"] });
+export { launchChromium, type BrowserLauncher };
 
 export type SyncResult = {
   ok: boolean;
@@ -49,6 +58,7 @@ export type SyncResult = {
   step?: string;
   error?: string;
   details?: string[];
+  screenshotBase64?: string;
   durationMs: number;
 };
 
@@ -76,6 +86,7 @@ export type NewMembersResult = {
   step?: string;
   error?: string;
   details?: string[];
+  screenshotBase64?: string;
   durationMs: number;
 };
 
@@ -101,6 +112,7 @@ export type NewPersonsResult = {
   step?: string;
   error?: string;
   details?: string[];
+  screenshotBase64?: string;
   durationMs: number;
 };
 
@@ -125,22 +137,8 @@ type Outcome = {
   reason?: string;
 };
 
-function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new BotError("TIMEOUT", `Gesamt-Timeout von ${ms} ms überschritten`)), ms);
-  });
-  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
-}
-
-function errorCodeOf(error: unknown): ErrorCode {
-  if (error instanceof BotError) return error.code;
-  if (isPlaywrightTimeout(error)) return "TIMEOUT";
-  return "INTERNAL";
-}
-
 function safeMessage(error: unknown, step: string): string {
-  if (error instanceof BotError) return scrubMessage(error.message);
+  if (error instanceof IscBotError) return scrubMessage(error.message);
   if (isPlaywrightTimeout(error)) return `Zeitüberschreitung im Schritt ${step}`;
   const name = error instanceof Error ? error.name : "unbekannt";
   return `Unerwarteter Fehler im Schritt ${step} (${name})`;
@@ -157,59 +155,37 @@ export class SyncRunner {
 
   async sync(request: ParsedSync): Promise<SyncResult> {
     const started = Date.now();
-    const releaseLock = await this.lock.acquire();
     const state = { step: "start" };
-    let browser: Browser | undefined;
-    let iscContext: BrowserContext | undefined;
     let sewobeContext: BrowserContext | undefined;
     let sessions: Sessions | undefined;
-    try {
-      browser = await this.launch();
-      const options = { locale: "de-DE", timezoneId: "Europe/Berlin", viewport: { width: 1366, height: 900 }, acceptDownloads: false };
-      iscContext = await browser.newContext(options);
-      sewobeContext = await browser.newContext(options);
-      sessions = { isc: await iscContext.newPage(), sewobe: await sewobeContext.newPage() };
-      sessions.isc.setDefaultTimeout(this.cfg.stepTimeoutMs);
-      sessions.sewobe.setDefaultTimeout(this.cfg.stepTimeoutMs);
-      const outcome = await withDeadline(this.run(sessions, request, state), this.cfg.syncTimeoutMs);
-      return this.success(outcome, request, started);
-    } catch (error) {
-      return this.failure(error, state.step, request, started);
-    } finally {
-      await this.cleanup(sessions?.isc, sessions?.sewobe, iscContext, sewobeContext, browser);
-      releaseLock();
-    }
+    const lauf = await imBrowser(
+      {
+        ...this.optionen(this.cfg.syncTimeoutMs),
+        abmelden: async () => {
+          await this.abmelden(sessions?.isc, sessions?.sewobe);
+          if (sewobeContext) await withDeadline(sewobeContext.close(), CLOSE_TIMEOUT_MS);
+        },
+      },
+      async (sitzung) => {
+        sewobeContext = await sitzung.browser.newContext(CONTEXT_OPTIONS);
+        sessions = { isc: sitzung.page, sewobe: await sewobeContext.newPage() };
+        sessions.sewobe.setDefaultTimeout(this.cfg.stepTimeoutMs);
+        return this.run(sessions, request, this.verfolge(state, sitzung, sessions));
+      },
+    );
+    return lauf.ok ? this.success(lauf.wert, request, started) : this.failure(lauf, state.step, request, started);
   }
 
   async newMembers(request: ParsedNewMembers): Promise<NewMembersResult> {
     const started = Date.now();
-    const releaseLock = await this.lock.acquire();
     const state = { step: "start" };
-    let browser: Browser | undefined;
-    let context: BrowserContext | undefined;
-    let page: Page | undefined;
-    try {
-      browser = await this.launch();
-      context = await browser.newContext({ locale: "de-DE", timezoneId: "Europe/Berlin", viewport: { width: 1366, height: 900 }, acceptDownloads: false });
-      page = await context.newPage();
-      page.setDefaultTimeout(this.cfg.stepTimeoutMs);
-      const members = await withDeadline(this.probeNumbers(page, request, state), this.cfg.membersTimeoutMs);
-      const durationMs = Date.now() - started;
-      const highest = members.list.reduce((max, member) => (member.number > max ? member.number : max), request.after);
-      this.log.info("Mitgliedsnummern geprüft", { checked: members.checked, foundCount: members.list.length, durationMs });
-      return {
-        ok: true,
-        after: request.after,
-        highest,
-        found: members.list.length > 0,
-        members: members.list,
-        checked: members.checked,
-        probes: members.probes,
-        durationMs,
-      };
-    } catch (error) {
-      const durationMs = Date.now() - started;
-      const info = this.describeError(error, state.step);
+    const lauf = await imBrowser(
+      { ...this.optionen(this.cfg.membersTimeoutMs), abmelden: ({ page }) => this.abmelden(undefined, page) },
+      (sitzung) => this.probeNumbers(sitzung.page, request, state),
+    );
+    const durationMs = Date.now() - started;
+    if (!lauf.ok) {
+      const info = this.describeError(lauf.fehler, state.step);
       this.log.error("Prüfung auf neue Mitglieder fehlgeschlagen", { errorCode: info.code, step: info.step, durationMs });
       return {
         ok: false,
@@ -219,58 +195,78 @@ export class SyncRunner {
         members: [],
         checked: 0,
         probes: [],
-        errorCode: info.code,
-        step: info.step,
-        error: info.message,
-        ...(info.details.length > 0 ? { details: info.details } : {}),
+        ...this.fehlerFelder(info, lauf),
         durationMs,
       };
-    } finally {
-      await this.cleanup(undefined, page, undefined, context, browser);
-      releaseLock();
     }
+    const members = lauf.wert;
+    const highest = members.list.reduce((max, member) => (member.number > max ? member.number : max), request.after);
+    this.log.info("Mitgliedsnummern geprüft", { checked: members.checked, foundCount: members.list.length, durationMs });
+    return {
+      ok: true,
+      after: request.after,
+      highest,
+      found: members.list.length > 0,
+      members: members.list,
+      checked: members.checked,
+      probes: members.probes,
+      durationMs,
+    };
   }
 
   async newPersons(request: ParsedNewPersons): Promise<NewPersonsResult> {
     const started = Date.now();
-    const releaseLock = await this.lock.acquire();
     const state = { step: "start" };
-    let browser: Browser | undefined;
-    let context: BrowserContext | undefined;
-    let page: Page | undefined;
     const ergebnisse: NewPersonResult[] = [];
-    try {
-      browser = await this.launch();
-      context = await browser.newContext({ locale: "de-DE", timezoneId: "Europe/Berlin", viewport: { width: 1366, height: 900 }, acceptDownloads: false });
-      page = await context.newPage();
-      page.setDefaultTimeout(this.cfg.stepTimeoutMs);
-      await withDeadline(this.createNewPersons(page, request, state, ergebnisse), this.cfg.membersTimeoutMs);
-      const durationMs = Date.now() - started;
-      this.log.info("Personen verarbeitet", {
-        dryRun: request.dryRun,
-        count: ergebnisse.length,
-        createdCount: ergebnisse.filter((entry) => entry.status === "angelegt").length,
-        durationMs,
-      });
-      return { ok: true, dryRun: request.dryRun, ergebnisse, durationMs };
-    } catch (error) {
-      const durationMs = Date.now() - started;
-      const info = this.describeError(error, state.step);
+    const lauf = await imBrowser(
+      { ...this.optionen(this.cfg.membersTimeoutMs), abmelden: ({ page }) => this.abmelden(page, undefined) },
+      (sitzung) => this.createNewPersons(sitzung.page, request, state, ergebnisse),
+    );
+    const durationMs = Date.now() - started;
+    if (!lauf.ok) {
+      const info = this.describeError(lauf.fehler, state.step);
       this.log.error("Personen anlegen fehlgeschlagen", { errorCode: info.code, step: info.step, durationMs });
-      return {
-        ok: false,
-        dryRun: request.dryRun,
-        ergebnisse,
-        errorCode: info.code,
-        step: info.step,
-        error: info.message,
-        ...(info.details.length > 0 ? { details: info.details } : {}),
-        durationMs,
-      };
-    } finally {
-      await this.cleanup(page, undefined, context, undefined, browser);
-      releaseLock();
+      return { ok: false, dryRun: request.dryRun, ergebnisse, ...this.fehlerFelder(info, lauf), durationMs };
     }
+    this.log.info("Personen verarbeitet", {
+      dryRun: request.dryRun,
+      count: ergebnisse.length,
+      createdCount: ergebnisse.filter((entry) => entry.status === "angelegt").length,
+      durationMs,
+    });
+    return { ok: true, dryRun: request.dryRun, ergebnisse, durationMs };
+  }
+
+  private optionen(timeoutMs: number) {
+    return {
+      launch: this.launch,
+      lock: this.lock,
+      timeoutMs,
+      stepTimeoutMs: this.cfg.stepTimeoutMs,
+      screenshot: screenshotWenn(this.cfg.screenshotBeiFehler),
+    };
+  }
+
+  private verfolge(state: { step: string }, sitzung: Sitzung, sessions: Sessions): { step: string } {
+    return {
+      get step() {
+        return state.step;
+      },
+      set step(wert: string) {
+        state.step = wert;
+        sitzung.page = wert.startsWith("sewobe") ? sessions.sewobe : sessions.isc;
+      },
+    };
+  }
+
+  private fehlerFelder(info: ReturnType<SyncRunner["describeError"]>, lauf: { screenshotBase64?: string }) {
+    return {
+      errorCode: info.code,
+      step: info.step,
+      error: info.message,
+      ...(info.details.length > 0 ? { details: info.details } : {}),
+      ...(lauf.screenshotBase64 ? { screenshotBase64: lauf.screenshotBase64 } : {}),
+    };
   }
 
   private async createNewPersons(page: Page, request: ParsedNewPersons, state: { step: string }, results: NewPersonResult[]): Promise<void> {
@@ -472,7 +468,7 @@ export class SyncRunner {
   }
 
   private describeError(error: unknown, runStep: string): { code: ErrorCode; step: string; message: string; details: string[] } {
-    const botError = error instanceof BotError ? error : undefined;
+    const botError = error instanceof IscBotError ? error : undefined;
     const step = botError?.step ?? runStep;
     return {
       code: errorCodeOf(error),
@@ -482,35 +478,23 @@ export class SyncRunner {
     };
   }
 
-  private failure(error: unknown, runStep: string, request: ParsedSync, started: number): SyncResult {
+  private failure(lauf: Extract<Lauf<unknown>, { ok: false }>, runStep: string, request: ParsedSync, started: number): SyncResult {
     const durationMs = Date.now() - started;
-    const info = this.describeError(error, runStep);
+    const info = this.describeError(lauf.fehler, runStep);
     this.log.error("Abgleich fehlgeschlagen", { errorCode: info.code, step: info.step, dryRun: request.dryRun, durationMs });
     return {
       ok: false,
       result: "error",
       dryRun: request.dryRun,
-      errorCode: info.code,
-      step: info.step,
-      error: info.message,
+      ...this.fehlerFelder(info, lauf),
       reason: info.message,
-      ...(info.details.length > 0 ? { details: info.details } : {}),
       durationMs,
     };
   }
 
-  private async cleanup(
-    iscPage: Page | undefined,
-    sewobePage: Page | undefined,
-    iscContext: BrowserContext | undefined,
-    sewobeContext: BrowserContext | undefined,
-    browser: Browser | undefined,
-  ): Promise<void> {
+  private async abmelden(iscPage: Page | undefined, sewobePage: Page | undefined): Promise<void> {
     await withDeadline(iscLogoutQuietly(iscPage), 8000).catch(() => undefined);
     await withDeadline(sewobeLogoutQuietly(sewobePage, this.cfg.sewobeBaseUrl), 15_000).catch(() => undefined);
-    if (iscContext) await withDeadline(iscContext.close(), CLOSE_TIMEOUT_MS).catch(() => undefined);
-    if (sewobeContext) await withDeadline(sewobeContext.close(), CLOSE_TIMEOUT_MS).catch(() => undefined);
-    if (browser) await withDeadline(browser.close(), CLOSE_TIMEOUT_MS).catch(() => undefined);
   }
 }
 

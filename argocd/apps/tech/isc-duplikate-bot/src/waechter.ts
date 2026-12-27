@@ -1,5 +1,5 @@
 import type { BrowserContext } from "playwright";
-import type { Logger } from "./basis.js";
+import { sperreAnfragen, type Logger } from "./basis.js";
 
 export type Freigabe = { original: string; duplikat: string; platzhalter: Set<string> };
 
@@ -62,10 +62,5 @@ export function istErlaubt(methode: string, url: string, body: string | null, fr
 }
 
 export async function sperreSchreibzugriffe(context: BrowserContext, log: Logger, freigabe?: Freigabe): Promise<void> {
-  await context.route("**/*", async (route) => {
-    const request = route.request();
-    if (istErlaubt(request.method(), request.url(), request.postData(), freigabe)) return route.continue();
-    log.info("Zugriff blockiert", { method: request.method(), path: new URL(request.url()).pathname });
-    return route.abort("blockedbyclient");
-  });
+  await sperreAnfragen(context, log, (methode, url, body) => istErlaubt(methode, url, body, freigabe));
 }

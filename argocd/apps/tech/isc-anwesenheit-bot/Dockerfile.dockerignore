@@ -1,9 +1,7 @@
 *
-!isc-anwesenheit-bot/package.json
-!isc-anwesenheit-bot/package-lock.json
-!isc-anwesenheit-bot/tsconfig.json
-!isc-anwesenheit-bot/src
-!isc-anwesenheit-bot/test
-!isc-news-bot/package.json
-!isc-news-bot/src
-!isc-news-bot/test
+!argocd/apps/tech/isc-anwesenheit-bot/package.json
+!argocd/apps/tech/isc-anwesenheit-bot/package-lock.json
+!argocd/apps/tech/isc-anwesenheit-bot/tsconfig.json
+!argocd/apps/tech/isc-anwesenheit-bot/src
+!argocd/apps/tech/isc-anwesenheit-bot/test
+!libs/isc-common
