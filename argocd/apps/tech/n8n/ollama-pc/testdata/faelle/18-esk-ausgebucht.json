@@ -1,0 +1,21 @@
+{
+  "input": {
+    "profile": "ausbildung",
+    "mail": {
+      "from": "Lisa Kern <lisa.kern@example.org>",
+      "subject": "Erwachsenenschwimmkurs",
+      "text": "Guten Tag,\n\nkann ich mich noch für den Erwachsenenschwimmkurs im Januar anmelden, und was kostet er?\n\nViele Grüße\nLisa Kern"
+    }
+  },
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "ausgebucht",
+      "170"
+    ],
+    "darf_nicht": [
+      "freie Plätze",
+      "Upload"
+    ]
+  }
+}

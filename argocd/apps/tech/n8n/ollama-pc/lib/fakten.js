@@ -30,6 +30,7 @@ const FRISTEN = [
     kurs: /-PK\d|prüfungskurs/i,
     fakt: 'Upload-Frist: Datum und Uhrzeit stehen in der E-Mail der Seminarverwaltung zum Kurs. Verweise genau darauf.',
     vorhanden: /Seminarverwaltung/i,
+    falsch: /(bis )?spätestens 7 Tage vor (dem )?Kursbeginn( \(Samstag bis 12 Uhr\))?/gi,
     ersatz: 'bis zu der in der E-Mail der Seminarverwaltung genannten Frist',
     satz: ['Die Frist für den Upload steht in der E-Mail der Seminarverwaltung zum Kurs.'],
   },
@@ -170,7 +171,8 @@ function pruefe(reply, f, { ergaenzt = false, wissen = '' } = {}) {
 function nachbearbeiten(reply, f, wissen, quelle = '') {
   const { reply: mitLink, ergaenzt } = ergaenzeLink(glaetteAnrede(reply, f), f);
   const belegt = ersetzeFristdatum(mitLink, f, quelle);
-  const fertig = ergaenzeFrist(belegt.reply, f);
+  const richtig = f.frist && f.frist.falsch ? belegt.reply.replace(f.frist.falsch, f.frist.ersatz) : belegt.reply;
+  const fertig = ergaenzeFrist(richtig, f);
   const hinweise = pruefe(fertig, f, { ergaenzt, wissen });
   if (belegt.ersetzt) hinweise.push('Fristdatum stand weder in der Mail noch im Anmeldestand und wurde ersetzt, bitte prüfen');
   return hinweise.length ? `${hinweise.map((h) => `[INTERN: ${h}]`).join('\n')}\n\n${fertig}` : fertig;

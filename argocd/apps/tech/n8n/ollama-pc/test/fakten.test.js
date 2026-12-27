@@ -89,3 +89,10 @@ test('erfundenes Fristdatum wird ersetzt und gemeldet, belegtes bleibt', () => {
   assert.match(neu, /^\[INTERN: Fristdatum/);
   assert.equal(nachbearbeiten(satz, f, '', 'Frist laut Mail: 14.01.2027'), satz);
 });
+
+test('Prüfungskurs: die Crashkurs-Frist wird durch den Verweis auf die Seminarverwaltung ersetzt', () => {
+  const f = ermittle(faelle.find((x) => x.name.startsWith('12-')).input);
+  const neu = nachbearbeiten('Alles muss spätestens 7 Tage vor Kursbeginn (Samstag bis 12 Uhr) hochgeladen sein.\n[KURSLINK: 2027-PK01]', f, '');
+  assert.match(neu, /Alles muss bis zu der in der E-Mail der Seminarverwaltung genannten Frist hochgeladen sein\./);
+  assert.doesNotMatch(neu, /7 Tage/);
+});
