@@ -19,3 +19,5 @@
 | Anlandbringen | ja | in kombinierter Übung |
 | HLW | 3 min | 3 min (in kombinierter Übung) |
 | Erste-Hilfe-Nachweis | im Crashkurs Andernach verlangt | Pflicht laut Prüfungsordnung |
+
+Eine nicht bestandene Teilprüfung kann meist nachgeholt werden. Nicht fest zusagen.

@@ -19,7 +19,9 @@ Es gibt **zwei verschiedene Wartelisten**. Verwechsle sie nie.
 ## Was die KI bei der Kurs-Warteliste sagen darf
 - Die Person steht auf der Warteliste, nur wenn sie das selbst schreibt oder der geprüfte Anmeldestand „Status der Anmeldung: Warteliste“ nennt, sonst neutral formulieren und `[BITTE PRÜFEN: Anmeldestatus – regulärer Platz oder Warteliste?]`.
 - Nachrücken wird per E-Mail mitgeteilt. Unterlagen kann die Person schon vorher über den Upload-Link hochladen, ein Platz ist damit nicht zugesagt.
+- Fragt jemand, ob sich die Warteliste lohnt: ja, denn oft wird kurzfristig abgesagt.
 - Vorbereiten ist möglich: E-Learning abschließen und Zertifikat sichern (ILIAS-Konto nur ca. 3–4 Monate), gültigen Erste-Hilfe-Nachweis bereithalten, Endgerät mitbringen.
+
 
 ## Was die KI bei keiner Warteliste zusagen darf
 - Keinen Platz zusagen, keine Chance aufs Nachrücken einschätzen („Das klappt bestimmt“), keine Listenposition nennen (`[BITTE ERGÄNZEN]` oder Verweis auf die zuständige Adresse aus der Tabelle oben).
