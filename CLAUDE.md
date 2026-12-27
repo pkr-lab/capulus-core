@@ -80,6 +80,7 @@ pip install -q pyyaml && python3 scripts/check-token-register.py    # ops/token-
 
 Falls installierbar (`pip install yamllint`, Helm, kubeconform): `make lint` sowie
 `helm template argocd/apps/<cluster>/<app> | kubeconform -strict -ignore-missing-schemas -summary`.
+Hat das Chart `dependencies` (ISC-Bots: `libs/isc-chart`), vorher `helm dependency build argocd/apps/<cluster>/<app>`.
 Nur die betroffenen Teile prüfen, nicht immer alles.
 
 ---
