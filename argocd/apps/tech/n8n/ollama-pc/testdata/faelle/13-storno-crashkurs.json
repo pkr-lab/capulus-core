@@ -4,6 +4,9 @@
     "link": false,
     "muss": [
       "teilnahmebedingungen"
+    ],
+    "darf_nicht": [
+      "11\\.02\\."
     ]
   },
   "input": {

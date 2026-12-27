@@ -7,7 +7,7 @@
 - **Inhalte:** Wassergewöhnung bis selbstständiges, sicheres Schwimmen, Technik, Ausdauer
 - **Anmeldung ist Pflicht:** https://andernach.dlrg.de/kurse-und-sicherheit/anmeldung/ (Kurs voll, Kosten: Teilnahmebedingungen https://andernach.dlrg.de/kurse-und-sicherheit/anmeldung/teilnahmebedingungen/). Kontakt: ausbildung@andernach.dlrg.de
 
-- **Dauer:** 12 Termine. 2027 beginnen die Kurse am 17. Januar und am 12. September. Ob noch Plätze frei sind, steht im Lehrgangsportal (Link oben), nicht selbst behaupten.
+- **Dauer:** 12 Termine. Termine und freie Plätze siehe „Aktuelle Kurse laut Website“, sonst Lehrgangsportal (Link oben).
 - **Ausgefallene Termine:** Fällt ein Termin vereinsseitig aus, wird er nachgeholt. Verpasst die teilnehmende Person einen Termin, gibt es keine Nachholstunde.
 - **Höchstens zwei Kurse** pro Person bei der DLRG Andernach. Danach andere Möglichkeiten ansprechen (Kraulkurs, Mitgliedschaft).
 - **Vorab nötig:** ärztliche Tauglichkeit oder Selbsterklärung zum Gesundheitszustand, bis zum Tag vor Kursbeginn. Bei Minderjährigen die Einverständniserklärung der Eltern.

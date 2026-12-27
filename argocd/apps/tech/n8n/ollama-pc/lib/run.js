@@ -5,6 +5,7 @@ const { channelOf, loadPromptFiles, buildMessages, cleanReply, stripClosing, ens
 const { OllamaPcError } = require('./errors');
 const { aufbereiten } = require('./auskunft');
 const { ermittle, faktenBlock, nachbearbeiten } = require('./fakten');
+const { kursdaten } = require('./kurse');
 
 const MAX_ATTEMPTS = 2;
 const SAFETY_FACTOR = 0.9;
@@ -19,8 +20,10 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
   const mitKontext = (zusatz) => (zusatz ? { ...input, context: [input.context, zusatz].filter(Boolean).join('\n\n') } : input);
   const fakten = channel === 'email' ? ermittle(input) : null;
   const auswahl = mitKontext([kurse, fakten && fakten.warteliste.length ? 'Warteliste' : ''].filter(Boolean).join('\n'));
-  input = mitKontext(stand);
-  if (fakten) input = { ...input, fakten: faktenBlock(fakten) };
+  const suchtext = [input && input.mail && input.mail.subject, input && input.mail && input.mail.text, kurse].filter(Boolean).join('\n');
+  const aktuell = await kursdaten(config.kurseUrl, suchtext, { log });
+  input = mitKontext(channel === 'email' ? stand : [stand, aktuell].filter(Boolean).join('\n\n'));
+  if (fakten) input = { ...input, fakten: [faktenBlock(fakten), aktuell].filter(Boolean).join('\n\n') };
   const prompts = loadPromptFiles(config, { profile: input && input.profile, channel, input: auswahl });
   log(
     `Firmenwissen (Mandant ${config.mandant}, Profil ${(input && input.profile) || 'alle'}): ${prompts.knowledge.files.length} Datei(en), ca. ${prompts.knowledge.tokens} Token (${Math.round(prompts.knowledge.ratio * 100)}% von num_ctx ${config.numCtx})`,
@@ -63,7 +66,7 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
   if (!reply) throw new OllamaPcError('EMPTY_REPLY', `Modell ${config.model} lieferte eine leere Antwort`);
 
   return {
-    reply: fakten ? nachbearbeiten(ensureThanks(stripClosing(reply)), fakten, prompts.system, quelleVon(input)) : reply,
+    reply: fakten ? nachbearbeiten(ensureThanks(stripClosing(reply)), fakten, prompts.system, `${quelleVon(input)}\n${aktuell}`) : reply,
     model: config.model,
     woke: readiness.woke,
     waited_ms: readiness.waitedMs,
