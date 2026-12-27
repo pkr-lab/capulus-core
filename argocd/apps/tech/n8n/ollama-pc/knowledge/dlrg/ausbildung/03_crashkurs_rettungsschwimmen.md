@@ -8,16 +8,22 @@ Abzeichen: Deutsches Rettungsschwimmabzeichen **Bronze (ab 12 Jahren)** und **Si
 - Streckentauchen: 15 m (Bronze) bzw. 25 m (Silber)
 - Körperliche Fitness
 
-## Pflichtnachweise vor Kursbeginn
-1. **Erste-Hilfe-Kurs nach BAGEH**, 9 UE à 45 Min., Bescheinigung zu Kursbeginn nicht älter als 2 Jahre (Kurse bietet u. a. die DLRG Andernach an).
-2. **Digitales Zertifikat der Rettungsschwimmtheorie** aus dem E-Learning, muss zu Beginn der Präsenzveranstaltung vorliegen, sonst keine weitere Teilnahme.
-
-Beide werden über den persönlichen Upload-Link hochgeladen (`06_uploads_und_nachweise.md`).
+## Pflichtnachweise
+Alle spätestens **7 Tage vor Kursbeginn (Samstag bis 12 Uhr)** über den persönlichen Upload-Link hochladen (`06_uploads_und_nachweise.md`), sonst keine Teilnahme. Der Link kommt etwa 3 Wochen vor dem Kurs per E-Mail.
+1. **Unterschriebene Selbsterklärung** zum Gesundheitszustand oder ärztliche Tauglichkeit.
+2. **Erste-Hilfe-Kurs nach BAGEH**, 9 UE à 45 Min., auch für Bronze, zu Kursbeginn nicht älter als 2 Jahre (Kurse bietet u. a. die DLRG Andernach an).
+3. **Zertifikate der Online-Theorie** (11 Stück) aus dem E-Learning.
+4. Bei Minderjährigen zusätzlich die **Einverständniserklärung der Eltern**.
 
 ## Ablauf
-1. **Vorab:** Onlinekurs (E-Learning, `05_e_learning_ilias.md`), muss vor dem Wochenende abgeschlossen sein.
-2. **Freitagabend** (erst bei Kursen ab 2027): Einführung in Rettungs- und Befreiungstechniken, Herz-Lungen-Wiederbelebung (HLW) an der Puppe.
-3. **Samstag:** Alle Disziplinen des Abzeichens werden vermittelt und geübt.
-4. **Sonntag:** Prüfungstag. Praktische Prüfung zusammenhängend, Disziplinen können im Rahmen der Zeit wiederholt werden. Zum Schluss die digitale Theorieprüfung **vor Ort** mit **eigenem Endgerät** (Smartphone, Tablet, Laptop).
+1. **Vorab:** E-Learning (`05_e_learning_ilias.md`), am besten erst etwa 3–4 Wochen vor dem Kurs. Prüfungsinhalte vorher selbst trainieren, der Crashkurs ist hauptsächlich Prüfung.
+2. **Freitag, meist 18–21 Uhr, Lehrsaal (Augsbergweg 58):** Einführung in Rettungs- und Befreiungstechniken, Herz-Lungen-Wiederbelebung (HLW) an der Puppe.
+3. **Samstag, meist 8–13 Uhr, Hallenbad:** Alle Disziplinen des Abzeichens werden vermittelt und geübt.
+4. **Sonntag, meist 8:30–14 Uhr, Hallenbad:** Prüfungstag. Praktische Prüfung zusammenhängend, Disziplinen können im Rahmen der Zeit wiederholt werden. Zum Schluss die digitale Theorieprüfung **vor Ort** mit **eigenem Endgerät**.
+
+Die genauen Zeiten stehen in der Kursausschreibung: https://andernach.dlrg.de/kurse-und-sicherheit/anmeldung/
+
+## Mitbringen
+Schwimmsachen, Kleidung mit langen Armen und Beinen für das Kleiderschwimmen (z. B. Jogging- oder Schlafanzug, keine Funktionskleidung, nicht eng anliegend) und ein Endgerät mit Zugriff auf das E-Mail-Postfach.
 
 Prüfungsinhalte: `04_pruefungsinhalte_bronze_silber.md`.

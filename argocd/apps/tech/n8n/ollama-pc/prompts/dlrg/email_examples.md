@@ -15,7 +15,7 @@ vielen Dank für Ihre Nachricht.
 
 Wir prüfen den Stand Ihrer Unterlagen und melden uns kurz bei Ihnen. Falls Sie schon eine Bestätigung von uns bekommen haben, schauen Sie bitte auch in Ihrem Spam-Ordner nach.
 
-Zur Erinnerung: Das digitale Zertifikat der Rettungsschwimmtheorie muss zu Beginn der Präsenzveranstaltung vorliegen, und Ihr Erste-Hilfe-Nachweis darf zu Kursbeginn nicht älter als 2 Jahre sein. Für die Theorieprüfung vor Ort bringen Sie bitte ein eigenes Endgerät mit.
+Zur Erinnerung: Alle Nachweise müssen spätestens 7 Tage vor Kursbeginn (Samstag bis 12 Uhr) hochgeladen sein, und Ihr Erste-Hilfe-Nachweis darf zu Kursbeginn nicht älter als 2 Jahre sein. Für die Theorieprüfung vor Ort bringen Sie bitte ein eigenes Endgerät mit.
 
 Alle Infos zum Crashkurs finden Sie hier:
 https://andernach.dlrg.de/kurse-und-sicherheit/crashkurs/
