@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/isc-news-bot
-  tag: "sha-d69fb021"
+  tag: "sha-6c63e6ef"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
