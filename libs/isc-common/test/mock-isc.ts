@@ -42,6 +42,7 @@ type MockNews = {
 };
 
 export type MockOptions = {
+  vorhandeneNews?: { title: string; db: string }[];
   sichtbareVorschau?: boolean;
   freigabeWirkungslos?: boolean;
   initialEdv?: string;
@@ -141,10 +142,11 @@ function showTab(id) {
 document.querySelectorAll('a[href^="#tab-"]').forEach(function (a) {
   a.addEventListener('click', function (e) { e.preventDefault(); showTab(a.getAttribute('href').slice(1)); });
 });
-document.getElementById('uploadRibbonButton').addEventListener('click', function () {
+var ribbon = document.getElementById('uploadRibbonButton');
+if (ribbon) ribbon.addEventListener('click', function () {
   document.getElementById('uploadRibbon').style.display = 'block';
 });
-(function () {
+if (ribbon) (function () {
   var hidden = document.getElementById('mainUploadUploadKeywordTk');
   var typed = document.getElementById('token-input-mainUploadUploadKeywordTk');
   var list = typed.parentElement.parentElement;
@@ -173,7 +175,7 @@ document.getElementById('uploadRibbonButton').addEventListener('click', function
     }
   });
 })();
-(function () {
+if (ribbon) (function () {
   var zone = document.getElementById('mainUpload');
   var input = document.createElement('input');
   input.type = 'file';
@@ -272,7 +274,7 @@ function newsPage(news: MockNews | undefined, options: MockOptions, alert = ""):
   const formErr = options.formError ? `<ul><li>${esc(options.formError)}</li></ul>` : "";
   return layout(
     `
-<ul class="nav"><li><a href="#tab-start">News</a></li><li><a href="#tab-asset">Medien</a></li><li><a href="#tab-social">Social-Media</a></li></ul>
+<ul class="nav"><li><a href="#tab-start">News</a></li>${news ? `<li><a href="#tab-asset">Medien</a></li><li><a href="#tab-social">Social-Media</a></li>` : ""}</ul>
 ${alert}
 ${locked}
 <form name="newsForm" method="POST" action="/apps/news?page=uebersicht">
@@ -299,7 +301,7 @@ ${locked}
     <div class="parsley-errors-list">${formErr}</div>
     <button type="submit" id="save" name="save" value="1">Speichern</button>
   </div>
-  <div id="tab-asset" class="tab-pane" style="display:none">
+  ${news ? `<div id="tab-asset" class="tab-pane" style="display:none">
     <input type="checkbox" id="disallowResizeImage" name="disallowResizeImage"${news?.disallowResize ? " checked" : ""}>
     <input type="checkbox" id="firstAssetOnlyTeaser" name="firstAssetOnlyTeaser"${news?.firstAssetOnlyTeaser ? " checked" : ""}>
     <button type="button" id="uploadRibbonButton">Medien hochladen</button>
@@ -312,7 +314,7 @@ ${locked}
     </div>
     <table><tbody id="assetContentTableBody">${assets}</tbody></table>
   </div>
-  <div id="tab-social" class="tab-pane" style="display:none">${social}</div>
+  <div id="tab-social" class="tab-pane" style="display:none">${social}</div>` : ""}
 </form>
 <div id="releaseArea">${releaseBlock}</div>${vorschau}`,
     SCRIPT + editorScript(options.noEditor === true),
@@ -405,6 +407,9 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
   const ansichtLog: string[] = [];
   let nextId = options.startNewsId ?? 1000;
   let nextAsset = 1;
+  for (const { title, db } of options.vorhandeneNews ?? []) {
+    news.push({ id: nextId++, db, title, subtitle: "", html: "", type: "text", categories: [], status: "veroeffentlicht", disallowResize: false, firstAssetOnlyTeaser: false, assets: [] });
+  }
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://mock");
@@ -503,6 +508,10 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
     }
     if (url.pathname === "/apps/news" && url.searchParams.get("page") === "uebersicht" && url.searchParams.has("create") && req.method === "GET") {
       return send(200, newsPage(undefined, options));
+    }
+    if (url.pathname === "/apps/news" && url.searchParams.get("action") === "edit" && req.method === "GET") {
+      const target = news.find((n) => n.id === Number(url.searchParams.get("ID")));
+      return target ? send(200, newsPage(target, options)) : send(404, "nicht gefunden");
     }
     if (url.pathname === "/apps/news" && url.searchParams.get("page") === "finder" && req.method === "GET") {
       const needle = (url.searchParams.get("str") ?? "").toLocaleLowerCase("de-DE");
