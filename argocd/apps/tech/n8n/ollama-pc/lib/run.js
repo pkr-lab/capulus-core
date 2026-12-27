@@ -4,16 +4,23 @@ const { ensureReady, preload, chat, stats } = require('./ollama');
 const { channelOf, loadPromptFiles, buildMessages, cleanReply, stripClosing, ensureThanks } = require('./prompt');
 const { OllamaPcError } = require('./errors');
 const { aufbereiten } = require('./auskunft');
+const { ermittle, faktenBlock, nachbearbeiten } = require('./fakten');
 
 const MAX_ATTEMPTS = 2;
 const SAFETY_FACTOR = 0.9;
+
+function quelleVon({ mail = {}, history = [], context = '' }) {
+  return [mail.subject, mail.text, context, ...history.map((e) => e.text)].filter(Boolean).join('\n');
+}
 
 async function generateReply(config, input, { log = () => {}, ready } = {}) {
   const channel = channelOf(input);
   const { kontext: stand = '', kurse = '' } = input && input.isc ? aufbereiten(input.isc) : {};
   const mitKontext = (zusatz) => (zusatz ? { ...input, context: [input.context, zusatz].filter(Boolean).join('\n\n') } : input);
-  const auswahl = mitKontext(kurse);
+  const fakten = channel === 'email' ? ermittle(input) : null;
+  const auswahl = mitKontext([kurse, fakten && fakten.warteliste.length ? 'Warteliste' : ''].filter(Boolean).join('\n'));
   input = mitKontext(stand);
+  if (fakten) input = { ...input, fakten: faktenBlock(fakten) };
   const prompts = loadPromptFiles(config, { profile: input && input.profile, channel, input: auswahl });
   log(
     `Firmenwissen (Mandant ${config.mandant}, Profil ${(input && input.profile) || 'alle'}): ${prompts.knowledge.files.length} Datei(en), ca. ${prompts.knowledge.tokens} Token (${Math.round(prompts.knowledge.ratio * 100)}% von num_ctx ${config.numCtx})`,
@@ -56,7 +63,7 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
   if (!reply) throw new OllamaPcError('EMPTY_REPLY', `Modell ${config.model} lieferte eine leere Antwort`);
 
   return {
-    reply: channel === 'instagram' ? reply : ensureThanks(stripClosing(reply)),
+    reply: fakten ? nachbearbeiten(ensureThanks(stripClosing(reply)), fakten, prompts.system, quelleVon(input)) : reply,
     model: config.model,
     woke: readiness.woke,
     waited_ms: readiness.waitedMs,

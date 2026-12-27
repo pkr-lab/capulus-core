@@ -1,0 +1,21 @@
+{
+  "herkunft": "erfunden",
+  "erwartet": {
+    "link": true,
+    "muss": [
+      "7 Tage vor"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Nora Klein <nora.klein@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Upload-Link Crashkurs 2027-CK01",
+      "text": "Guten Tag,\nich finde die Mail mit dem Upload-Link nicht mehr. Können Sie mir den Link bitte noch einmal schicken?\nViele Grüße\nNora Klein",
+      "attachments": []
+    }
+  }
+}

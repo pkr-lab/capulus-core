@@ -1,0 +1,25 @@
+{
+  "herkunft": "erfunden",
+  "erwartet": {
+    "link": true,
+    "muss": [
+      "(?i)wartelist"
+    ],
+    "darf_nicht": [
+      "andernach\\.warteliste",
+      "kurse-und-sicherheit/warteliste"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Tom Berg <tom.berg@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Unterlagen Crashkurs 2027-CK01",
+      "text": "Hallo,\nich stehe beim Crashkurs 2027-CK01 auf der Warteliste. Soll ich meine Unterlagen trotzdem schon schicken?\nViele Grüße\nTom Berg",
+      "attachments": []
+    }
+  }
+}

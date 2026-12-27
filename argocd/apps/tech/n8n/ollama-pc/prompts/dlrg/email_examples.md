@@ -29,14 +29,15 @@ Hallo, ich habe für den Crashkurs im November noch keinen festen Platz. Soll ic
 **Antwort:**
 
 [BITTE PRÜFEN: Anmeldestatus – regulärer Platz oder noch nicht zugeteilt?]
-[INTERN: Nachweise werden erst nach Nachrücken über den Upload-Link benötigt]
+[INTERN: Person steht auf der Kurs-Warteliste]
 [INTERN: Frist Ende des Jahres für Nachweis im Studium – bei Platzvergabe berücksichtigen]
 
 Hallo Max,
 
 vielen Dank für deine Nachricht.
 
-Du musst uns noch keine Unterlagen schicken. Wenn du auf einen regulären Platz nachrückst, bekommst du von uns per E-Mail einen persönlichen Link, über den du alle Nachweise hochlädst.
+Du musst noch nichts schicken. Wenn du möchtest, kannst du deine Nachweise aber schon über diesen Link hochladen:
+[KURSLINK: CrashKurs]
 
 Einen Platz oder die Chance aufs Nachrücken können wir dir leider nicht zusagen. Du kannst dich aber schon vorbereiten: Schließe das E-Learning ab und sichere dein Zertifikat (das ILIAS-Konto besteht nur etwa 3 bis 4 Monate). Außerdem darf dein Erste-Hilfe-Nachweis zu Kursbeginn nicht älter als 2 Jahre sein.
 

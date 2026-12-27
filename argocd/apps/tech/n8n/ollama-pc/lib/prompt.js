@@ -135,7 +135,7 @@ function buildInstagramMessage({ context, entries, omitted, mail, today }) {
   return sections.join('\n\n---\n\n');
 }
 
-function buildUserMessage({ context, entries, omitted, mail, today, channel = 'email' }) {
+function buildUserMessage({ context, entries, omitted, mail, today, fakten, channel = 'email' }) {
   if (channel === 'instagram') return buildInstagramMessage({ context, entries, omitted, mail, today });
   const sections = [`## Heutiges Datum\n\n${today}`];
   if (context && context.trim()) sections.push(`## Zusatzkontext\n\n${context.trim()}`);
@@ -144,6 +144,7 @@ function buildUserMessage({ context, entries, omitted, mail, today, channel = 'e
     sections.push(`## E-Mail-Verlauf (chronologisch, älteste zuerst)\n\n${note}${entries.join('\n\n---\n\n')}`);
   }
   sections.push(`## Zu beantwortende E-Mail\n\n${formatMail(mail)}`);
+  if (fakten) sections.push(fakten);
   sections.push('Schreibe jetzt die Antwort auf die letzte E-Mail. Gib ausschließlich den Antworttext aus, ohne Betreffzeile und ohne Erklärungen.');
   return sections.join('\n\n---\n\n');
 }
@@ -155,7 +156,7 @@ function buildMessages(prompts, input, { numCtx, responseReserveTokens, charsPer
   const history = (input.history || []).filter((entry) => entry.text.trim());
   const cpt = charsPerToken;
 
-  const baseUser = buildUserMessage({ context: input.context, entries: [], omitted: 0, mail: input.mail, today, channel });
+  const baseUser = buildUserMessage({ context: input.context, entries: [], omitted: 0, mail: input.mail, today, fakten: input.fakten, channel });
   const fixedTokens =
     estimateTokens(prompts.system, cpt) + estimateTokens(baseUser, cpt) + CHAT_TEMPLATE_OVERHEAD_TOKENS + OMISSION_NOTE_TOKENS;
   const available = numCtx - responseReserveTokens - fixedTokens;
@@ -178,7 +179,7 @@ function buildMessages(prompts, input, { numCtx, responseReserveTokens, charsPer
   }
 
   const omitted = history.length - kept.length;
-  const user = buildUserMessage({ context: input.context, entries: kept, omitted, mail: input.mail, today, channel });
+  const user = buildUserMessage({ context: input.context, entries: kept, omitted, mail: input.mail, today, fakten: input.fakten, channel });
   const messages = [
     { role: 'system', content: prompts.system },
     { role: 'user', content: user },

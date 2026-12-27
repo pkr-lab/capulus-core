@@ -1,0 +1,27 @@
+{
+  "herkunft": "erfunden",
+  "erwartet": {
+    "link": true,
+    "muss": [
+      "(?i)erste.?hilfe",
+      "(?i)selbsterklärung",
+      "Seminarverwaltung"
+    ],
+    "darf_nicht": [
+      "Anmeldebestätigung",
+      "\\d{1,2}\\.\\d{1,2}\\.2027"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Emma Schulz <emma.schulz@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Prüfungskurs 2027-PK01 Unterlagen",
+      "text": "Hallo,\nich bin für den Prüfungskurs 2027-PK01 angemeldet. Welche Unterlagen braucht ihr von mir?\nViele Grüße\nEmma Schulz",
+      "attachments": []
+    }
+  }
+}

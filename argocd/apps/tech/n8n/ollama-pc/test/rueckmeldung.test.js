@@ -62,3 +62,11 @@ test('Rückmeldung: erste Team-Mail nach dem Entwurf wird verglichen', () => {
   assert.ok(out.json.aehnlichkeit > 50 && out.json.aehnlichkeit < 100);
   assert.deepEqual(run(code(vergleich, 'Vergleichen'), { input: input.slice(0, 2), refs: { 'Offene Entwürfe lesen': [zeile] } }), []);
 });
+
+test('Rückmeldung: von mehreren Entwürfen eines Tickets zählt nur der neueste', () => {
+  const zeile = (id, erstellt) => ({ id, ticket_id: 7, erstellt, entwurf: 'Hallo Kim,\n\nWir melden uns.' });
+  const input = [{ json: { ticket_id: 7, sender: 'Agent', internal: false, type: 'email', content_type: 'text/plain', created_at: '2026-12-27T12:00:00Z', body: 'Hallo Kim,\n\nWir melden uns.' } }];
+  const zeilen = [zeile(1, '2026-12-27T09:00:00Z'), zeile(2, '2026-12-27T10:00:00Z')];
+  const out = run(code(vergleich, 'Vergleichen'), { input, refs: { 'Offene Entwürfe lesen': zeilen } }).map((i) => [i.json.id, i.json.aehnlichkeit]);
+  assert.deepEqual(out, [[1, -1], [2, 100]]);
+});

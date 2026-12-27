@@ -1,0 +1,31 @@
+{
+  "herkunft": "anonymisiert",
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "18:00 (bis|-|–) ?19:00",
+      "mitglied-werden"
+    ],
+    "darf_nicht": [
+      "teilnahmebedingungen"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [
+      {
+        "from": "Daniela Saxer via DLRG Andernach e.V. - Ausbildung",
+        "date": "2026-11-24 16:01",
+        "text": "Guten Tag. Gerne kann Paul weiterhin bei uns am Training für den Juniorretter teilnehmen."
+      }
+    ],
+    "mail": {
+      "from": "Katja Winter <katja.winter@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Re: Aufnahme Juniorretter",
+      "text": "Guten Tag,\nvielen Dank für die tollen Nachrichten! Könnten Sie mir bitte noch mitteilen, ob das Training weiterhin jeden Donnerstag stattfindet und um wie viel Uhr es beginnt?\nAußerdem würde ich gern die Zahlungsbedingungen wissen, damit ich den Beitrag rechtzeitig überweisen kann.\nViele Grüße\nKatja Winter",
+      "attachments": []
+    }
+  }
+}

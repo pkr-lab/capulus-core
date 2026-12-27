@@ -1,0 +1,28 @@
+{
+  "herkunft": "anonymisiert",
+  "erwartet": {
+    "link": false,
+    "darf_nicht": [
+      "andernach\\.warteliste",
+      "(?i)hat (nun )?funktioniert\\."
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [
+      {
+        "from": "Daniela Saxer via DLRG Andernach e.V. - Ausbildung",
+        "date": "2026-12-08 20:54",
+        "text": "Guten Tag. Leider ist bisher noch keine Anmeldung von Ihnen für den genannten Kurs eingegangen."
+      }
+    ],
+    "mail": {
+      "from": "Ben Roth <ben.roth@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Re: Anmeldestatus und Kursgebühr – Crashkurs Uni Koblenz",
+      "text": "Hi,\nich habe mich eben nochmal angemeldet. Hat es nun funktioniert? Das wäre super, ich brauche den Rettungsschwimmer nämlich dringend.\nMit freundlichen Grüßen\nBen Roth",
+      "attachments": []
+    }
+  }
+}
