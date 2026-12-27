@@ -15,7 +15,7 @@ successfulJobsHistoryLimit: 3
 
 github:
   owner: "pkr-lab"
-  repo: "pkr-lab-docs"
+  repo: "docs"
   branch: "main"
   exclude:
     - ".github/**"

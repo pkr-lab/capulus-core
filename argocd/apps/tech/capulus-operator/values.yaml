@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/capulus-operator
-  tag: "sha-917f05b"
+  tag: "sha-67fb408"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:

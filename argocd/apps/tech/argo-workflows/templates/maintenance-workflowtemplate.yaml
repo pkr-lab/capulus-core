@@ -98,7 +98,11 @@ spec:
             valueFrom:
               path: /tmp/silence-id
       container:
-        image: alpine:3.20
+        image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+        securityContext:
+          allowPrivilegeEscalation: false
+          seccompProfile:
+            type: RuntimeDefault
         command: [sh, -c]
         args:
           - |
@@ -150,7 +154,11 @@ spec:
             valueFrom:
               path: /tmp/has-targets
       container:
-        image: alpine:3.20
+        image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+        securityContext:
+          allowPrivilegeEscalation: false
+          seccompProfile:
+            type: RuntimeDefault
         command: [sh, -c]
         args:
           - |
@@ -258,7 +266,11 @@ spec:
     # ------------------------------------------------------------------ #
     - name: sleep-2h
       container:
-        image: alpine:3.20
+        image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+        securityContext:
+          allowPrivilegeEscalation: false
+          seccompProfile:
+            type: RuntimeDefault
         command: [sh, -c]
         args:
           - |
@@ -275,7 +287,11 @@ spec:
         parameters:
           - name: targets
       container:
-        image: alpine:3.20
+        image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+        securityContext:
+          allowPrivilegeEscalation: false
+          seccompProfile:
+            type: RuntimeDefault
         command: [sh, -c]
         args:
           - |
@@ -302,7 +318,11 @@ spec:
         parameters:
           - name: targets
       container:
-        image: alpine:3.20
+        image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+        securityContext:
+          allowPrivilegeEscalation: false
+          seccompProfile:
+            type: RuntimeDefault
         command: [sh, -c]
         args:
           - |
@@ -360,7 +380,11 @@ spec:
           - name: alertmanager-url
           - name: silence-id
       container:
-        image: alpine:3.20
+        image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+        securityContext:
+          allowPrivilegeEscalation: false
+          seccompProfile:
+            type: RuntimeDefault
         command: [sh, -c]
         args:
           - |

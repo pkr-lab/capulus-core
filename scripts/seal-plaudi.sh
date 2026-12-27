@@ -1,28 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 plaudi_values="$repo_root/argocd/apps/prod/plaudi/values.yaml"
 gate_values="$repo_root/argocd/apps/tech/ticket-gate/values.yaml"
 prod_cert="${PROD_SEALED_CERT:-$HOME/prod-sealed-secrets.pem}"
 
-[[ -f "$plaudi_values" ]] || { echo "Fehler: $plaudi_values fehlt" >&2; exit 1; }
-[[ -f "$gate_values" ]] || { echo "Fehler: $gate_values fehlt" >&2; exit 1; }
+require_file "$plaudi_values" "$gate_values"
 [[ -s "$prod_cert" ]] || { echo "Fehler: PROD-Zertifikat $prod_cert fehlt" >&2; exit 1; }
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
-command -v openssl >/dev/null || { echo "Fehler: openssl nicht gefunden" >&2; exit 1; }
+require_cmd kubeseal openssl
 
 echo "kubectl-Kontext (muss TECH sein): $(kubectl config current-context)" >&2
-
-ask() {
-  local name="$1" value="${!1:-}"
-  if [[ -z "$value" ]]; then
-    read -rsp "$name: " value
-    echo >&2
-  fi
-  [[ -n "$value" ]] || { echo "Fehler: $name ist leer" >&2; exit 1; }
-  printf '%s' "$value"
-}
 
 seal_prod() {
   local sealed
@@ -33,13 +21,7 @@ seal_prod() {
 }
 
 seal_tech() {
-  local sealed
-  sealed="$(printf '%s' "$1" | kubeseal --raw \
-    --namespace ticket-gate --name ticket-gate-secrets \
-    --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-    --from-file=/dev/stdin)"
-  [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts (TECH)" >&2; exit 1; }
-  printf '%s' "$sealed"
+  seal_value "$1" ticket-gate ticket-gate-secrets "kubeseal lieferte nichts (TECH)"
 }
 
 api_key="${API_KEY:-}"

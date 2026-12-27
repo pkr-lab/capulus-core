@@ -1,7 +1,7 @@
 apiVersion: v2
 name: wiki-docs-sync
 description: >
-  CronJob, der das Docs-Repo pkr-lab-docs per GitHub-Tarball liest und
+  CronJob, der das Docs-Repo pkr-lab/docs per GitHub-Tarball liest und
   die Ordnerstruktur als Seitenbaum in Wiki.js spiegelt. Der Code liegt im
   Repo capulus-wiki-sync und läuft als Container-Image
   ghcr.io/pkr-lab/capulus-wiki-sync.

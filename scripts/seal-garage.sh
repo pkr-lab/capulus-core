@@ -1,21 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 garage_values="$repo_root/argocd/apps/tech/garage/values.yaml"
 argo_values="$repo_root/argocd/apps/tech/argo-workflows/values.yaml"
 
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
-command -v openssl >/dev/null || { echo "Fehler: openssl nicht gefunden" >&2; exit 1; }
+require_cmd kubeseal openssl
 
 seal() {
-  local value="$1" namespace="$2" name="$3" sealed
-  sealed="$(printf '%s' "$value" | kubeseal --raw \
-    --namespace "$namespace" --name "$name" \
-    --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-    --from-file=/dev/stdin)"
-  [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts fuer $namespace/$name" >&2; exit 1; }
-  printf '%s' "$sealed"
+  seal_value "$1" "$2" "$3" "kubeseal lieferte nichts fuer $2/$3"
 }
 
 set_value() {

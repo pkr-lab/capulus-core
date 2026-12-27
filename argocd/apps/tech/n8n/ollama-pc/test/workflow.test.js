@@ -24,6 +24,13 @@ function run(name, { json = {}, input = [], refs = {}, tickets = '' } = {}) {
   return fn($, json, $input, Buffer, { log() {} });
 }
 
+const publish = JSON.parse(fs.readFileSync(path.join(path.dirname(WORKFLOW), 'publish-benachrichtigung.json'), 'utf8'));
+
+function veroeffentlichen(meldung) {
+  const code = publish.nodes.find((n) => n.name === 'Meldung aufbereiten').parameters.jsCode;
+  return new Function('$input', 'Buffer', code)({ first: () => ({ json: meldung }) }, Buffer)[0].json;
+}
+
 const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64');
 const ticket = { id: 7, number: '10042', title: 'Upload', group_id: 2, owner_id: 5, state_id: 1 };
 const payload = {
@@ -406,8 +413,8 @@ test('Benachrichtigungsmail: sitzt vor dem Push, fängt Fehler ab und lässt Abs
   assert.deepEqual(ziele('KI-Mail bauen'), ['KI-Mail senden', 'Mattermost-News senden vorbereiten']);
   assert.deepEqual(ziele('KI-Mail senden'), ['Freigabe-Push senden vorbereiten', 'SMTP-Fehler-Push senden vorbereiten']);
   assert.equal(nodes['KI-Mail senden'].onError, 'continueErrorOutput');
-  assert.equal(nodes['KI-Mail senden'].parameters.emailFormat, 'both');
-  assert.equal(nodes['KI-Mail senden'].parameters.html, '={{ $json.html }}');
+  assert.equal(nodes['KI-Mail senden'].type, 'n8n-nodes-base.executeWorkflow');
+  assert.equal(nodes['KI-Mail senden'].parameters.workflowId.cachedResultName, 'Publish: Benachrichtigung');
   const zuPush = Object.entries(workflow.connections).filter(([, c]) => c.main.some((g) => g.some((v) => v.node === 'Freigabe-Push senden'))).map(([name]) => name);
   assert.deepEqual(zuPush, ['Freigabe-Push senden vorbereiten']);
   assert.deepEqual(ziele('Freigabe-Push senden'), ['Abschluss (immer genau 1 Item)']);
@@ -418,13 +425,14 @@ test('Benachrichtigungsmail: HTML maskiert Eingaben, enthält Button und endet m
   const basis = extrahieren('Guten Tag <b>Lena</b> & Co,\n\nhier https://upload.example/ck03?a=1&b=2 der Link.');
   const fertig = einfuegen(basis, []);
   const mail = run('KI-Mail bauen', { refs: { 'Kurslinks in Entwurf einfügen': fertig } }).json;
-  assert.ok(mail.html.startsWith('<!doctype html>'));
-  assert.ok(mail.html.includes('Guten Tag &lt;b&gt;Lena&lt;/b&gt; &amp; Co'));
-  assert.ok(!mail.html.includes('<b>Lena</b>'));
-  assert.ok(mail.html.includes('https://ticket.emue365.de/#ticket/zoom/7'));
-  assert.ok(mail.html.includes('Ticket in Zammad öffnen'));
-  assert.ok(mail.html.includes('Entwurf wartet auf Freigabe'));
-  assert.match(mail.html, /ID-IT-xi8klGKdh8<\/div><\/td><\/tr><\/table><\/td><\/tr><\/table><\/body><\/html>$/);
+  const html = veroeffentlichen(mail).mail_html;
+  assert.ok(html.startsWith('<!doctype html>'));
+  assert.ok(html.includes('Guten Tag &lt;b&gt;Lena&lt;/b&gt; &amp; Co'));
+  assert.ok(!html.includes('<b>Lena</b>'));
+  assert.ok(html.includes('https://ticket.emue365.de/#ticket/zoom/7'));
+  assert.ok(html.includes('Ticket in Zammad öffnen'));
+  assert.ok(html.includes('Entwurf wartet auf Freigabe'));
+  assert.match(html, /ID-IT-xi8klGKdh8<\/div><\/td><\/tr><\/table><\/td><\/tr><\/table><div [^>]*>\[\[teams-karte:[A-Za-z0-9+/=]+\]\]<\/div><\/body><\/html>$/);
   assert.equal(mail.text.split('\n').pop(), 'ID-IT-xi8klGKdh8');
 });
 

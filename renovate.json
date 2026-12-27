@@ -60,8 +60,9 @@
       "enabled": false
     },
     {
-      "description": "Chart-Updates kommen als normaler PR. Renovate aktualisiert dabei Chart.yaml, Chart.lock und die eingecheckten charts/*.tgz per helm dependency update. Fehlt im PR das neue Archiv, lokal `helm dependency update` im App-Ordner ausführen und nachschieben.",
+      "description": "Chart-Updates kommen als normaler PR. Renovate aktualisiert dabei Chart.yaml, Chart.lock und (nur mit helmUpdateSubChartArchives) die eingecheckten charts/*.tgz. Fehlt im PR das neue Archiv, lokal `helm dependency build` im App-Ordner ausführen und nachschieben.",
       "matchManagers": ["helmv3"],
+      "postUpdateOptions": ["helmUpdateSubChartArchives"],
       "prBodyNotes": ["Chart-Update: prüfen, dass `charts/*.tgz` zur neuen `Chart.lock` passt (sonst `helm dependency update` im App-Ordner)."]
     },
     {

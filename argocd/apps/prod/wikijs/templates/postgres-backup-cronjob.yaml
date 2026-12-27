@@ -22,6 +22,10 @@ spec:
           restartPolicy: Never
           containers:
             - name: pg-dump
+              securityContext:
+                allowPrivilegeEscalation: false
+                seccompProfile:
+                  type: RuntimeDefault
               image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
               env:
                 - name: PGPASSWORD

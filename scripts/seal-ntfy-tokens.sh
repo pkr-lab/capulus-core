@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 creds="${NTFY_CREDENTIALS:-$HOME/ntfy-credentials-2026-10-17.txt}"
 
-[[ -f "$creds" ]] || { echo "Fehler: $creds fehlt" >&2; exit 1; }
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
+require_file "$creds"
+require_cmd kubeseal
 
 read_token() {
   local value
@@ -16,12 +16,9 @@ read_token() {
 
 seal_into() {
   local token="$1" namespace="$2" name="$3" values="$4" sealed
-  [[ -f "$values" ]] || { echo "Fehler: $values fehlt" >&2; exit 1; }
+  require_file "$values"
   grep -qE '^  ntfyToken:$' "$values" || { echo "Fehler: Block ntfyToken fehlt in $values" >&2; exit 1; }
-  sealed="$(printf '%s' "$token" | kubeseal --raw \
-    --namespace "$namespace" --name "$name" \
-    --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-    --from-file=/dev/stdin)"
+  sealed="$(printf '%s' "$token" | kubeseal_raw "$namespace" "$name")"
   [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts fuer $name" >&2; exit 1; }
   sed -i -E "/^  ntfyToken:\$/,/^    encryptedData:/{s|^(    enabled: ).*|\1true|;s|^(    encryptedData: ).*|\1\"${sealed}\"|}" "$values"
   echo "versiegelt: ${values#"$repo_root"/}"
