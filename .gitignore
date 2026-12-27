@@ -18,3 +18,5 @@ kubeconfig*
 .vault_pass*
 vault-password*
 *.sqlite
+argocd/apps/*/isc-*-bot/charts/
+argocd/apps/*/isc-*-bot/Chart.lock

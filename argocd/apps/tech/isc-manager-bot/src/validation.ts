@@ -1,4 +1,4 @@
-import { ValidationError } from "./errors.js";
+import { ValidationError } from "./basis.js";
 
 export type ParsedSync = {
   vorname: string;

@@ -1,9 +1,7 @@
 import type { Page } from "playwright";
 import type { Config } from "./config.js";
-import { IscBotError, requireAttached } from "./basis.js";
+import { IscBotError, ladeTeilnehmerSeite } from "./basis.js";
 import type { Offen } from "./entscheidung.js";
-
-const VORAUS = "#teilnehmerVoraussetzungNachweisliste";
 
 export type Stand = { erfuellt: string[]; abgelehnt: Offen[]; offen: Offen[] };
 export type Teilnehmer = Stand & { geburtsdatum: string | null };
@@ -34,16 +32,8 @@ export function werteStand(nachweise: unknown, offene: unknown): Stand {
 }
 
 export async function ladeStand(page: Page, cfg: Config, seminarId: string, anmNr: string): Promise<Teilnehmer> {
-  const warte = (abfrage: string) =>
-    page
-      .waitForResponse((r) => r.url().includes(abfrage), { timeout: cfg.stepTimeoutMs })
-      .then((r) => r.json() as Promise<unknown>)
-      .catch(() => undefined);
-  const nachweise = warte("page=restNachweise&action=list");
-  const offene = warte("page=restVoraussetzungen&action=offenetn");
-  await page.goto(`${cfg.iscBaseUrl}/apps/seminar?page=planung&id=${seminarId}&anm_nr=${anmNr}`, { waitUntil: "domcontentloaded" });
-  await requireAttached(page.locator(VORAUS), cfg.stepTimeoutMs, VORAUS, "teilnehmer");
-  const stand = werteStand(await nachweise, await offene);
+  const { nachweise, offene } = await ladeTeilnehmerSeite(page, cfg, seminarId, anmNr);
+  const stand = werteStand(nachweise, offene);
   const geburtsdatum = await page.evaluate(() => document.querySelector<HTMLInputElement>("#gebdate")?.value || null);
   return { ...stand, geburtsdatum };
 }

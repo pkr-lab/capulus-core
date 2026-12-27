@@ -1,26 +1,11 @@
 import type { Page } from "playwright";
 import type { Config } from "../config.js";
-import { IscBotError, isPlaywrightTimeout, requireAttached } from "../basis.js";
+import { IscBotError, isPlaywrightTimeout, ladeSeminarRohdaten, requireAttached, zeigeAlleZeilen } from "../basis.js";
 import type { SeminarDaten, Teilnehmer } from "../domain.js";
 import { parseGesamtzeilen, parseRechnungsNummern, parseSeminar, parseSeminarListe, parseTeilnehmer, type RohSeminar, type RohZeile } from "../parse.js";
 import { parseIscGebuehren, type IscRegeln } from "../regeln.js";
 import type { SeminarListenEintrag } from "../seminare.js";
-import { detailsUrl, listeUrl, planungUrl, SEL, teilnehmerUrl } from "./selectors.js";
-
-async function zeigeAlleZeilen(page: Page, tabelle: string, settleMs: number): Promise<void> {
-  const geaendert = await page.evaluate((selector) => {
-    const jq = (window as unknown as { jQuery?: (sel: string) => { bootstrapTable?: (cmd: string, opts: object) => void } }).jQuery;
-    const tabelleJq = jq ? jq(selector) : undefined;
-    if (!tabelleJq || typeof tabelleJq.bootstrapTable !== "function") return false;
-    try {
-      tabelleJq.bootstrapTable("refreshOptions", { pageSize: 1000 });
-      return true;
-    } catch {
-      return false;
-    }
-  }, tabelle);
-  if (geaendert) await page.waitForTimeout(Math.min(settleMs, 2000));
-}
+import { detailsUrl, listeUrl, SEL, teilnehmerUrl } from "./selectors.js";
 
 export async function warteAufTeilnehmerzeilen(page: Page, cfg: Config, step: string): Promise<void> {
   const mitDaten = page.locator(`${SEL.liste.zeilen} ${SEL.liste.auswahl}`).first();
@@ -53,7 +38,7 @@ export async function ladeSeminarStand(page: Page, cfg: Config, seminarId: strin
   await page.goto(listeUrl(cfg.iscBaseUrl, seminarId), { waitUntil: "domcontentloaded" });
   await warteAufTeilnehmerzeilen(page, cfg, step);
   await page.waitForLoadState("load", { timeout: cfg.stepTimeoutMs }).catch(() => undefined);
-  await zeigeAlleZeilen(page, SEL.liste.tabelle, cfg.listeSettleMs);
+  await zeigeAlleZeilen(page, SEL.liste.tabelle, Math.min(cfg.listeSettleMs, 2000));
 
   const roh: RohListe = await page.evaluate((sel) => {
     const text = (el: Element | null): string => (el instanceof HTMLElement ? el.innerText : (el?.textContent ?? ""));
@@ -100,23 +85,8 @@ export async function ladeSeminarStand(page: Page, cfg: Config, seminarId: strin
 }
 
 export async function ladeSeminarListe(page: Page, cfg: Config, jahre: number[], step = "seminare"): Promise<SeminarListenEintrag[]> {
-  await page.goto(planungUrl(cfg.iscBaseUrl), { waitUntil: "domcontentloaded" });
-  await requireAttached(page.locator(SEL.planung.tabelle), cfg.stepTimeoutMs, SEL.planung.tabelle, step);
-
   const eintraege: SeminarListenEintrag[] = [];
-  for (const jahr of jahre) {
-    const roh = await page.evaluate(
-      async ({ tabelle, jahr }) => {
-        const datenUrl = document.querySelector(tabelle)?.getAttribute("data-url");
-        if (!datenUrl) return undefined;
-        const url = new URL(datenUrl, location.href);
-        url.searchParams.set("planungUebersichtFilterJahr", jahr);
-        url.searchParams.set("planungUebersichtFilterVergangene", "1");
-        const antwort = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
-        return antwort.ok ? antwort.text() : undefined;
-      },
-      { tabelle: SEL.planung.tabelle, jahr: String(jahr) },
-    );
+  for (const { jahr, roh } of await ladeSeminarRohdaten(page, cfg, jahre, step)) {
     const zeilen = parseSeminarListe(roh);
     if (!zeilen) throw new IscBotError("FORM_CHANGED", `Seminarliste ${jahr} nicht lesbar`, { step });
     eintraege.push(...zeilen);

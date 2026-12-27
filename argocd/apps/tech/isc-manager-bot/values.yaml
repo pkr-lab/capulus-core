@@ -62,6 +62,7 @@ readinessProbe:
   failureThreshold: 3
 
 config:
+  screenshotBeiFehler: "false"
   iscBaseUrl: "https://dlrg.net"
   sewobeBaseUrl: "https://mv.dlrg.net"
   gliederungEdv: "1002011"
@@ -88,6 +89,10 @@ uptimeKumaPodName: uptime-kuma
 secrets:
   enabled: true
   name: isc-manager-bot-secrets
+  extraKeys:
+    - SEWOBE_USERNAME
+    - SEWOBE_PASSWORD
+    - SEWOBE_TOTP_SECRET
   encryptedData:
     ISC_USERNAME: "AgAaGEehNEom+1WfIgUPJtqRwAcINo+n1VvvwzHGl+ISuB8ABlUNNaMENiX8RRKv4of6HtaZTWi1+VoC4R/gqOS6hvvdbkh8wjpWRzTehp9O+eQnBG6uvkTdYy8RI4Et55gxlXFy/xHTwn+ZraGk1sOUdTiqMlCAvzaiMSo7u0X6NEj9lkVFopw24LqaBErClAzhVzJxFLqOOKLoh4m/1WxVPkoQ2oVyZNjQxBT2yE1Hlc4G3Gn1d+UrNKW5CbMC+enYecBVPfLzyaK9ohjaz3gmdYaZQENAhtDoZFMMaxooZc8dS7fhbbKqewP7xaz3d9eVXPMJbRM2hFSSjHcUFV0xFqogpu4KfEYIo9e1Tiw1ADHRnGN70HpIQvrVB5fiwfF72CPjfQ3r/Fk8pT9UVVJlv4hggUdQDtQouCzq4g5kqgtzXS+vMMRjwY5fr+FgyxFuX2LaPzmqyX+b9YEJTD/nFR43f55k0kxDb8xymNfa8tk9k0lKp4sOK8PL/ZknCLL6d7FJXoyb91WHosbQRnwKXd7Yh4skkwSXa6sKVKpA+z4r1vlPS30IBvKZpnNS/mHKWx6i9iDcSht3JKWPQgKYYZ/ETwkjylXnCjy6jiyfonsh49NQ8vWKnTi8t6kkgsiBvu61AbRfPlb8uCXV09CQ3LnFUDyuBjM46amorixIUB9XYN/w1BuXkxmmg0lxEFP4Nfn501+lyM8GYA=="
     ISC_PASSWORD: "AgC4wv3fZ6bXU3PEImW89ynEmhR8xAbC01us25qGOGLnNVyeuKkPqOZbPq0KHB0cJEF6azEwTaxbmSQ85R6M5LhWn6VvBAdb892Eai0A0qh8EnKzLA24ApjY7bABkWBigM3Q/1Ml2b8y3IHOfs/qn/2e5yneBq1JKP18CdUrkhyAaMmUEsgCFqnWM8iRhWG+ksD8kf0HrXco8h2TfrEBr+ge1D2roz/MZXbp7HS7Ha9t1YN2Y0v4Vur6VEuiiVjOLreCIjpUKSMMZyhnQZ0zzZcDFyT2SAxFiXyDgBl+PHVSqqUCf3MiUoC1JByponA/0z3zFGutWVb7lQMUlQjXm6GhllDFv2kJluNClZ3FQ/uWWE9rvO6DtzClwYRF6qnxkAFJclxz0MlcUxFR0lHn/JwLO39j3YBN0lo6s5h+B6tCogWBaGR7BOQDkf5JNFvmnuawnPRklXmY+hI981OK4Fey9PaAD5t+Dv66dGKkwprSnWHT4OotslwSBQ9NJVgL/9o710KH5LxhrFqRWlmJ6PFUmdjhvx/1vgsD5A5+jXt8aFmCtl7dpcsqE3l95MxUMCj1xRN7bziVz1VSqjoOi/DTQJK6oriFVf7py4XwHEUdjRrYUBt5eDyOAyMBKISHInBGUNWU7DeIHdbCIxAYJJH6/sk3GJPUYpkeQ48sw35aYFwzX1H/u05ZWrPSFAir40ZqtDbJBEogHsJ/DZb5WzICn24eCg=="

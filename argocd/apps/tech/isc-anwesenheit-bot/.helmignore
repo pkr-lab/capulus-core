@@ -1,6 +1,7 @@
 .git
 .gitignore
 .dockerignore
+Dockerfile.dockerignore
 .helmignore
 Dockerfile
 README.md
@@ -13,4 +14,3 @@ scripts/
 node_modules/
 dist/
 coverage/
-Dockerfile.dockerignore

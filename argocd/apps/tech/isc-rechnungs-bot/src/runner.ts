@@ -1,17 +1,20 @@
-import type { Browser, BrowserContext, Page } from "playwright";
+import type { Page } from "playwright";
 import type { Config, Modus } from "./config.js";
 import {
   IscBotError,
-  ensureGliederung,
-  isPlaywrightTimeout,
+  OHNE_SERVICEWORKER,
+  anmelden,
+  errorCodeOf,
+  fehlerbericht,
+  imBrowser,
   launchChromium,
-  login,
-  logoutQuietly,
-  withDeadline,
+  meldung,
+  screenshotWenn,
   type BrowserLauncher,
   type ErrorCode,
   type Logger,
   type RunLock,
+  type Sitzung,
 } from "./basis.js";
 import { waehleGebuehr, type GebuehrWahl } from "./gebuehr.js";
 import { jetztBerlin, tagAlsText, type Jetzt } from "./datum.js";
@@ -80,18 +83,13 @@ export type LaufResult = {
   step?: string;
   error?: string;
   details?: string[];
+  screenshotBase64?: string;
   durationMs: number;
 };
 
 export type RechnungsApi = {
   lauf(request: ParsedLauf): Promise<LaufResult>;
 };
-
-function errorCodeOf(error: unknown): ErrorCode {
-  if (error instanceof IscBotError) return error.code;
-  if (isPlaywrightTimeout(error)) return "TIMEOUT";
-  return "INTERNAL";
-}
 
 function stempel(jetzt: Jetzt): string {
   const stunden = Math.floor((jetzt.minuten % 1440) / 60);
@@ -110,48 +108,36 @@ export class RechnungsRunner {
 
   async lauf(request: ParsedLauf): Promise<LaufResult> {
     const started = Date.now();
-    const releaseLock = await this.lock.acquire();
-    const state = { step: "start" };
     const jetzt = request.stichtag ?? jetztBerlin(this.now());
-    let browser: Browser | undefined;
-    let context: BrowserContext | undefined;
-    let page: Page | undefined;
-    try {
-      browser = await this.launch();
-      context = await browser.newContext({
-        locale: "de-DE",
-        timezoneId: "Europe/Berlin",
-        viewport: { width: 1366, height: 900 },
-        acceptDownloads: false,
-        serviceWorkers: "block",
-      });
-      page = await context.newPage();
-      page.setDefaultTimeout(this.cfg.stepTimeoutMs);
-      return await withDeadline(this.durchlauf(context, page, jetzt, state, started), this.cfg.laufTimeoutMs);
-    } catch (error) {
-      return this.fehlschlag(error, state.step, jetzt, started);
-    } finally {
-      await context?.unrouteAll({ behavior: "ignoreErrors" }).catch(() => undefined);
-      await withDeadline(logoutQuietly(page), 5000).catch(() => undefined);
-      await context?.close().catch(() => undefined);
-      await browser?.close().catch(() => undefined);
-      releaseLock();
-    }
+    const lauf = await imBrowser(
+      {
+        launch: this.launch,
+        lock: this.lock,
+        timeoutMs: this.cfg.laufTimeoutMs,
+        stepTimeoutMs: this.cfg.stepTimeoutMs,
+        screenshot: screenshotWenn(this.cfg.screenshotBeiFehler),
+        kontext: OHNE_SERVICEWORKER,
+      },
+      (sitzung) => this.durchlauf(sitzung, jetzt, started),
+    );
+    if (lauf.ok) return lauf.wert;
+    const bericht = fehlerbericht(lauf, this.log);
+    const durationMs = Date.now() - started;
+    this.log.error("Lauf fehlgeschlagen", { errorCode: bericht.errorCode, step: bericht.step, durationMs });
+    return { ok: false, modus: this.cfg.modus, stichtag: stempel(jetzt), seminare: [], ...bericht, durationMs };
   }
 
-  private async durchlauf(context: BrowserContext, page: Page, jetzt: Jetzt, state: { step: string }, started: number): Promise<LaufResult> {
-    state.step = "login";
-    await login(page, this.cfg);
-    state.step = "gliederung";
-    await ensureGliederung(page, this.cfg);
+  private async durchlauf(sitzung: Sitzung, jetzt: Jetzt, started: number): Promise<LaufResult> {
+    const { context, page } = sitzung;
+    await anmelden(sitzung, this.cfg);
     const blockiert = this.cfg.modus === "dry" ? await sperreSchreibzugriffe(context, this.log) : () => 0;
 
-    state.step = "seminare";
+    sitzung.step = "seminare";
     const zeitraum = fenster(jetzt.tag, this.cfg.rueckblickTage, this.cfg.horizontTage);
     const gewaehlt = waehleSeminare(await ladeSeminarListe(page, this.cfg, jahreIm(zeitraum)), zeitraum);
     const mitAnmeldungen = gewaehlt.filter((eintrag) => eintrag.anmeldungen > 0);
 
-    state.step = "seminar";
+    sitzung.step = "seminar";
     const seminare: SeminarBericht[] = [];
     for (const eintrag of mitAnmeldungen) seminare.push(await this.pruefeSeminar(page, eintrag, jetzt));
 
@@ -200,9 +186,9 @@ export class RechnungsRunner {
             aktion: "keine",
             ergebnis: "fehler",
             nachruecker: false,
-            grund: "Gebühr nicht lesbar",
+            grund: `Planung fehlgeschlagen im Schritt ${(error instanceof IscBotError ? error.step : undefined) ?? "planen"}`,
             errorCode: errorCodeOf(error),
-            fehler: this.meldung(error),
+            fehler: meldung(error, this.log),
           });
           this.log.error("Teilnehmer konnte nicht gelesen werden", { seminarId: eintrag.id, anmNr: person.anmNr, errorCode: errorCodeOf(error) });
         }
@@ -211,7 +197,7 @@ export class RechnungsRunner {
       return bericht;
     } catch (error) {
       this.log.error("Seminar konnte nicht gelesen werden", { seminarId: eintrag.id, errorCode: errorCodeOf(error) });
-      return { ...kopf, aktionen: [], errorCode: errorCodeOf(error), error: this.meldung(error) };
+      return { ...kopf, aktionen: [], errorCode: errorCodeOf(error), error: meldung(error, this.log) };
     }
   }
 
@@ -229,7 +215,7 @@ export class RechnungsRunner {
           const code = errorCodeOf(error);
           aktion.ergebnis = code === "STATE_CHANGED" ? "uebersprungen" : "fehler";
           aktion.errorCode = code;
-          aktion.fehler = this.meldung(error);
+          aktion.fehler = meldung(error, this.log);
         }
         this.log.info("Ausgeführt", { seminarId, anmNr: aktion.anmNr, aktion: aktion.aktion, ergebnis: aktion.ergebnis, errorCode: aktion.errorCode ?? null });
       }
@@ -304,28 +290,5 @@ export class RechnungsRunner {
 
   private stammdaten(teilnehmer: Teilnehmer): Pick<AktionBericht, "anmNr" | "teilnehmer" | "alterStatus"> {
     return { anmNr: teilnehmer.anmNr, teilnehmer: anzeigeName(teilnehmer), alterStatus: alterStatus(teilnehmer) };
-  }
-
-  private meldung(error: unknown): string {
-    return this.log.redact(error instanceof Error ? error.message : String(error));
-  }
-
-  private fehlschlag(error: unknown, step: string, jetzt: Jetzt, started: number): LaufResult {
-    const durationMs = Date.now() - started;
-    const code = errorCodeOf(error);
-    const iscError = error instanceof IscBotError ? error : undefined;
-    const errorStep = iscError?.step ?? step;
-    this.log.error("Lauf fehlgeschlagen", { errorCode: code, step: errorStep, durationMs });
-    return {
-      ok: false,
-      modus: this.cfg.modus,
-      stichtag: stempel(jetzt),
-      seminare: [],
-      errorCode: code,
-      step: errorStep,
-      error: this.meldung(error),
-      ...(iscError && iscError.details.length > 0 ? { details: iscError.details } : {}),
-      durationMs,
-    };
   }
 }

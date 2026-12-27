@@ -1,10 +1,12 @@
+import { ISC_SEL } from "../basis.js";
+
 export const SEL = {
   liste: {
-    tabelle: "#seminarTeilnehmerEventsTable",
-    zeilen: "#seminarTeilnehmerEventsTable tbody tr",
+    tabelle: ISC_SEL.seminar.teilnehmerTabelle,
+    zeilen: `${ISC_SEL.seminar.teilnehmerTabelle} tbody tr`,
     keineEintraege: "no-records-found",
-    kopf: "#seminarTeilnehmerEventsTable thead th",
-    auswahl: 'input[name="teilnehmerAuswahlAusTeilnehmerList[]"]',
+    kopf: `${ISC_SEL.seminar.teilnehmerTabelle} thead th`,
+    auswahl: ISC_SEL.seminar.auswahl,
     fuss: ".fixed-table-pagination .pagination-detail",
     meldeDatum: "#LehrgangDetailsMeldeschlussDatum",
     meldeZeit: "#LehrgangDetailsMeldeschlussZeit",
@@ -19,9 +21,6 @@ export const SEL = {
   gebuehrDialog: {
     auswahl: "#zielgebuehrid__",
     zuordnen: 'button[name="gebuehrTeilnehmer"]',
-  },
-  planung: {
-    tabelle: "#LehrgangUebersicht",
   },
   status: {
     oeffnen: 'button[onclick*="SeminarModalTnChangeStatus"]',
@@ -43,10 +42,6 @@ export const SEL = {
 
 export function listeUrl(baseUrl: string, seminarId: string): string {
   return `${baseUrl}/apps/seminar?page=planung&id=${seminarId}&sub=lehrgangTabTeilnehmer`;
-}
-
-export function planungUrl(baseUrl: string): string {
-  return `${baseUrl}/apps/seminar?page=planung`;
 }
 
 export function detailsUrl(baseUrl: string, seminarId: string): string {

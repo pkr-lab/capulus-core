@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateNewsRequest } from "../../src/validation.js";
-import { ValidationError } from "../../src/errors.js";
+import { ValidationError } from "../../src/basis.js";
 import { testConfig } from "../fixtures/config.js";
 import { JPEG_BASE64, PNG_BASE64, WEBP_BASE64 } from "../fixtures/images.js";
 

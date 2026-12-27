@@ -4,11 +4,11 @@ import type http from "node:http";
 import type { AddressInfo } from "node:net";
 import { createServer } from "../../src/server.js";
 import { IscNewsRunner, launchChromium } from "../../src/runner.js";
-import { RunLock } from "../../src/mutex.js";
-import { Logger } from "../../src/logger.js";
-import { startMockIsc, type MockIsc } from "../fixtures/mock-isc.js";
+import { RunLock } from "../../src/basis.js";
+import { Logger } from "../../src/basis.js";
+import { startMockIsc, type MockIsc } from "../../../../../../libs/isc-common/test/mock-isc.js";
 import { testConfig } from "../fixtures/config.js";
-import { browserAvailable } from "../fixtures/browser.js";
+import { browserAvailable } from "../../../../../../libs/isc-common/test/browser.js";
 import { PNG_BASE64 } from "../fixtures/images.js";
 
 const silent = new Logger(true);

@@ -1,0 +1,8 @@
+*
+!argocd/apps/tech/isc-manager-bot/package.json
+!argocd/apps/tech/isc-manager-bot/package-lock.json
+!argocd/apps/tech/isc-manager-bot/tsconfig.json
+!argocd/apps/tech/isc-manager-bot/src
+!argocd/apps/tech/isc-manager-bot/test
+!argocd/apps/tech/isc-manager-bot/scripts
+!libs/isc-common

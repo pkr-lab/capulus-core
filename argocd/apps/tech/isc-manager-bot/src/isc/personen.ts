@@ -1,7 +1,7 @@
 import type { Page, Locator } from "playwright";
 import type { Config } from "../config.js";
-import { BotError } from "../errors.js";
-import { isPlaywrightTimeout, requireAttached, requireVisible, waitForFirst } from "../pw.js";
+import { IscBotError } from "../basis.js";
+import { isPlaywrightTimeout, requireAttached, requireVisible, waitForFirst } from "../basis.js";
 import { collapse, normalizeName } from "../text.js";
 import { isoPrefix } from "../datetime.js";
 import { matchPerson } from "../sync/matching.js";
@@ -62,7 +62,7 @@ export function resolveCountry(options: CountryOption[], land: string): string {
   const wanted = normalizeName(land);
   const hit = options.find((option) => option.value !== "" && normalizeName(option.text) === wanted);
   if (!hit) {
-    throw new BotError("LAND_UNBEKANNT", "Das Land aus SEWOBE existiert im ISC nicht in der Auswahlliste", { step: "isc-address" });
+    throw new IscBotError("LAND_UNBEKANNT", "Das Land aus SEWOBE existiert im ISC nicht in der Auswahlliste", { step: "isc-address" });
   }
   return hit.value;
 }
@@ -125,7 +125,7 @@ async function fetchPersonList(page: Page, cfg: Config, filter: ListFilter): Pro
     },
     { url: ISC.urls.listData, ...filter },
   );
-  if (result.error !== "") throw new BotError("FORM_CHANGED", `Personenliste des ISC nicht lesbar (${result.error})`, { step });
+  if (result.error !== "") throw new IscBotError("FORM_CHANGED", `Personenliste des ISC nicht lesbar (${result.error})`, { step });
   return result.rows;
 }
 
@@ -281,9 +281,9 @@ export async function saveGrunddaten(page: Page, cfg: Config, uid: string, value
     cfg.saveTimeoutMs,
     "attached",
   );
-  if (outcome === 1) throw new BotError("SAVE_FAILED", "ISC meldet einen Fehler beim Speichern der Grunddaten", { step });
+  if (outcome === 1) throw new IscBotError("SAVE_FAILED", "ISC meldet einen Fehler beim Speichern der Grunddaten", { step });
   if (outcome === 2) {
-    throw new BotError("FORM_INVALID", "ISC lehnt Grunddaten als ungültig ab", { step, details: await invalidFields(page, ISC.grunddaten.form) });
+    throw new IscBotError("FORM_INVALID", "ISC lehnt Grunddaten als ungültig ab", { step, details: await invalidFields(page, ISC.grunddaten.form) });
   }
 
   await openPerson(page, cfg, uid);
@@ -295,7 +295,7 @@ export async function saveGrunddaten(page: Page, cfg: Config, uid: string, value
   if (values.gender !== undefined && after.gender !== values.gender) mismatch.push("geschlecht");
   if (values.dlrgManagerId !== undefined && after.dlrgManagerId !== values.dlrgManagerId) mismatch.push("dlrgManagerId");
   if (mismatch.length > 0) {
-    throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Grunddaten als gesetzt", { step, details: mismatch });
+    throw new IscBotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Grunddaten als gesetzt", { step, details: mismatch });
   }
 }
 
@@ -306,7 +306,7 @@ export async function saveAddress(page: Page, cfg: Config, uid: string, kind: "u
 
   if (kind === "update") {
     const current = await readAddress(page, cfg);
-    if (!current) throw new BotError("FORM_CHANGED", "Bestehende Adresse im ISC nicht mehr auffindbar", { step });
+    if (!current) throw new IscBotError("FORM_CHANGED", "Bestehende Adresse im ISC nicht mehr auffindbar", { step });
   } else {
     await neuKnopf(page, ISC.address.newButton, ISC.address.newButtonText).click({ timeout: cfg.stepTimeoutMs });
     await requireVisible(page.locator(ISC.address.strasse), cfg.stepTimeoutMs, "Adressformular", step);
@@ -323,8 +323,8 @@ export async function saveAddress(page: Page, cfg: Config, uid: string, kind: "u
   } catch (error) {
     if (!isPlaywrightTimeout(error)) throw error;
     const invalid = await invalidFields(page, ISC.address.form).catch(() => [] as string[]);
-    if (invalid.length > 0) throw new BotError("FORM_INVALID", "ISC lehnt die Adresse als ungültig ab", { step, details: invalid });
-    throw new BotError("SAVE_UNCONFIRMED", "Keine Bestätigung des ISC beim Speichern der Adresse", { step });
+    if (invalid.length > 0) throw new IscBotError("FORM_INVALID", "ISC lehnt die Adresse als ungültig ab", { step, details: invalid });
+    throw new IscBotError("SAVE_UNCONFIRMED", "Keine Bestätigung des ISC beim Speichern der Adresse", { step });
   }
 
   await openPerson(page, cfg, uid);
@@ -335,7 +335,7 @@ export async function saveAddress(page: Page, cfg: Config, uid: string, kind: "u
   if (!after || collapse(after.ort) !== collapse(values.ort)) mismatch.push("ort");
   if (!after || normalizeName(after.land) !== normalizeName(values.land)) mismatch.push("land");
   if (mismatch.length > 0) {
-    throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern eine andere Adresse als gesetzt", { step, details: mismatch });
+    throw new IscBotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern eine andere Adresse als gesetzt", { step, details: mismatch });
   }
 }
 
@@ -347,7 +347,7 @@ async function stepAction<T>(step: string, what: string, action: () => Promise<T
   try {
     return await action();
   } catch (error) {
-    if (isPlaywrightTimeout(error)) throw new BotError("FORM_CHANGED", `Zeitüberschreitung bei: ${what}`, { step });
+    if (isPlaywrightTimeout(error)) throw new IscBotError("FORM_CHANGED", `Zeitüberschreitung bei: ${what}`, { step });
     throw error;
   }
 }
@@ -361,20 +361,20 @@ async function pickGliederung(page: Page, cfg: Config, inputSelector: string, ed
   try {
     await suggestion.waitFor({ state: "visible", timeout: cfg.stepTimeoutMs });
   } catch (error) {
-    if (isPlaywrightTimeout(error)) throw new BotError("FORM_CHANGED", "Gliederungsvorschlag erscheint im ISC nicht", { step });
+    if (isPlaywrightTimeout(error)) throw new IscBotError("FORM_CHANGED", "Gliederungsvorschlag erscheint im ISC nicht", { step });
     throw error;
   }
   await stepAction(step, "Klick auf den Gliederungsvorschlag", () => suggestion.click({ timeout: cfg.stepTimeoutMs }));
   const edv = await stepAction(step, "Lesen der EDV-Nummer der Gliederung", () => page.locator(edvSelector).first().inputValue({ timeout: cfg.stepTimeoutMs }));
   if (edv !== cfg.gliederungEdv) {
-    throw new BotError("FORM_CHANGED", "Gliederungsauswahl hat nicht die erwartete EDV-Nummer gesetzt", { step });
+    throw new IscBotError("FORM_CHANGED", "Gliederungsauswahl hat nicht die erwartete EDV-Nummer gesetzt", { step });
   }
 }
 
 export async function saveMembership(page: Page, cfg: Config, uid: string, kind: "update" | "create", values: MembershipValues): Promise<void> {
   const step = "isc-membership";
   const current = kind === "update" ? await loadMembership(page, cfg, uid) : undefined;
-  if (kind === "update" && !current) throw new BotError("FORM_CHANGED", "Bestehende Mitgliedschaft im ISC nicht mehr auffindbar", { step });
+  if (kind === "update" && !current) throw new IscBotError("FORM_CHANGED", "Bestehende Mitgliedschaft im ISC nicht mehr auffindbar", { step });
   await openPerson(page, cfg, uid);
   if (current) {
     await openMembershipForEdit(page, cfg, current.id);
@@ -396,16 +396,16 @@ export async function saveMembership(page: Page, cfg: Config, uid: string, kind:
   } catch (error) {
     if (!isPlaywrightTimeout(error)) throw error;
     const invalid = await invalidFields(page, ISC.membership.form).catch(() => [] as string[]);
-    if (invalid.length > 0) throw new BotError("FORM_INVALID", "ISC lehnt die Mitgliedschaft als ungültig ab", { step, details: invalid });
-    throw new BotError("SAVE_UNCONFIRMED", "Keine Bestätigung des ISC beim Speichern der Mitgliedschaft", { step });
+    if (invalid.length > 0) throw new IscBotError("FORM_INVALID", "ISC lehnt die Mitgliedschaft als ungültig ab", { step, details: invalid });
+    throw new IscBotError("SAVE_UNCONFIRMED", "Keine Bestätigung des ISC beim Speichern der Mitgliedschaft", { step });
   }
   const after = await loadMembership(page, cfg, uid);
-  if (!after) throw new BotError("SAVE_UNCONFIRMED", "Mitgliedschaft ist nach dem Speichern im ISC nicht sichtbar", { step });
+  if (!after) throw new IscBotError("SAVE_UNCONFIRMED", "Mitgliedschaft ist nach dem Speichern im ISC nicht sichtbar", { step });
   const mismatch: string[] = [];
   if (after.nummer !== values.nummer) mismatch.push("mitgliedschaftsnummer");
   if (values.eintritt !== undefined && after.eintritt !== values.eintritt) mismatch.push("eintritt");
   if (mismatch.length > 0) {
-    throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Mitgliedschaftsdaten als gesetzt", { step, details: mismatch });
+    throw new IscBotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Mitgliedschaftsdaten als gesetzt", { step, details: mismatch });
   }
 }
 
@@ -438,19 +438,19 @@ export async function saveContacts(page: Page, cfg: Config, uid: string, wanted:
     const body = (await response.json().catch(() => undefined)) as { status?: unknown; mess?: unknown } | undefined;
     if (body?.status === false) {
       const reason = typeof body.mess === "string" && body.mess !== "" ? `: ${body.mess}` : "";
-      throw new BotError("SAVE_FAILED", `ISC meldet einen Fehler beim Speichern der Kontakte${reason}`, { step });
+      throw new IscBotError("SAVE_FAILED", `ISC meldet einen Fehler beim Speichern der Kontakte${reason}`, { step });
     }
     answer = body?.status === true ? "ok" : "unklar";
   } else {
     const invalid = await invalidFields(page, ISC.contact.form).catch(() => [] as string[]);
-    if (invalid.length > 0) throw new BotError("FORM_INVALID", "ISC lehnt die Kontakte als ungültig ab", { step, details: invalid });
+    if (invalid.length > 0) throw new IscBotError("FORM_INVALID", "ISC lehnt die Kontakte als ungültig ab", { step, details: invalid });
   }
 
   await openPerson(page, cfg, uid);
   const after = await readContacts(page);
   const mismatch = wanted.filter((contact) => !after.some((entry) => entry.type === contact.type && sameContactValue(contact.type, entry.value, contact.value)));
   if (mismatch.length > 0) {
-    throw new BotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Kontakte als gesetzt", {
+    throw new IscBotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Kontakte als gesetzt", {
       step,
       details: [`Antwort des ISC: ${answer}`, ...mismatch.map((contact) => CONTACT_LABEL[contact.type])],
     });
@@ -465,7 +465,7 @@ export async function readCreateCountryOptions(page: Page, cfg: Config): Promise
 
 export async function createPerson(page: Page, cfg: Config, target: Target, values: AddressValues | undefined): Promise<string> {
   const step = "isc-create";
-  if (target.gender === undefined) throw new BotError("GESCHLECHT_FEHLT", "Geschlecht fehlt für die Neuanlage", { step });
+  if (target.gender === undefined) throw new IscBotError("GESCHLECHT_FEHLT", "Geschlecht fehlt für die Neuanlage", { step });
   const options = await readCreateCountryOptions(page, cfg);
   const countryValue = values ? resolveCountry(options, values.land) : undefined;
 
@@ -499,13 +499,13 @@ export async function createPerson(page: Page, cfg: Config, target: Target, valu
   } catch (error) {
     if (!isPlaywrightTimeout(error)) throw error;
     const invalid = await invalidFields(page, ISC.create.form).catch(() => [] as string[]);
-    if (invalid.length > 0) throw new BotError("FORM_INVALID", "ISC lehnt die neue Person als ungültig ab", { step, details: invalid });
-    throw new BotError("SAVE_UNCONFIRMED", "Keine Bestätigung des ISC beim Anlegen der Person", { step });
+    if (invalid.length > 0) throw new IscBotError("FORM_INVALID", "ISC lehnt die neue Person als ungültig ab", { step, details: invalid });
+    throw new IscBotError("SAVE_UNCONFIRMED", "Keine Bestätigung des ISC beim Anlegen der Person", { step });
   }
 
   const match = matchPerson(await loadCandidates(page, cfg, target), target, cfg.numberPrefix);
   if (match.kind === "none") {
-    throw new BotError("SAVE_UNCONFIRMED", "Neu angelegte Person ist im ISC nicht auffindbar", { step });
+    throw new IscBotError("SAVE_UNCONFIRMED", "Neu angelegte Person ist im ISC nicht auffindbar", { step });
   }
   return match.uid;
 }

@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import type { Config } from "../config.js";
-import { IscBotError } from "../errors.js";
+import { IscBotError } from "../basis.js";
 import { finderUrl } from "./selectors.js";
 import { normalizeForComparison } from "../text.js";
 

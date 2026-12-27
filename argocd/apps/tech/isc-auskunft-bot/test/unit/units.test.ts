@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gleicheEmail, passtName, validiereAnfrage } from "../../src/abgleich.js";
+import { gleicheEmail, passtName, validiereAnfrage } from "../../src/basis.js";
 import { istLesend } from "../../src/nurlesen.js";
 import { waehleSeminare } from "../../src/runner.js";
 

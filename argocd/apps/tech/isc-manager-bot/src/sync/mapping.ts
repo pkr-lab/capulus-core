@@ -1,4 +1,4 @@
-import { BotError } from "../errors.js";
+import { IscBotError } from "../basis.js";
 import { parseGermanDate } from "../datetime.js";
 import { collapse, normalizeName } from "../text.js";
 import type { Contact, Gender, SewobePerson, Target } from "./types.js";
@@ -80,7 +80,7 @@ export function toTarget(person: SewobePerson): Target {
   if (!/^\d{13}$/.test(nummer)) problems.push("Mitgliedsnummer hat keine 13 Ziffern");
 
   if (problems.length > 0 || gebdate === undefined) {
-    throw new BotError("SEWOBE_DATA_INVALID", "Daten aus SEWOBE unvollständig oder ungültig", { step: "mapping", details: problems });
+    throw new IscBotError("SEWOBE_DATA_INVALID", "Daten aus SEWOBE unvollständig oder ungültig", { step: "mapping", details: problems });
   }
 
   const warnings: string[] = [];

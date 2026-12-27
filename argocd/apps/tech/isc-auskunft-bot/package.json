@@ -10,10 +10,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test --test-concurrency=1 dist/isc-auskunft-bot/test/unit/*.test.js dist/isc-auskunft-bot/test/e2e/*.test.js",
-    "test:unit": "npm run build && node --test dist/isc-auskunft-bot/test/unit/*.test.js",
-    "test:e2e": "npm run build && node --test --test-concurrency=1 dist/isc-auskunft-bot/test/e2e/*.test.js",
-    "start": "node dist/isc-auskunft-bot/src/main.js"
+    "test": "npm run build && node --test --test-concurrency=1 dist/argocd/apps/tech/isc-auskunft-bot/test/unit/*.test.js dist/argocd/apps/tech/isc-auskunft-bot/test/e2e/*.test.js",
+    "test:unit": "npm run build && node --test dist/argocd/apps/tech/isc-auskunft-bot/test/unit/*.test.js",
+    "test:e2e": "npm run build && node --test --test-concurrency=1 dist/argocd/apps/tech/isc-auskunft-bot/test/e2e/*.test.js",
+    "start": "node dist/argocd/apps/tech/isc-auskunft-bot/src/main.js"
   },
   "dependencies": {
     "playwright": "1.66.1"

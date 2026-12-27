@@ -62,6 +62,7 @@ readinessProbe:
   failureThreshold: 3
 
 config:
+  screenshotBeiFehler: "false"
   modus: "dry"
   iscBaseUrl: "https://dlrg.net"
   gliederungEdv: "1002011"

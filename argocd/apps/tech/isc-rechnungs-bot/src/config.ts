@@ -1,10 +1,8 @@
-import { ConfigError, intFromEnv, requiredFromEnv, type IscSessionConfig } from "./basis.js";
+import { ConfigError, basisConfig, intFromEnv, type BasisConfig } from "./basis.js";
 
 export type Modus = "dry" | "active";
 
-export type Config = IscSessionConfig & {
-  port: number;
-  apiToken: string;
+export type Config = BasisConfig & {
   modus: Modus;
   statusMail: boolean;
   rueckblickTage: number;
@@ -12,14 +10,10 @@ export type Config = IscSessionConfig & {
   faelligVorBeginnTage: number | undefined;
   listeSettleMs: number;
   laufTimeoutMs: number;
-  lockWaitMs: number;
   maxBodyBytes: number;
 };
 
 const DEFAULTS = {
-  port: 8080,
-  iscBaseUrl: "https://dlrg.net",
-  gliederungEdv: "1002011",
   rueckblickTage: 14,
   horizontTage: 400,
   faelligVorBeginnTage: 1,
@@ -51,17 +45,8 @@ function statusMailAusEnv(env: NodeJS.ProcessEnv): boolean {
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const rueckblickTage = intFromEnv(env, "RUECKBLICK_TAGE", DEFAULTS.rueckblickTage, 0);
   const horizontTage = intFromEnv(env, "HORIZONT_TAGE", DEFAULTS.horizontTage, 1);
-  const baseUrl = (env.ISC_BASE_URL ?? DEFAULTS.iscBaseUrl).replace(/\/+$/, "");
-  if (!/^https:\/\//.test(baseUrl) && env.ALLOW_HTTP_ISC !== "true") {
-    throw new ConfigError("ISC_BASE_URL muss mit https:// beginnen");
-  }
   return {
-    port: intFromEnv(env, "PORT", DEFAULTS.port, 1),
-    apiToken: requiredFromEnv(env, "API_TOKEN"),
-    iscBaseUrl: baseUrl,
-    iscUsername: requiredFromEnv(env, "ISC_USERNAME"),
-    iscPassword: requiredFromEnv(env, "ISC_PASSWORD"),
-    gliederungEdv: env.GLIEDERUNG_EDV?.trim() || DEFAULTS.gliederungEdv,
+    ...basisConfig(env, DEFAULTS),
     modus: modusAusEnv(env),
     statusMail: statusMailAusEnv(env),
     rueckblickTage,
@@ -69,8 +54,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     faelligVorBeginnTage: faelligVorBeginn(env),
     listeSettleMs: intFromEnv(env, "LISTE_SETTLE_MS", DEFAULTS.listeSettleMs, 0),
     laufTimeoutMs: intFromEnv(env, "LAUF_TIMEOUT_MS", DEFAULTS.laufTimeoutMs, 10_000),
-    stepTimeoutMs: intFromEnv(env, "STEP_TIMEOUT_MS", DEFAULTS.stepTimeoutMs, 1000),
-    lockWaitMs: intFromEnv(env, "LOCK_WAIT_MS", DEFAULTS.lockWaitMs, 0),
     maxBodyBytes: intFromEnv(env, "MAX_BODY_BYTES", DEFAULTS.maxBodyBytes, 1),
   };
 }

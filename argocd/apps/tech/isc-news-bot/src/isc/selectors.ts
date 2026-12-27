@@ -1,19 +1,9 @@
+import { ISC_SEL } from "../basis.js";
+
 export const SEL = {
-  login: {
-    form: 'form[name="Login"]',
-    user: 'input[name="auth[user]"]',
-    pass: "#passwordInput",
-    stayLoggedIn: "#stayLoggedInBig",
-    submit: 'button[type="submit"], input[type="submit"]',
-  },
-  logout: "#LogoutButton",
-  gliederung: {
-    navbarTitle: "a#navbarDropdownMenuLink[title]",
-    activeItem: "#gldPickerMenu .dropdown-item.active",
-    changeInput: "input#edvnummer",
-    changeForm: "form#changeGliederung",
-    edvSuffix: "#gld",
-  },
+  login: ISC_SEL.login,
+  logout: ISC_SEL.logout,
+  gliederung: ISC_SEL.gliederung,
   news: {
     form: 'form[name="newsForm"]',
     id: 'input[name="ID"]',

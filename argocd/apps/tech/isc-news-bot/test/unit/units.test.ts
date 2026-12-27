@@ -1,16 +1,17 @@
+import { IscBotError, errorCodeOf } from "../../src/basis.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatBerlinLocal, toIscLocal } from "../../src/datetime.js";
 import { overallTimeoutMs } from "../../src/timeout.js";
 import { resolveCategories } from "../../src/categories.js";
-import { ValidationError } from "../../src/errors.js";
-import { RunLock } from "../../src/mutex.js";
-import { isAuthorized } from "../../src/auth.js";
-import { Logger } from "../../src/logger.js";
+import { ValidationError } from "../../src/basis.js";
+import { RunLock } from "../../src/basis.js";
+import { isAuthorized } from "../../src/basis.js";
+import { Logger } from "../../src/basis.js";
 import { normalizeHtml } from "../../src/isc/news-form.js";
 import { normalizeForComparison } from "../../src/text.js";
-import { parseEdv } from "../../src/isc/session.js";
-import { MOCK_CATEGORIES } from "../fixtures/mock-isc.js";
+import { parseEdv } from "../../src/basis.js";
+import { MOCK_CATEGORIES } from "../../../../../../libs/isc-common/test/mock-isc.js";
 
 test("Datum: Sommerzeit und Winterzeit für Europe/Berlin", () => {
   assert.equal(formatBerlinLocal(new Date("2026-07-01T12:00:00Z")), "2026-07-01T14:00");
@@ -124,4 +125,11 @@ test("Logger: Geheimnisse und sensible Felder werden entfernt", () => {
   for (const forbidden of ["password", "csrf", "cookie", "dataBase64", "lastChangeAznzeige"]) {
     assert.equal(forbidden in entry, false, `${forbidden} darf nicht geloggt werden`);
   }
+});
+
+test("errorCodeOf: Playwright-Timeouts werden TIMEOUT, Unbekanntes bleibt INTERNAL", () => {
+  const timeout = Object.assign(new Error("locator.waitFor: Timeout 30000ms exceeded"), { name: "TimeoutError" });
+  assert.equal(errorCodeOf(timeout), "TIMEOUT");
+  assert.equal(errorCodeOf(new IscBotError("LOGIN_FAILED", "x")), "LOGIN_FAILED");
+  assert.equal(errorCodeOf(new Error("kaputt")), "INTERNAL");
 });

@@ -44,7 +44,7 @@ provisioniert [capulus-ansible](https://github.com/pkr-lab/capulus-ansible), die
 | `.github/workflows/` | `ci.yml` (Pflicht-Gate), `build-images.yml`, Promotion-/Sync-Workflows, Renovate, Release |
 
 Eigener Code mit Tests: `argocd/apps/tech/carplay-api/src` (Go),
-`argocd/apps/tech/isc-news-bot` und `argocd/apps/tech/isc-manager-bot` (TypeScript/Node, Playwright).
+`argocd/apps/tech/isc-*-bot` mit der gemeinsamen Basis `libs/isc-common` und der Helm-Library `libs/isc-chart` (TypeScript/Node, Playwright).
 
 ---
 

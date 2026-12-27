@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BotError } from "../../src/errors.js";
+import { IscBotError } from "../../src/basis.js";
 import { resolveGroup } from "../../src/isc/training.js";
 import { nextFreeNumber, planNewPerson, toNewTarget } from "../../src/sync/neu.js";
 import { MAX_NEW_PERSONS, validateNewPersonsRequest, type NewPerson } from "../../src/validation.js";
@@ -34,7 +34,7 @@ test("nextFreeNumber: voller Bereich liefert KEINE_NUMMER_FREI", () => {
   const used = new Set(Array.from({ length: 20 }, (_, index) => `${PREFIX}${String(index + 1).padStart(6, "0")}`));
   assert.throws(
     () => nextFreeNumber(used, PREFIX, 1, 20),
-    (error: unknown) => error instanceof BotError && error.code === "KEINE_NUMMER_FREI",
+    (error: unknown) => error instanceof IscBotError && error.code === "KEINE_NUMMER_FREI",
   );
 });
 
@@ -61,7 +61,7 @@ test("planNewPerson: ohne Geschlecht GESCHLECHT_FEHLT", () => {
   const target = toNewTarget({ ...erika, geschlecht: undefined }, "1002011000011");
   assert.throws(
     () => planNewPerson(target, "Ortsgruppe Andernach e.V."),
-    (error: unknown) => error instanceof BotError && error.code === "GESCHLECHT_FEHLT",
+    (error: unknown) => error instanceof IscBotError && error.code === "GESCHLECHT_FEHLT",
   );
 });
 
@@ -88,7 +88,7 @@ test("resolveGroup: Name ohne Groß-/Kleinschreibung, ID, unbekannt und mehrdeut
   for (const wanted of ["Gruppe 9", "Gruppe 2"]) {
     assert.throws(
       () => resolveGroup(groups, wanted),
-      (error: unknown) => error instanceof BotError && error.code === "GRUPPE_UNBEKANNT",
+      (error: unknown) => error instanceof IscBotError && error.code === "GRUPPE_UNBEKANNT",
     );
   }
 });
@@ -100,7 +100,7 @@ test("validateNewPersonsRequest: sammelt alle Fehler", () => {
         dryRun: "ja",
         personen: [{ vorname: "", nachname: "Muster", geburtsdatum: "2018-02-30", geschlecht: "x" }, "text"],
       }),
-    (error: unknown) => error instanceof BotError && error.code === "VALIDATION_FAILED" && error.details.length >= 5,
+    (error: unknown) => error instanceof IscBotError && error.code === "VALIDATION_FAILED" && error.details.length >= 5,
   );
 });
 

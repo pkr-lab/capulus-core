@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { datum, filtereUrkunden, normalisiereUrkunde, parseUrkundenQuery, STANDARD_PO_NUMMERN } from "../../src/urkunden.js";
-import { ValidationError } from "../../src/errors.js";
-import { MOCK_URKUNDEN } from "../fixtures/urkunden.js";
+import { datum, filtereUrkunden, normalisiereUrkunde, parseUrkundenQuery, STANDARD_PO_NUMMERN } from "../../src/basis.js";
+import { ValidationError } from "../../src/basis.js";
+import { MOCK_URKUNDEN } from "../../../../../../libs/isc-common/test/urkunden.js";
 
 test("Urkunden: nur Seepferdchen, Bronze, Silber, Gold und Juniorretter", () => {
   assert.deepEqual([...STANDARD_PO_NUMMERN], ["111", "121", "122", "123", "141"]);

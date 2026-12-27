@@ -1,4 +1,4 @@
-import { ValidationError } from "./errors.js";
+import { ValidationError } from "./basis.js";
 import { normalizeForComparison } from "./text.js";
 
 export type CategoryOption = { value: string; name: string };

@@ -1,5 +1,5 @@
 import type { Config, Mode } from "./config.js";
-import { ValidationError } from "./errors.js";
+import { ValidationError } from "./basis.js";
 import { toIscLocal, formatBerlinLocal } from "./datetime.js";
 import { decodeImage, ALLOWED_IMAGE_TYPES, type DecodedImage, type ImageMimeType } from "./images.js";
 

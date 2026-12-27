@@ -1,9 +1,7 @@
 *
-!isc-auskunft-bot/package.json
-!isc-auskunft-bot/package-lock.json
-!isc-auskunft-bot/tsconfig.json
-!isc-auskunft-bot/src
-!isc-auskunft-bot/test
-!isc-news-bot/package.json
-!isc-news-bot/src
-!isc-news-bot/test
+!argocd/apps/tech/isc-auskunft-bot/package.json
+!argocd/apps/tech/isc-auskunft-bot/package-lock.json
+!argocd/apps/tech/isc-auskunft-bot/tsconfig.json
+!argocd/apps/tech/isc-auskunft-bot/src
+!argocd/apps/tech/isc-auskunft-bot/test
+!libs/isc-common

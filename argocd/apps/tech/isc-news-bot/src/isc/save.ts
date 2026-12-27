@@ -1,8 +1,8 @@
 import type { Page } from "playwright";
 import type { Config } from "../config.js";
-import { IscBotError } from "../errors.js";
+import { IscBotError } from "../basis.js";
 import { SEL } from "./selectors.js";
-import { requireVisible, waitForFirst } from "./helpers.js";
+import { requireVisible, waitForFirst } from "../basis.js";
 
 async function readNewsId(page: Page): Promise<number | undefined> {
   const raw = await page

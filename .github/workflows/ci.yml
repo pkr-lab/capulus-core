@@ -59,7 +59,7 @@ jobs:
           bots=()
           for pkg in argocd/apps/tech/isc-*-bot/package.json; do
             dir=$(dirname "$pkg")
-            if affected "$dir"; then bots+=("\"$(basename "$dir")\""); fi
+            if affected "$dir" || affected libs/isc-common; then bots+=("\"$(basename "$dir")\""); fi
           done
 
           echo "go=$go" >> "$GITHUB_OUTPUT"

@@ -1,8 +1,8 @@
 import type { FrameLocator, Page } from "playwright";
 import type { Config } from "../config.js";
-import { BotError } from "../errors.js";
+import { IscBotError } from "../basis.js";
 import type { SewobePerson } from "../sync/types.js";
-import { isPlaywrightTimeout, requireAttached } from "../pw.js";
+import { isPlaywrightTimeout, requireAttached } from "../basis.js";
 import type { Hit } from "./search.js";
 import { SEWOBE } from "./selectors.js";
 
@@ -33,7 +33,7 @@ async function readEintritt(frame: FrameLocator, cfg: Config): Promise<string> {
 
 export async function readPerson(page: Page, cfg: Config, hit: Hit): Promise<SewobePerson> {
   const step = "sewobe-person";
-  if (hit.href === "") throw new BotError("FORM_CHANGED", "Treffer in SEWOBE enthält keinen Link zur Personenseite", { step });
+  if (hit.href === "") throw new IscBotError("FORM_CHANGED", "Treffer in SEWOBE enthält keinen Link zur Personenseite", { step });
   const target = new URL(hit.href, page.url()).toString();
   await page.goto(target, { waitUntil: "domcontentloaded", timeout: cfg.stepTimeoutMs });
 

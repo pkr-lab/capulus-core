@@ -4,9 +4,9 @@ import type { AddressInfo } from "node:net";
 import { AbzeichenRunner, launchChromium } from "../../src/runner.js";
 import { createServer } from "../../src/server.js";
 import { Logger, RunLock } from "../../src/basis.js";
-import { startMockIsc, OTHER_EDV, type MockOptions } from "../../../isc-news-bot/test/fixtures/mock-isc.js";
-import { browserAvailable } from "../../../isc-news-bot/test/fixtures/browser.js";
-import { MOCK_URKUNDEN } from "../../../isc-news-bot/test/fixtures/urkunden.js";
+import { startMockIsc, OTHER_EDV, type MockOptions } from "../../../../../../libs/isc-common/test/mock-isc.js";
+import { browserAvailable } from "../../../../../../libs/isc-common/test/browser.js";
+import { MOCK_URKUNDEN } from "../../../../../../libs/isc-common/test/urkunden.js";
 import { testConfig } from "../fixtures/config.js";
 import type { Details } from "../../src/details.js";
 

@@ -1,5 +1,5 @@
 import type { Config } from "../../src/config.js";
-import { MOCK_EDV, MOCK_PASS, MOCK_USER } from "./mock-isc.js";
+import { MOCK_EDV, MOCK_PASS, MOCK_USER } from "../../../../../../libs/isc-common/test/mock-isc.js";
 
 export function testConfig(baseUrl: string, overrides: Partial<Config> = {}): Config {
   return {

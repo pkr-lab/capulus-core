@@ -1,19 +1,9 @@
+import { ISC_SEL } from "../basis.js";
+
 export const ISC = {
-  login: {
-    form: 'form[name="Login"]',
-    user: 'input[name="auth[user]"]',
-    pass: "#passwordInput",
-    stayLoggedIn: "#stayLoggedInBig",
-    submit: 'button[type="submit"], input[type="submit"]',
-  },
-  logout: "#LogoutButton",
-  gliederung: {
-    navbarTitle: "a#navbarDropdownMenuLink[title]",
-    activeItem: "#gldPickerMenu .dropdown-item.active",
-    changeInput: "input#edvnummer",
-    changeForm: "form#changeGliederung",
-    edvSuffix: "#gld",
-  },
+  login: ISC_SEL.login,
+  logout: ISC_SEL.logout,
+  gliederung: ISC_SEL.gliederung,
   grunddaten: {
     form: "#persongrunddatenform",
     vorname: "#persongrunddatenform #vorname",
@@ -45,10 +35,10 @@ export const ISC = {
   },
   contact: {
     tab: 'a[href="#personTabcontact"]',
-    form: "#personcontactform",
-    rows: '#personcontactform [id^="personcontactrow"]',
-    type: "select[name$='[contact_type]']",
-    entry: "[name$='[contact_entry]']",
+    form: ISC_SEL.kontakt.formular,
+    rows: ISC_SEL.kontakt.zeilen,
+    type: ISC_SEL.kontakt.typ,
+    entry: ISC_SEL.kontakt.wert,
     addButton: '#personcontactform input[onclick*="addRow"]',
     save: '#personcontactform input[onclick*="editPersonElement"]',
     saveResponse: "action=editpersoncontact",
