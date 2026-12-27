@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 values="$repo_root/argocd/apps/tech/mattermost/values.yaml"
 
-[[ -f "$values" ]] || { echo "Fehler: $values fehlt" >&2; exit 1; }
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
+require_file "$values"
+require_cmd kubeseal
 
 password="${MATTERMOST_SMTP_PASSWORD:-}"
 if [[ -z "$password" ]]; then
@@ -14,10 +14,7 @@ if [[ -z "$password" ]]; then
 fi
 [[ -n "$password" ]] || { echo "Fehler: kein Passwort angegeben" >&2; exit 1; }
 
-sealed="$(printf '%s' "$password" | kubeseal --raw \
-  --namespace mattermost --name mattermost-secrets \
-  --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-  --from-file=/dev/stdin)"
+sealed="$(printf '%s' "$password" | kubeseal_raw mattermost mattermost-secrets)"
 [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts" >&2; exit 1; }
 
 grep -q '^  encryptedSmtpPassword: ' "$values" || { echo "Fehler: encryptedSmtpPassword fehlt in $values" >&2; exit 1; }

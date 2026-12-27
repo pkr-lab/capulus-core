@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 creds="${TICKET_GATE_CREDENTIALS:-$HOME/ticket-gate-credentials-2026-10-30.txt}"
 values="$repo_root/argocd/apps/tech/ticket-gate/values.yaml"
 
-[[ -f "$creds" ]] || { echo "Fehler: $creds fehlt" >&2; exit 1; }
-[[ -f "$values" ]] || { echo "Fehler: $values fehlt" >&2; exit 1; }
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
-command -v openssl >/dev/null || { echo "Fehler: openssl nicht gefunden" >&2; exit 1; }
+require_file "$creds" "$values"
+require_cmd kubeseal openssl
 
 read_value() {
   local value
@@ -18,15 +16,8 @@ read_value() {
 }
 
 seal() {
-  local sealed
-  sealed="$(printf '%s' "$1" | kubeseal --raw \
-    --namespace ticket-gate --name ticket-gate-secrets \
-    --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-    --from-file=/dev/stdin)"
-  [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts" >&2; exit 1; }
-  printf '%s' "$sealed"
+  seal_value "$1" ticket-gate ticket-gate-secrets "kubeseal lieferte nichts"
 }
-
 hmac_secret="${TICKET_GATE_HMAC_SECRET:-$(openssl rand -hex 32)}"
 smtp_user="$(read_value smtp_user)"
 smtp_password="$(read_value smtp_password)"

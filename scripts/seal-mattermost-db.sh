@@ -1,26 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 values="$repo_root/argocd/apps/tech/mattermost/values.yaml"
 
-[[ -f "$values" ]] || { echo "Fehler: $values fehlt" >&2; exit 1; }
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
-command -v openssl >/dev/null || { echo "Fehler: openssl nicht gefunden" >&2; exit 1; }
+require_file "$values"
+require_cmd kubeseal openssl
 
 password="${MATTERMOST_DB_PASSWORD:-$(openssl rand -base64 32 | tr -d '=+/' | head -c 32)}"
 datasource="postgres://mattermost:${password}@mattermost-postgresql:5432/mattermost?sslmode=disable&connect_timeout=10"
 
 seal() {
-  local sealed
-  sealed="$(printf '%s' "$1" | kubeseal --raw \
-    --namespace mattermost --name mattermost-secrets \
-    --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-    --from-file=/dev/stdin)"
-  [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts" >&2; exit 1; }
-  printf '%s' "$sealed"
+  seal_value "$1" mattermost mattermost-secrets "kubeseal lieferte nichts"
 }
-
 datasource_sealed="$(seal "$datasource")"
 password_sealed="$(seal "$password")"
 

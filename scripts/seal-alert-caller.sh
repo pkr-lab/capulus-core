@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 values="${VALUES_FILE:-$repo_root/argocd/apps/tech/alert-caller/values.yaml}"
 
-[[ -f "$values" ]] || { echo "Fehler: $values fehlt" >&2; exit 1; }
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
+require_file "$values"
+require_cmd kubeseal
 grep -qE '^    SIP_PASSWORD: "' "$values" || { echo "Fehler: Schluessel SIP_PASSWORD fehlt in $values" >&2; exit 1; }
 
 read -rsp "Passwort des Linphone-Kontos capulus-core: " password
@@ -16,10 +16,7 @@ if [[ "$password" == *[\;\"[:space:]]* ]]; then
   exit 1
 fi
 
-sealed="$(printf '%s' "$password" | kubeseal --raw \
-  --namespace alert-caller --name alert-caller-secrets \
-  --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-  --from-file=/dev/stdin)"
+sealed="$(printf '%s' "$password" | kubeseal_raw alert-caller alert-caller-secrets)"
 unset password
 [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts" >&2; exit 1; }
 

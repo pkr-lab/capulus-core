@@ -1,21 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 garage_values="$repo_root/argocd/apps/tech/garage/values.yaml"
 argo_values="$repo_root/argocd/apps/tech/argo-workflows/values.yaml"
 
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
-command -v openssl >/dev/null || { echo "Fehler: openssl nicht gefunden" >&2; exit 1; }
+require_cmd kubeseal openssl
 
 seal() {
-  local value="$1" namespace="$2" name="$3" sealed
-  sealed="$(printf '%s' "$value" | kubeseal --raw \
-    --namespace "$namespace" --name "$name" \
-    --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-    --from-file=/dev/stdin)"
-  [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts fuer $namespace/$name" >&2; exit 1; }
-  printf '%s' "$sealed"
+  seal_value "$1" "$2" "$3" "kubeseal lieferte nichts fuer $2/$3"
 }
 
 set_value() {
@@ -28,11 +21,18 @@ rpc_secret="$(openssl rand -hex 32)"
 access_key="GK$(openssl rand -hex 12)"
 secret_key="$(openssl rand -hex 32)"
 
-set_value "$garage_values" encryptedRpcSecret "$(seal "$rpc_secret" garage garage-secrets)"
-set_value "$garage_values" encryptedAccessKey "$(seal "$access_key" garage garage-secrets)"
-set_value "$garage_values" encryptedSecretKey "$(seal "$secret_key" garage garage-secrets)"
-set_value "$argo_values" encryptedAccessKey "$(seal "$access_key" argo-workflows argo-artifacts-s3)"
-set_value "$argo_values" encryptedSecretKey "$(seal "$secret_key" argo-workflows argo-artifacts-s3)"
+# Erst alles versiegeln: scheitert kubeseal, bricht die Zuweisung ab und die Values bleiben unveraendert.
+garage_rpc="$(seal "$rpc_secret" garage garage-secrets)"
+garage_access="$(seal "$access_key" garage garage-secrets)"
+garage_secret="$(seal "$secret_key" garage garage-secrets)"
+argo_access="$(seal "$access_key" argo-workflows argo-artifacts-s3)"
+argo_secret="$(seal "$secret_key" argo-workflows argo-artifacts-s3)"
+
+set_value "$garage_values" encryptedRpcSecret "$garage_rpc"
+set_value "$garage_values" encryptedAccessKey "$garage_access"
+set_value "$garage_values" encryptedSecretKey "$garage_secret"
+set_value "$argo_values" encryptedAccessKey "$argo_access"
+set_value "$argo_values" encryptedSecretKey "$argo_secret"
 
 echo "versiegelt: ${garage_values#"$repo_root"/}, ${argo_values#"$repo_root"/}"
 echo "Access-Key-ID: $access_key"

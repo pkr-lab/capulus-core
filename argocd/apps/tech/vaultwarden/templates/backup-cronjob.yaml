@@ -27,6 +27,10 @@ spec:
           restartPolicy: Never
           containers:
             - name: backup
+              securityContext:
+                allowPrivilegeEscalation: false
+                seccompProfile:
+                  type: RuntimeDefault
               image: "{{ .Values.backup.image }}"
               imagePullPolicy: IfNotPresent
               command:

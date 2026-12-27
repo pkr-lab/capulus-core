@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 app="${1:-vaultwarden}"
 values="$repo_root/argocd/apps/tech/$app/values.yaml"
 
 [[ -f "$values" ]] || { echo "Fehler: $values nicht gefunden (Aufruf: $0 [vaultwarden|n8n|uptime-kuma|zammad|mattermost])" >&2; exit 1; }
 
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
-command -v openssl >/dev/null || { echo "Fehler: openssl nicht gefunden" >&2; exit 1; }
+require_cmd kubeseal openssl
 grep -qE '^  encryptedPassword: ' "$values" || { echo "Fehler: resticBackup.encryptedPassword fehlt in $values" >&2; exit 1; }
 
 read -rsp "Repository-Passwort (leer = zufällig erzeugen und einmal anzeigen): " password
@@ -19,10 +18,7 @@ if [[ -z "$password" ]]; then
   generated=1
 fi
 
-sealed="$(printf '%s' "$password" | kubeseal --raw \
-  --namespace "$app" --name "$app-restic" \
-  --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-  --from-file=/dev/stdin)"
+sealed="$(printf '%s' "$password" | kubeseal_raw "$app" "$app-restic")"
 [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts" >&2; exit 1; }
 
 sed -i -E "/^resticBackup:/,/^  encryptedPassword:/{s|^(  enabled: ).*|\1true|;s|^(  encryptedPassword: ).*|\1\"${sealed}\"|}" "$values"

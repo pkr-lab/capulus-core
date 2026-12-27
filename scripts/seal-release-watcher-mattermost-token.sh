@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/seal.sh"
 values="$repo_root/argocd/apps/tech/github-release-watcher/values.yaml"
 
-[[ -f "$values" ]] || { echo "Fehler: $values fehlt" >&2; exit 1; }
-command -v kubeseal >/dev/null || { echo "Fehler: kubeseal nicht gefunden" >&2; exit 1; }
+require_file "$values"
+require_cmd kubeseal
 
 token="${MATTERMOST_BOT_TOKEN:-}"
 if [[ -z "$token" ]]; then
@@ -14,10 +14,7 @@ if [[ -z "$token" ]]; then
 fi
 [[ -n "$token" ]] || { echo "Fehler: kein Token angegeben" >&2; exit 1; }
 
-sealed="$(printf '%s' "$token" | kubeseal --raw \
-  --namespace github-release-watcher --name github-release-watcher-mattermost-token \
-  --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
-  --from-file=/dev/stdin)"
+sealed="$(printf '%s' "$token" | kubeseal_raw github-release-watcher github-release-watcher-mattermost-token)"
 [[ -n "$sealed" ]] || { echo "Fehler: kubeseal lieferte nichts" >&2; exit 1; }
 
 python3 - "$values" "$sealed" <<'PY'
