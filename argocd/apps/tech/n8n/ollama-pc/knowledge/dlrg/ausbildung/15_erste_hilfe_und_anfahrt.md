@@ -6,7 +6,7 @@
 - Wird verlangt für Rettungsschwimmabzeichen Silber und Gold, für den Führerschein und für die Ausbildung betrieblicher Ersthelfer. Auch eine Erste-Hilfe-Fortbildung ist möglich.
 - Zusätzlich gibt es den Erweiterungskurs „Erste Hilfe bei Kindernotfällen“.
 - Infos: https://andernach.dlrg.de/kurse-und-sicherheit/erste-hilfe-kurse/
-- Kosten und freie Plätze nicht nennen, Termine stehen unter https://andernach.dlrg.de/kurse-und-sicherheit/anmeldung/
+- Freie Plätze nicht nennen, Termine stehen unter https://andernach.dlrg.de/kurse-und-sicherheit/anmeldung/
 
 ## Anfahrt
 - Hallenbad (Training und Schwimmkurse): Schillerring 9, 56626 Andernach.

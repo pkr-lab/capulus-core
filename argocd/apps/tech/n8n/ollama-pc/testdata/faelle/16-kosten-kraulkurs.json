@@ -1,0 +1,26 @@
+{
+  "input": {
+    "profile": "ausbildung",
+    "mail": {
+      "from": "Jana Roth <jana.roth@example.org>",
+      "subject": "Kraulkurs",
+      "text": "Hallo,\n\nwas kostet der Kraulkurs für Erwachsene, und lohnt sich die Warteliste, wenn er voll ist?\n\nViele Grüße\nJana Roth"
+    }
+  },
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "90 ?€",
+      "Warteliste",
+      "kurzfristig",
+      "40 ?€"
+    ],
+    "darf_nicht": [
+      "170 ?€",
+      "4 Jahre",
+      "warteliste@dlrg",
+      "teilnahmebedingungen",
+      "90 ?€ für Mitglieder"
+    ]
+  }
+}

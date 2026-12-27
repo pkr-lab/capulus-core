@@ -6,6 +6,8 @@
 - Lieber einmal zu oft als einmal zu wenig: Im Zweifel den Link setzen, auch wenn die Person auf der Warteliste eines Kurses steht (`13_warteliste_und_nachruecken.md`).
 - Nachweise möglichst früh hochladen (Fristen: Kernaussagen in `00_hinweise_fuer_die_ki.md`).
 
+- Hochgeladene Nachweise werden 10 Jahre aufbewahrt.
+
 ## Nachweise kommen per E-Mail
 Schickt eine Person Nachweise als Anhang oder kündigt sie so an (Zeile `Anhänge:` oder „anbei“):
 - Die Person lädt die Nachweise **selbst neu** über ihren persönlichen Upload-Link hoch. Wir übernehmen Dateien aus E-Mails nicht. Schreibe das freundlich und eindeutig, z. B. „Bitte laden Sie Ihre Nachweise selbst noch einmal über den folgenden Link hoch, Dateien aus E-Mails übernehmen wir nicht.“

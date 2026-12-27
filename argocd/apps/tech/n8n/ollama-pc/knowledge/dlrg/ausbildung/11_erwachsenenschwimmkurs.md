@@ -14,7 +14,7 @@
 - **Zahlung:** Nach der Anmeldung kommt eine Rechnung. Die Anmeldung ist erst gültig, wenn die Gebühr innerhalb von 14 Tagen überwiesen ist.
 - **Mitbringen:** Schwimmsachen, ggf. Schwimmbrille. Übungsmaterial wird gestellt.
 
-Kosten nicht nennen. Ferienregelung nicht bekannt: nicht erfinden.
+Ferienregelung nicht bekannt: nicht erfinden.
 
 ## Hinweise für die KI
 - Die Anmeldung kostet viele Erwachsene Überwindung. Besonders einfühlsam und ermutigend antworten, Ängste nicht kleinreden, nicht bewerten, keinen Druck machen.

@@ -1,0 +1,21 @@
+{
+  "input": {
+    "profile": "ausbildung",
+    "mail": {
+      "from": "Tom Berg <tom.berg@example.org>",
+      "subject": "Schwimmtraining",
+      "text": "Guten Tag,\n\nmeine Tochter ist 6. Wie lange wartet man ungefähr auf einen Platz im Schwimmtraining, und wo kann sie das Seepferdchen machen?\n\nViele Grüße\nTom Berg"
+    }
+  },
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "4 Jahre",
+      "Bademeister|Freibad"
+    ],
+    "darf_nicht": [
+      "Upload",
+      "90 ?€"
+    ]
+  }
+}
