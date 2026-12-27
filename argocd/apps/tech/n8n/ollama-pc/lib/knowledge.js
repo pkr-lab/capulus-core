@@ -68,9 +68,14 @@ function loadKnowledge(dir, profile, { exclude = [] } = {}) {
 
 function selectByTopic(files, themen, text) {
   if (!themen || !text) return files;
-  const matches = (name) => new RegExp(themen[name], 'i').test(text);
-  if (!files.some((file) => themen[file.name] && matches(file.name))) return files;
-  return files.filter((file) => !themen[file.name] || matches(file.name));
+  const nurBeiTreffer = (name) => Boolean(themen[name] && themen[name].nurBeiTreffer);
+  const matches = (name) => new RegExp(themen[name].muster || themen[name], 'i').test(text);
+  const eingegrenzt = files.some((file) => themen[file.name] && !nurBeiTreffer(file.name) && matches(file.name));
+  return files.filter((file) => {
+    if (!themen[file.name]) return true;
+    if (nurBeiTreffer(file.name)) return matches(file.name);
+    return !eingegrenzt || matches(file.name);
+  });
 }
 
 function formatKnowledge(files) {

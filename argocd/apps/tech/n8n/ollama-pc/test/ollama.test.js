@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const { ensureReady, ps, stats } = require('../lib/ollama');
 const { generateReply } = require('../lib/run');
 const { startServer, json, testConfig } = require('./helpers');
@@ -99,6 +100,26 @@ test('generateReply: lädt das Modell vor dem Chat und nutzt stream=false, num_c
   assert.equal(result.reply, 'Hallo!');
   assert.equal(result.stats.tokens_per_second, 20);
   assert.equal(result.stats.prompt_eval_duration_ms, 1000);
+});
+
+test('generateReply: vom ISC-Stand zählt für die Wissensauswahl nur der Kursname', async () => {
+  const server = await startServer((call, res) => {
+    if (call.url === '/api/tags') return json(res, 200, { models: [] });
+    if (call.body.messages.length === 0) return json(res, 200, { done: true });
+    return json(res, 200, chatBody());
+  });
+  const config = testConfig({ url: server.url, knowledgeDir: path.join(__dirname, '..', 'knowledge', 'dlrg') });
+  const isc = {
+    anfrage: { email: 'a@example.org', personen: [{ vorname: 'A', nachname: 'B' }] },
+    ergebnis: { ok: true, geprueft: 1, treffer: [{ sicherheit: 'email', titel: 'Crashkurs', voraussetzungen: [{ erfuellt: false, text: 'Nachweis' }] }] },
+  };
+  const result = await generateReply(config, { profile: 'ausbildung', isc, mail: { text: 'Ich habe den Beitrag überwiesen.' } }, { log: () => {} });
+  assert.ok(result.knowledge.files.includes('ausbildung/03_crashkurs_rettungsschwimmen.md'));
+  assert.ok(!result.knowledge.files.includes('ausbildung/13_warteliste_und_nachruecken.md'));
+  assert.ok(!result.knowledge.files.includes('ausbildung/04_pruefungsinhalte_bronze_silber.md'));
+  assert.equal(result.isc, true);
+  assert.match(server.calls.at(-1).body.messages[1].content, /Noch offene Voraussetzungen: Nachweis/);
+  await server.close();
 });
 
 test('generateReply: kürzt den Verlauf erneut, wenn der Prompt das Token-Budget überschritten hat', async () => {

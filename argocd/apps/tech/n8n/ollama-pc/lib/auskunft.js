@@ -118,6 +118,7 @@ function aufbereiten({ anfrage, ergebnis, jetzt = new Date() }) {
     notizHtml,
     ergaenzen: sicher.length > 0,
     abschnitt: sicher.length ? `Stand laut unserem System (${stand}):\n\n${angaben}` : '',
+    kurse: sicher.map((t) => t.titel).join('\n'),
     kontext: sicher.length
       ? `Geprüfter Anmeldestand aus dem System vom ${stand}. Beantworte die Frage damit und erfinde nichts dazu.\n\n${angaben}`
       : '',
