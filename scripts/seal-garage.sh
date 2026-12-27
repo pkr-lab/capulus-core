@@ -21,11 +21,18 @@ rpc_secret="$(openssl rand -hex 32)"
 access_key="GK$(openssl rand -hex 12)"
 secret_key="$(openssl rand -hex 32)"
 
-set_value "$garage_values" encryptedRpcSecret "$(seal "$rpc_secret" garage garage-secrets)"
-set_value "$garage_values" encryptedAccessKey "$(seal "$access_key" garage garage-secrets)"
-set_value "$garage_values" encryptedSecretKey "$(seal "$secret_key" garage garage-secrets)"
-set_value "$argo_values" encryptedAccessKey "$(seal "$access_key" argo-workflows argo-artifacts-s3)"
-set_value "$argo_values" encryptedSecretKey "$(seal "$secret_key" argo-workflows argo-artifacts-s3)"
+# Erst alles versiegeln: scheitert kubeseal, bricht die Zuweisung ab und die Values bleiben unveraendert.
+garage_rpc="$(seal "$rpc_secret" garage garage-secrets)"
+garage_access="$(seal "$access_key" garage garage-secrets)"
+garage_secret="$(seal "$secret_key" garage garage-secrets)"
+argo_access="$(seal "$access_key" argo-workflows argo-artifacts-s3)"
+argo_secret="$(seal "$secret_key" argo-workflows argo-artifacts-s3)"
+
+set_value "$garage_values" encryptedRpcSecret "$garage_rpc"
+set_value "$garage_values" encryptedAccessKey "$garage_access"
+set_value "$garage_values" encryptedSecretKey "$garage_secret"
+set_value "$argo_values" encryptedAccessKey "$argo_access"
+set_value "$argo_values" encryptedSecretKey "$argo_secret"
 
 echo "versiegelt: ${garage_values#"$repo_root"/}, ${argo_values#"$repo_root"/}"
 echo "Access-Key-ID: $access_key"

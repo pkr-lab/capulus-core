@@ -10,10 +10,16 @@ totp="$(ask SEWOBE_TOTP_SECRET | tr -d ' -' | tr 'a-z' 'A-Z')"
 
 api_token="${API_TOKEN:-$(openssl rand -hex 32)}"
 
-seal ISC_USERNAME "$(ask ISC_USERNAME)"
-seal ISC_PASSWORD "$(ask ISC_PASSWORD)"
-seal SEWOBE_USERNAME "$(ask SEWOBE_USERNAME)"
-seal SEWOBE_PASSWORD "$(ask SEWOBE_PASSWORD)"
+# Erst alles abfragen: nur eine Zuweisung bricht bei leerer Eingabe ab, bevor etwas versiegelt wird.
+isc_username="$(ask ISC_USERNAME)"
+isc_password="$(ask ISC_PASSWORD)"
+sewobe_username="$(ask SEWOBE_USERNAME)"
+sewobe_password="$(ask SEWOBE_PASSWORD)"
+
+seal ISC_USERNAME "$isc_username"
+seal ISC_PASSWORD "$isc_password"
+seal SEWOBE_USERNAME "$sewobe_username"
+seal SEWOBE_PASSWORD "$sewobe_password"
 seal SEWOBE_TOTP_SECRET "$totp"
 seal API_TOKEN "$api_token"
 
