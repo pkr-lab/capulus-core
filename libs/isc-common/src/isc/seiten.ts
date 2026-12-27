@@ -94,18 +94,25 @@ export async function rufeDienst(
   return antwort.data;
 }
 
-export async function ladeTeilnehmerSeite(page: Page, cfg: SeitenConfig, seminarId: string, anmNr: string): Promise<{ nachweise: unknown; offene: unknown }> {
-  const warte = (abfrage: string) =>
-    page
-      .waitForResponse((r) => r.url().includes(abfrage), { timeout: cfg.stepTimeoutMs })
-      .then((r) => r.json() as Promise<unknown>)
-      .catch(() => undefined);
-  const nachweise = warte("page=restNachweise&action=list");
-  const offene = warte("page=restVoraussetzungen&action=offenetn");
+export type TeilnehmerSeite = { nachweise: unknown; offene: unknown; antworten: string };
+
+export async function ladeTeilnehmerSeite(page: Page, cfg: SeitenConfig, seminarId: string, anmNr: string): Promise<TeilnehmerSeite> {
+  const warte = (name: string, aktion: string) =>
+    page.waitForResponse((r) => r.url().includes(`page=${name}&action=${aktion}`), { timeout: cfg.stepTimeoutMs }).then(
+      async (r) => {
+        const daten = (await r.json().catch(() => undefined)) as unknown;
+        const art = daten === undefined ? "kein JSON" : Array.isArray(daten) ? "Liste" : "keine Liste";
+        return { daten, antwort: `${name} HTTP ${r.status()}, ${art}` };
+      },
+      () => ({ daten: undefined, antwort: `${name} ohne Antwort` }),
+    );
+  const nachweise = warte("restNachweise", "list");
+  const offene = warte("restVoraussetzungen", "offenetn");
   await page.goto(`${cfg.iscBaseUrl}/apps/seminar?page=planung&id=${seminarId}&anm_nr=${anmNr}`, { waitUntil: "domcontentloaded" });
   const bereich = ISC_SEL.seminar.voraussetzungen;
   await requireAttached(page.locator(bereich), cfg.stepTimeoutMs, bereich, "teilnehmer");
-  return { nachweise: await nachweise, offene: await offene };
+  const [erfasst, fehlend] = await Promise.all([nachweise, offene]);
+  return { nachweise: erfasst.daten, offene: fehlend.daten, antworten: `${erfasst.antwort}; ${fehlend.antwort}` };
 }
 
 export async function leseEmails(page: Page): Promise<string[]> {

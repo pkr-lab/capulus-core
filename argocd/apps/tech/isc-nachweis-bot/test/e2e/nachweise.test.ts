@@ -24,7 +24,7 @@ fetch("/apps/seminar?page=restNachweise&action=list&anm_nr=7&lehrgangId=1")</scr
   return `${kopf}<table id="LehrgangUebersicht" data-url="/apps/seminar?page=restAdminUebersicht&action=seminarAdminList"></table>`;
 }
 
-async function lauf(modus: "dry" | "active", teilnehmerSeiteKaputt = false) {
+async function lauf(modus: "dry" | "active", teilnehmerSeiteKaputt = false, nachweiseStatus = 200) {
   const geschrieben: string[] = [];
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -47,6 +47,10 @@ async function lauf(modus: "dry" | "active", teilnehmerSeiteKaputt = false) {
     }
     const gesetzt = geschrieben.map((g) => Number(new URLSearchParams(g).get("vor_id")));
     if (seiteName === "restNachweise") {
+      if (req.method === "GET" && nachweiseStatus !== 200) {
+        res.writeHead(nachweiseStatus);
+        return res.end("Fehler");
+      }
       return json([eh, alter].filter((v) => gesetzt.includes(v.uid)).map((v) => ({ isErfuellt: true, voraussetzungZuErbringen: v })));
     }
     if (seiteName === "restVoraussetzungen") return json([eh, alter].filter((v) => !gesetzt.includes(v.uid)));
@@ -69,8 +73,11 @@ async function lauf(modus: "dry" | "active", teilnehmerSeiteKaputt = false) {
     });
     const runner = new NachweisRunner(cfg, launchChromium, new RunLock(1000), logger);
     const pruefung = await iscPruefung(cfg, launchChromium, new RunLock(1000), logger);
-    assert.equal(pruefung.ok, !teilnehmerSeiteKaputt, JSON.stringify(pruefung));
+    assert.equal(pruefung.ok, !teilnehmerSeiteKaputt && nachweiseStatus === 200, JSON.stringify(pruefung));
     assert.deepEqual(geschrieben, []);
+    if (nachweiseStatus !== 200) {
+      assert.match(pruefung.schritte[2]?.meldung ?? "", /restNachweise HTTP 500, kein JSON; restVoraussetzungen HTTP 200, Liste/);
+    }
     const anmeldung = { seminar: "2027-CK01", vorname: "Erika", nachname: "Muster", elearning: 0, ersteHilfeDatum: "2026-01-20", gesundheit: false };
     const ergebnis = await runner.pruefe(teilnehmerSeiteKaputt ? [anmeldung] : [anmeldung, { ...anmeldung, nachname: "Fremd" }]);
     return { ergebnis, geschrieben };
@@ -102,4 +109,8 @@ test("scheitert jede Anmeldung, meldet der Lauf ok=false mit Fehlercode", { time
   assert.equal(ergebnis.errorCode, "FORM_CHANGED");
   assert.equal(ergebnis.ergebnisse[0]!.status, "fehler");
   assert.equal(ergebnis.ergebnisse[0]!.errorCode, "FORM_CHANGED");
+});
+
+test("Meldung nennt die ausgefallene Abfrage samt Status", { timeout: 90_000 }, async () => {
+  await lauf("dry", false, 500);
 });

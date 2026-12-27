@@ -15,9 +15,9 @@ function eintrag(roh: unknown): Offen {
   return { id, text: beschreibungPublic.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200) };
 }
 
-export function werteStand(nachweise: unknown, offene: unknown): Stand {
+export function werteStand(nachweise: unknown, offene: unknown, antworten?: string): Stand {
   if (!Array.isArray(nachweise) || !Array.isArray(offene)) {
-    throw new IscBotError("FORM_CHANGED", "Voraussetzungen nicht erkannt", { step: "teilnehmer" });
+    throw new IscBotError("FORM_CHANGED", `Voraussetzungen nicht erkannt${antworten ? ` (${antworten})` : ""}`, { step: "teilnehmer" });
   }
   const erfasst = nachweise.map((n: { isErfuellt?: unknown; voraussetzungZuErbringen?: unknown }) => {
     if (typeof n?.isErfuellt !== "boolean") {
@@ -32,8 +32,8 @@ export function werteStand(nachweise: unknown, offene: unknown): Stand {
 }
 
 export async function ladeStand(page: Page, cfg: Config, seminarId: string, anmNr: string): Promise<Teilnehmer> {
-  const { nachweise, offene } = await ladeTeilnehmerSeite(page, cfg, seminarId, anmNr);
-  const stand = werteStand(nachweise, offene);
+  const { nachweise, offene, antworten } = await ladeTeilnehmerSeite(page, cfg, seminarId, anmNr);
+  const stand = werteStand(nachweise, offene, antworten);
   const geburtsdatum = await page.evaluate(() => document.querySelector<HTMLInputElement>("#gebdate")?.value || null);
   return { ...stand, geburtsdatum };
 }
