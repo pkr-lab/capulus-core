@@ -1,0 +1,539 @@
+{
+  "name": "ISC: Selbsttest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 30 5 * * *"
+            }
+          ]
+        }
+      },
+      "id": "10830843-fffc-51c0-b356-73b9e329deea",
+      "name": "Täglich 05:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "693f20b5-4932-5012-8896-a077893ed640",
+      "name": "Manuell testen",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://isc-abzeichen-bot.isc-abzeichen-bot.svc.cluster.local:8080/pruefung",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "3d88de10-04b2-51ae-b9b7-cd3088341831",
+      "name": "Abzeichen-Bot prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "FctZzjL0kHx7edI7",
+          "name": "ISC-Abzeichen-Bot API-Token"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080/pruefung",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "e97c1891-a87f-5680-a3a9-a8d37bcb9c9b",
+      "name": "Anwesenheit-Bot prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_ANWESENHEIT_BOT_CREDENTIAL_ID",
+          "name": "ISC-Anwesenheit-Bot API-Token"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "http://isc-auskunft-bot.isc-auskunft-bot.svc.cluster.local:8080/pruefung",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "9b557a34-5c18-59cb-abc6-2bc875e8eb26",
+      "name": "Auskunft-Bot prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "pOxNsdldH3EK5yUR",
+          "name": "ISC-Auskunft-Bot API-Token"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "http://isc-duplikate-bot.isc-duplikate-bot.svc.cluster.local:8080/pruefung",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "8c182279-c184-5ce2-88de-9aa73219b030",
+      "name": "Duplikate-Bot prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_DUPLIKATE_BOT_CREDENTIAL_ID",
+          "name": "ISC-Duplikate-Bot API-Token"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "http://isc-manager-bot.isc-manager-bot.svc.cluster.local:8080/pruefung",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "ee53329b-c774-546e-ac13-a1bbb4f63460",
+      "name": "Manager-Bot prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_MANAGER_BOT_CREDENTIAL_ID",
+          "name": "ISC-Manager-Bot API-Token"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "http://isc-nachweis-bot.isc-nachweis-bot.svc.cluster.local:8080/pruefung",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "bef78ffc-1250-5156-97b1-5d5328afff93",
+      "name": "Nachweis-Bot prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "zwVSwJbeBy3ip9mO",
+          "name": "ISC-Nachweis-Bot API-Token"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "http://isc-news-bot.isc-news-bot.svc.cluster.local:8080/pruefung",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "b1748610-2c57-5aa5-be86-5908708e39e5",
+      "name": "News-Bot prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_NEWS_BOT_CREDENTIAL_ID",
+          "name": "ISC-News-Bot API-Token"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "http://isc-rechnungs-bot.isc-rechnungs-bot.svc.cluster.local:8080/pruefung",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 660000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "c360f96e-2a77-571b-8bd5-f733230cbfa5",
+      "name": "Rechnungs-Bot prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_RECHNUNGS_BOT_CREDENTIAL_ID",
+          "name": "ISC-Rechnungs-Bot API-Token"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const bots = [\"Abzeichen\", \"Anwesenheit\", \"Auskunft\", \"Duplikate\", \"Manager\", \"Nachweis\", \"News\", \"Rechnungs\"];\nconst zeilen = [];\nfor (const bot of bots) {\n  const antwort = $(bot + '-Bot prüfen').first().json;\n  if (antwort.ok === true) continue;\n  const fehler = (antwort.schritte || []).filter((s) => s.status === 'fehler');\n  if (!fehler.length) {\n    zeilen.push(bot + ': ' + (antwort.errorCode || 'nicht erreichbar') + (antwort.step ? ' (' + antwort.step + ')' : ''));\n    continue;\n  }\n  for (const s of fehler) zeilen.push(bot + ' / ' + s.name + ': ' + s.errorCode + ' ' + String(s.meldung || '').slice(0, 160));\n  if ((antwort.blockiert || []).length) zeilen.push(bot + ' gesperrte Zugriffe: ' + antwort.blockiert.slice(0, 3).join(', '));\n}\nreturn zeilen.length ? [{ json: { text: zeilen.join('\\n') } }] : [];"
+      },
+      "id": "50d5e8f0-410a-5b85-a3a5-60175cebb58b",
+      "name": "Fehler sammeln",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        0
+      ]
+    },
+    {
+      "id": "14c38971-deef-568d-a018-d5f68b194c4b",
+      "name": "ntfy Fehler vorbereiten",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2200,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "148605a6-ad95-50ae-9c54-ce4c8c30ff5e",
+              "name": "quelle",
+              "value": "ISC-Selbsttest",
+              "type": "string"
+            },
+            {
+              "id": "d9a4b668-0ca2-55a9-b592-2962de68d3db",
+              "name": "thema",
+              "value": "isc-urkunden",
+              "type": "string"
+            },
+            {
+              "id": "824e3de1-5a58-5991-abc6-999777569c20",
+              "name": "titel",
+              "value": "ISC-Selbsttest: Seiten nicht mehr lesbar",
+              "type": "string"
+            },
+            {
+              "id": "547b1663-6c4f-516c-83c4-2cbe06fb7f3c",
+              "name": "prioritaet",
+              "value": "high",
+              "type": "string"
+            },
+            {
+              "id": "97f5f256-ed43-5d99-8cb7-be1f54530ad4",
+              "name": "tags",
+              "value": "x",
+              "type": "string"
+            },
+            {
+              "id": "f949b668-1bcb-5541-9871-e5d0b1a1b479",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "e5e5e5e5-0013-4000-8000-000000000013",
+              "name": "mattermost",
+              "value": "false",
+              "type": "string"
+            },
+            {
+              "id": "de453be1-cede-4338-9995-19245101d3e1",
+              "name": "teamsChat",
+              "value": "abzeichen",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "c0339fe8-9703-5180-a181-9e3478ae8138",
+      "name": "ntfy Fehler",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Täglich 05:30": {
+      "main": [
+        [
+          {
+            "node": "Abzeichen-Bot prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manuell testen": {
+      "main": [
+        [
+          {
+            "node": "Abzeichen-Bot prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abzeichen-Bot prüfen": {
+      "main": [
+        [
+          {
+            "node": "Anwesenheit-Bot prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anwesenheit-Bot prüfen": {
+      "main": [
+        [
+          {
+            "node": "Auskunft-Bot prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auskunft-Bot prüfen": {
+      "main": [
+        [
+          {
+            "node": "Duplikate-Bot prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplikate-Bot prüfen": {
+      "main": [
+        [
+          {
+            "node": "Manager-Bot prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manager-Bot prüfen": {
+      "main": [
+        [
+          {
+            "node": "Nachweis-Bot prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nachweis-Bot prüfen": {
+      "main": [
+        [
+          {
+            "node": "News-Bot prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "News-Bot prüfen": {
+      "main": [
+        [
+          {
+            "node": "Rechnungs-Bot prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rechnungs-Bot prüfen": {
+      "main": [
+        [
+          {
+            "node": "Fehler sammeln",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fehler sammeln": {
+      "main": [
+        [
+          {
+            "node": "ntfy Fehler vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ntfy Fehler vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "ntfy Fehler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true,
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "tags": []
+}

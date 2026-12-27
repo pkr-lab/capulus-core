@@ -3,6 +3,7 @@ import http from "node:http";
 import { test } from "node:test";
 import { RunLock, launchChromium, logger } from "../../src/basis.js";
 import { loadConfig } from "../../src/config.js";
+import { iscPruefung } from "../../src/pruefung.js";
 import { AuskunftRunner } from "../../src/runner.js";
 
 const felder = ["check", "nachname", "vorname", "status", "bestaetigtTn", "bestaetigtVerwalter", "hasRechnung", "bezahlt"];
@@ -70,6 +71,11 @@ test("liest Anmeldestand und blockiert Schreibzugriffe", { timeout: 90_000 }, as
       logger,
       () => new Date("2026-12-25T10:00:00Z"),
     );
+    const pruefung = await iscPruefung(cfg, launchChromium, new RunLock(1000), logger);
+    assert.equal(pruefung.ok, true, JSON.stringify(pruefung));
+    assert.deepEqual(pruefung.schritte.map((s) => s.status), ["ok", "ok", "ok"]);
+    assert.equal(anfragen.some((pfad) => pfad.includes("saveEtwas")), false);
+    assert.ok(pruefung.blockiert.some((eintrag) => eintrag.includes("saveEtwas")));
     const ergebnis = await runner.auskunft({ email: "jan@example.org", personen: [{ vorname: "Jan", nachname: "Muster" }] });
     assert.equal(ergebnis.ok, true, ergebnis.error);
     assert.equal(ergebnis.treffer.length, 2);

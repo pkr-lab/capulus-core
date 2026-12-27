@@ -1,4 +1,4 @@
-import { IscBotError, errorCodeOf } from "../../src/basis.js";
+import { IscBotError, errorCodeOf, nurLesend } from "../../src/basis.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatBerlinLocal, toIscLocal } from "../../src/datetime.js";
@@ -132,4 +132,18 @@ test("errorCodeOf: Playwright-Timeouts werden TIMEOUT, Unbekanntes bleibt INTERN
   assert.equal(errorCodeOf(timeout), "TIMEOUT");
   assert.equal(errorCodeOf(new IscBotError("LOGIN_FAILED", "x")), "LOGIN_FAILED");
   assert.equal(errorCodeOf(new Error("kaputt")), "INTERNAL");
+});
+
+test("nurLesend: lässt Lesezugriffe durch und sperrt alles, was schreiben kann", () => {
+  const erlaubt = nurLesend(["ladeUrkunde"]);
+  const url = (rest: string) => `https://dlrg.net/apps/${rest}`;
+  assert.equal(erlaubt("GET", url("news?page=uebersicht&create"), null), true);
+  assert.equal(erlaubt("GET", url("personen?page=uebersicht&action=edit&uid=1"), null), true);
+  assert.equal(erlaubt("POST", url("personen?page=ajax&action=loadpersonlist"), "limit=1"), true);
+  assert.equal(erlaubt("POST", url("urkunden?page=service"), "action=ladeUrkundenListe"), true);
+  assert.equal(erlaubt("GET", url("seminar?page=planung&action=removerechnung"), null), false);
+  assert.equal(erlaubt("GET", url("seminar?page=planung&actionMain=copy"), null), false);
+  assert.equal(erlaubt("POST", url("personen?page=uebersicht&action=edit&uid=1"), "vorname=x"), false);
+  assert.equal(erlaubt("POST", url("news?page=uebersicht"), "save=1"), false);
+  assert.equal(erlaubt("DELETE", url("news?page=uebersicht"), null), false);
 });

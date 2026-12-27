@@ -12,6 +12,7 @@ export * from "./isc/urkunden.js";
 export * from "./logger.js";
 export * from "./mutex.js";
 export * from "./nurlesen.js";
+export * from "./pruefung.js";
 export * from "./seminarbot.js";
 export * from "./server.js";
 export * from "./urkunden.js";

@@ -3,6 +3,7 @@ import http from "node:http";
 import { test } from "node:test";
 import { RunLock, launchChromium, logger } from "../../src/basis.js";
 import { loadConfig } from "../../src/config.js";
+import { iscPruefung } from "../../src/pruefung.js";
 import { NachweisRunner } from "../../src/runner.js";
 
 const felder = ["check", "nachname", "vorname", "status", "bestaetigtTn", "bestaetigtVerwalter"];
@@ -67,6 +68,9 @@ async function lauf(modus: "dry" | "active", teilnehmerSeiteKaputt = false) {
       MODUS: modus,
     });
     const runner = new NachweisRunner(cfg, launchChromium, new RunLock(1000), logger);
+    const pruefung = await iscPruefung(cfg, launchChromium, new RunLock(1000), logger);
+    assert.equal(pruefung.ok, !teilnehmerSeiteKaputt, JSON.stringify(pruefung));
+    assert.deepEqual(geschrieben, []);
     const anmeldung = { seminar: "2027-CK01", vorname: "Erika", nachname: "Muster", elearning: 0, ersteHilfeDatum: "2026-01-20", gesundheit: false };
     const ergebnis = await runner.pruefe(teilnehmerSeiteKaputt ? [anmeldung] : [anmeldung, { ...anmeldung, nachname: "Fremd" }]);
     return { ergebnis, geschrieben };
