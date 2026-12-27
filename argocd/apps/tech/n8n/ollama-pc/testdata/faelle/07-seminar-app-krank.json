@@ -1,0 +1,21 @@
+{
+  "herkunft": "anonymisiert",
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "(?i)besserung"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Lea Frank <lea.frank@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "[Seminar-App] Seminar Kraulkurs für Erwachsene KK 2 Lea Frank hat eine Frage gestellt",
+      "text": "Im Seminar Kraulkurs für Erwachsene KK 2 hat Lea Frank folgende Frage gestellt:\n\nHallo,\nich kann heute am Kurs leider nicht teilnehmen, da ich krank bin.\nVielen Dank und eine schöne Weihnachtszeit,\nLea",
+      "attachments": []
+    }
+  }
+}

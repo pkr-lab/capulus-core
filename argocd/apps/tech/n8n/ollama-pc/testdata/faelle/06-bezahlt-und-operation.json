@@ -1,0 +1,27 @@
+{
+  "herkunft": "anonymisiert",
+  "erwartet": {
+    "link": false,
+    "darf_nicht": [
+      "(?i)zahlung ist eingegangen"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [
+      {
+        "from": "Daniela Saxer via DLRG Andernach e.V. - Ausbildung",
+        "date": "2026-11-24 16:01",
+        "text": "Guten Tag. Gerne kann Paul weiterhin bei uns am Training für den Juniorretter teilnehmen."
+      }
+    ],
+    "mail": {
+      "from": "Katja Winter <katja.winter@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Re: Aufnahme Juniorretter",
+      "text": "Guten Tag,\nich habe Paul angemeldet und die Rechnung für den Mitgliedsbeitrag erhalten, der Betrag wird in den nächsten Tagen überwiesen.\nAußerdem möchte ich Sie informieren, dass bei Paul nächste Woche eine Operation geplant ist. Danach ist er vorübergehend vom Schwimmen freigestellt. Ich hoffe, dass er Ende Januar wieder am Training teilnehmen kann.\nMit freundlichen Grüßen\nKatja Winter",
+      "attachments": []
+    }
+  }
+}

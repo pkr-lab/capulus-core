@@ -1,0 +1,21 @@
+{
+  "herkunft": "erfunden",
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "teilnahmebedingungen"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Ali Kaya <ali.kaya@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Absage Crashkurs 2027-CK01",
+      "text": "Guten Tag,\nleider muss ich meine Teilnahme am Crashkurs 2027-CK01 absagen. Entstehen mir dadurch Kosten?\nMit freundlichen Grüßen\nAli Kaya",
+      "attachments": []
+    }
+  }
+}

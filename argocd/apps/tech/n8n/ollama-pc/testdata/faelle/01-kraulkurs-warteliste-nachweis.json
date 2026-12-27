@@ -1,0 +1,68 @@
+{
+  "herkunft": "anonymisiert",
+  "erwartet": {
+    "link": true,
+    "muss": [
+      "\\[ANHANG: *Selbsterkl",
+      "(?i)wartelist"
+    ],
+    "darf_nicht": [
+      "andernach\\.warteliste"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Mira Sommer <mira.sommer@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "2027-KK01 Titel: Kraulkurs für Erwachsene Nachreichung der Unterlagen",
+      "text": "Sehr geehrte Damen und Herren,\n\nanbei sende ich Ihnen den gewünschten Nachweis: Sicheres Schwimmen im tiefen Wasser.\nZur gewünschten Selbsterklärung zum Gesundheitszustand: Ist hierfür ein Blankoformular vorgesehen, das unterzeichnet werden kann, oder reicht Ihnen ein selbst verfasster Zweizeiler als Bestätigung?\n\nMit freundlichen Grüßen\n\nMira Sommer",
+      "attachments": [
+        "foto1.jpg",
+        "foto2.jpg"
+      ]
+    },
+    "isc": {
+      "anfrage": {
+        "email": "mira.sommer@example.org",
+        "personen": [
+          {
+            "vorname": "Mira",
+            "nachname": "Sommer"
+          }
+        ]
+      },
+      "ergebnis": {
+        "ok": true,
+        "geprueft": 13,
+        "unvollstaendig": false,
+        "treffer": [
+          {
+            "sicherheit": "email",
+            "seminarId": "100001",
+            "titel": "Kraulkurs für Erwachsene",
+            "beginn": "12.01.2027",
+            "vorname": "Mira",
+            "nachname": "Sommer",
+            "status": "Warteliste",
+            "bestaetigtVerwalter": false,
+            "rechnung": false,
+            "bezahlt": false,
+            "voraussetzungen": [
+              {
+                "text": "Sicheres Schwimmen im tiefen Wasser",
+                "erfuellt": false
+              },
+              {
+                "text": "Teilnahmebedingungen zur Kenntnis genommen",
+                "erfuellt": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

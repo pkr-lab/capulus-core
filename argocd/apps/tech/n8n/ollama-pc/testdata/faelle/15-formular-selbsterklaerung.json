@@ -1,0 +1,22 @@
+{
+  "herkunft": "erfunden",
+  "erwartet": {
+    "link": true,
+    "muss": [
+      "\\[ANHANG: *Selbsterkl",
+      "7 Tage vor"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Pia Vogt <pia.vogt@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Selbsterklärung Crashkurs 2027-CK01",
+      "text": "Guten Tag,\ngibt es für die Selbsterklärung zum Gesundheitszustand einen Vordruck?\nViele Grüße\nPia Vogt",
+      "attachments": []
+    }
+  }
+}

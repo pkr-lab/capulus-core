@@ -1,0 +1,71 @@
+{
+  "herkunft": "erfunden",
+  "erwartet": {
+    "link": true,
+    "muss": [
+      "7 Tage vor"
+    ],
+    "darf_nicht": [
+      "zeitnah"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Jan Weber <jan.weber@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "2027-CK01 meine Nachweise",
+      "text": "Hallo,\nanbei mein Erste-Hilfe-Nachweis und die E-Learning-Urkunde für den Crashkurs.\nGruß\nJan Weber",
+      "attachments": [
+        "erste-hilfe.pdf",
+        "urkunde.pdf"
+      ]
+    },
+    "isc": {
+      "anfrage": {
+        "email": "jan.weber@example.org",
+        "personen": [
+          {
+            "vorname": "Jan",
+            "nachname": "Weber"
+          }
+        ]
+      },
+      "ergebnis": {
+        "ok": true,
+        "geprueft": 13,
+        "unvollstaendig": false,
+        "treffer": [
+          {
+            "sicherheit": "email",
+            "seminarId": "100001",
+            "titel": "Crashkurs Rettungsschwimmen",
+            "beginn": "29.01.2027",
+            "vorname": "Jan",
+            "nachname": "Weber",
+            "status": "Teilnehmend",
+            "bestaetigtVerwalter": true,
+            "rechnung": false,
+            "bezahlt": false,
+            "voraussetzungen": [
+              {
+                "text": "Erste-Hilfe-Nachweis",
+                "erfuellt": false
+              },
+              {
+                "text": "E-Learning-Zertifikate",
+                "erfuellt": false
+              },
+              {
+                "text": "Teilnahmebedingungen zur Kenntnis genommen",
+                "erfuellt": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

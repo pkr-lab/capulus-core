@@ -1,0 +1,22 @@
+{
+  "herkunft": "anonymisiert",
+  "erwartet": {
+    "link": false,
+    "darf_nicht": [
+      "andernach\\.warteliste",
+      "(?i)anmeldung ist (bei uns )?eingegangen"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Ben Roth <ben.roth@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Anmeldestatus und Kursgebühr – Crashkurs Uni Koblenz",
+      "text": "Sehr geehrte Damen und Herren,\nich habe mich für den Rettungsschwimm-Crashkurs der Universität Koblenz vom 22.01. bis zum 24.01.2027 angemeldet.\nBislang habe ich lediglich eine E-Mail zur Einrichtung meines DLRG-Benutzerkontos erhalten, jedoch keine Anmeldebestätigung oder Rechnung.\nDaher wollte ich mich erkundigen, ob meine Anmeldung erfolgreich eingegangen ist und ob mir bereits ein Teilnehmerplatz zugeteilt wurde.\nVielen Dank im Voraus.\nMit freundlichen Grüßen\nBen Roth",
+      "attachments": []
+    }
+  }
+}

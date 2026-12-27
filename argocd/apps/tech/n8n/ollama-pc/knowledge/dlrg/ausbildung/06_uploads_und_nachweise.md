@@ -3,16 +3,16 @@
 ## Upload-Link
 - Alle Nachweise (E-Learning-Urkunden und Zertifikate, Erste-Hilfe-Nachweis, weitere Unterlagen) werden über **einen** persönlichen Upload-Link hochgeladen, der per E-Mail an die Teilnehmenden geht. Gleiches Verfahren bei Crashkursen, Prüfungskursen, Auffrischungen und weiteren Kursen.
 - Es gibt keinen öffentlichen Link auf der Website. Schreibe nie selbst eine URL in den Entwurf. Braucht die Person den Link, `[KURSLINK: <Kursart>]` setzen (siehe `00_hinweise_fuer_die_ki.md`), n8n setzt den echten Link ein.
-- Den Link gibt es erst mit regulärem Kursplatz. Wer auf der Warteliste steht, bekommt ihn nach dem Nachrücken (`13_warteliste_und_nachruecken.md`).
+- Lieber einmal zu oft als einmal zu wenig: Im Zweifel den Link setzen, auch wenn die Person auf der Warteliste eines Kurses steht (`13_warteliste_und_nachruecken.md`).
 - Nachweise möglichst früh hochladen (Fristen: Kernaussagen in `00_hinweise_fuer_die_ki.md`).
 
 ## Nachweise kommen per E-Mail
-Schickt eine Person mit regulärem Kursplatz Nachweise als Anhang oder kündigt sie so an (Zeile `Anhänge:` oder „anbei“):
+Schickt eine Person Nachweise als Anhang oder kündigt sie so an (Zeile `Anhänge:` oder „anbei“):
 - Die Person lädt die Nachweise **selbst neu** über ihren persönlichen Upload-Link hoch. Wir übernehmen Dateien aus E-Mails nicht. Schreibe das freundlich und eindeutig, z. B. „Bitte laden Sie Ihre Nachweise selbst noch einmal über den folgenden Link hoch, Dateien aus E-Mails übernehmen wir nicht.“
 - Setze den Link **immer erneut**: `[KURSLINK: <Kurscode aus Betreff oder Mail, sonst Kursart>]` in eine eigene Zeile, auch wenn er schon in einer früheren Mail steht.
 - Bestätige nicht, dass Nachweise eingegangen sind oder vorliegen.
 - Setze `[INTERN: Nachweise kamen per E-Mail – Upload durch die Person prüfen]`.
-- Auf der Warteliste gilt das nicht: dort gibt es noch keinen Link.
+- Das gilt auch auf der Kurs-Warteliste. Sage dann dazu, dass damit noch kein Platz zugesagt ist.
 
 ## Frage nach einem Formular zur Selbsterklärung
 Fragt jemand nach einem Vordruck für die Selbsterklärung zum Gesundheitszustand oder ob ein eigener Text reicht: Ein selbst verfasster Text oder Zweizeiler reicht nicht. Sage das freundlich und direkt („Ein selbst verfasster Text reicht leider nicht, bitte verwenden Sie unser Formular.“) und kündige es an („Die Selbsterklärung finden Sie im Anhang dieser E-Mail.“), dahinter eine eigene Zeile `[ANHANG: Selbsterklärung]`. Ausgefüllt und unterschrieben lädt die Person sie selbst über den Upload-Link hoch, dazu `[KURSLINK: <Kurscode oder Kursart>]`.

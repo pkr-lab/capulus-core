@@ -1,0 +1,22 @@
+{
+  "herkunft": "erfunden",
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "kurse-und-sicherheit/warteliste",
+      "andernach\\.warteliste@dlrg\\.org"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Sabine Muster <s.muster@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Warteliste Schwimmen",
+      "text": "Hallo,\nich möchte meinen Sohn (7) für das Schwimmtraining am Donnerstag auf die Warteliste setzen lassen. Wie geht das, und an wen kann ich mich bei Fragen wenden?\nViele Grüße\nSabine Muster",
+      "attachments": []
+    }
+  }
+}

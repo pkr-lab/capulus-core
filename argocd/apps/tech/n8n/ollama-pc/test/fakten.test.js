@@ -1,0 +1,91 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { ermittle, faktenBlock, nachbearbeiten } = require('../lib/fakten');
+const { decide, loadEntries } = require('../lib/kurslinks');
+
+const dir = path.join(__dirname, '..', 'testdata', 'faelle');
+const faelle = fs.readdirSync(dir).map((name) => ({ name, ...JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')) }));
+const eintraege = loadEntries(path.join(__dirname, '..', 'knowledge-refs', 'kurslinks.json'));
+
+test('Testfälle: Upload-Link wird genau bei den erwarteten Fällen verlangt', () => {
+  for (const fall of faelle) assert.equal(Boolean(ermittle(fall.input).link), fall.erwartet.link, fall.name);
+});
+
+test('Testfälle: jeder verlangte Link lässt sich einem Kurs zuordnen', () => {
+  for (const fall of faelle.filter((f) => f.erwartet.link)) {
+    const context = `${fall.input.mail.subject}\n${fall.input.mail.text}`;
+    assert.equal(decide(ermittle(fall.input).link, eintraege, { context }).status, 'link', fall.name);
+  }
+});
+
+test('fehlender Upload-Link wird ergänzt und als interner Hinweis gemeldet', () => {
+  const f = ermittle(faelle.find((x) => x.name.startsWith('10-')).input);
+  const antwort = nachbearbeiten('Guten Tag,\n\nden Link schicken wir Ihnen.', f, '');
+  assert.match(antwort, /^\[INTERN: Upload-Link wurde automatisch ergänzt/);
+  assert.match(antwort, /Ihre Nachweise können Sie über diesen Link hochladen:\n\[KURSLINK: 2027-CK01\]\n\nAlle Nachweise müssen spätestens 7 Tage vor Kursbeginn/);
+});
+
+test('vorhandener Upload-Link wird nicht doppelt gesetzt', () => {
+  const f = ermittle(faelle.find((x) => x.name.startsWith('10-')).input);
+  const antwort = 'Hallo,\n\nhier, bis 7 Tage vor Kursbeginn:\n[KURSLINK: 2027-CK01]';
+  assert.equal(nachbearbeiten(antwort, f, ''), antwort);
+});
+
+test('Kurs-Warteliste: Fakten nennen Kurs und Link, die Prüfung meldet Fehler', () => {
+  const f = ermittle(faelle.find((x) => x.name.startsWith('01-')).input);
+  const block = faktenBlock(f);
+  assert.match(block, /auf der Warteliste/);
+  assert.match(block, /\[KURSLINK: 2027-KK01\]/);
+  const antwort = nachbearbeiten('Guten Tag Frau Sommer,\n\nIhr Nachweis ist eingegangen. https://andernach.dlrg.de/kurse-und-sicherheit/warteliste/', f, '');
+  assert.match(antwort, /bestätigt Eingang/);
+  assert.match(antwort, /^Guten Tag Mira Sommer,$/m);
+  assert.doesNotMatch(antwort, /Frau Sommer/);
+  assert.match(antwort, /sagt das nicht/);
+  assert.match(antwort, /Warteliste fürs Schwimmtraining/);
+  assert.match(antwort, /nicht im Firmenwissen/);
+});
+
+test('ohne Anlass gibt es weder Fakten noch Hinweise', () => {
+  const f = ermittle(faelle.find((x) => x.name.startsWith('09-')).input);
+  assert.doesNotMatch(faktenBlock(f), /KURSLINK|Warteliste/);
+  assert.equal(nachbearbeiten('Hallo,\n\nhier das Formular.', f, ''), 'Hallo,\n\nhier das Formular.');
+});
+
+test('unpersönliche Anrede wird durch den Namen ersetzt, ohne Namen bleibt der Gruß', () => {
+  const f = ermittle(faelle.find((x) => x.name.startsWith('01-')).input);
+  assert.match(nachbearbeiten('Sehr geehrte Damen und Herren,\n\n[KURSLINK: 2027-KK01] Warteliste [ANHANG: x]', f, ''), /^Guten Tag Mira Sommer,/);
+  assert.match(nachbearbeiten('Hallo Frau X,\n\ndein Text', { ...f, link: '', warteliste: [], formular: false, name: null }, ''), /^Hallo,\n/);
+});
+
+test('unbelegte Bestätigungen werden gemeldet, Bedingungen und Rückfragen nicht', () => {
+  const f = ermittle(faelle.find((x) => x.name.startsWith('06-')).input);
+  assert.match(faktenBlock(f), /Bestätige nichts davon/);
+  for (const satz of ['Wir bestätigen den Eingang Ihrer Anmeldung.', 'Die Mitgliedschaft ist damit bestätigt, sobald der Beitrag eingegangen ist.', 'Ihre Anmeldung ist bei uns eingegangen.']) {
+    assert.match(nachbearbeiten(satz, f, ''), /bestätigt Eingang, Anmeldung oder Zahlung/, satz);
+  }
+  for (const satz of ['Wir prüfen, ob Ihre Anmeldung bei uns eingegangen ist.', 'Sobald Ihre Zahlung eingegangen ist, melden wir uns.', 'Ist Ihre Anmeldung bestätigt?']) {
+    assert.equal(nachbearbeiten(satz, f, ''), satz);
+  }
+});
+
+test('Upload-Frist: Crashkurs wörtlich, Prüfungskurs über die Seminarverwaltung, Warteliste ohne Frist', () => {
+  const fakten = (nr) => ermittle(faelle.find((x) => x.name.startsWith(nr)).input);
+  assert.match(faktenBlock(fakten('11-')), /7 Tage vor Kursbeginn/);
+  assert.match(faktenBlock(fakten('12-')), /Seminarverwaltung/);
+  assert.equal(fakten('08-').frist, null);
+  assert.equal(fakten('01-').frist, null);
+});
+
+test('erfundenes Fristdatum wird ersetzt und gemeldet, belegtes bleibt', () => {
+  const f = ermittle(faelle.find((x) => x.name.startsWith('12-')).input);
+  const satz = 'Bitte laden Sie alles bis zum 14.01.2027, 12 Uhr, hoch. Die E-Mail der Seminarverwaltung nennt die Frist.\n[KURSLINK: 2027-PK01]';
+  const neu = nachbearbeiten(satz, f, '', 'Welche Unterlagen braucht ihr?');
+  assert.match(neu, /alles bis zu der in der E-Mail der Seminarverwaltung genannten Frist hoch/);
+  assert.doesNotMatch(neu, /14\.01/);
+  assert.match(neu, /^\[INTERN: Fristdatum/);
+  assert.equal(nachbearbeiten(satz, f, '', 'Frist laut Mail: 14.01.2027'), satz);
+});

@@ -1,0 +1,21 @@
+{
+  "herkunft": "anonymisiert",
+  "erwartet": {
+    "link": false,
+    "darf_nicht": [
+      "(?i)kann (gerne )?weiterhin teilnehmen"
+    ]
+  },
+  "input": {
+    "profile": "ausbildung",
+    "context": "",
+    "history": [],
+    "mail": {
+      "from": "Katja Winter <katja.winter@example.org>",
+      "date": "2026-12-27 10:00",
+      "subject": "Nachfrage zur Aufnahme von Paul Winter in die Juniorretter-Gruppe",
+      "text": "Sehr geehrte Damen und Herren,\nich habe bisher keine Rückmeldung zur Aufnahme meines Sohnes Paul in die Juniorretter-Gruppe erhalten. Paul hat mit großer Freude an beiden Probetrainings teilgenommen und würde sehr gerne weiterhin mitmachen.\nBitte teilen Sie mir mit, ob bereits eine Entscheidung getroffen wurde.\nMit freundlichen Grüßen\nKatja Winter",
+      "attachments": []
+    }
+  }
+}
