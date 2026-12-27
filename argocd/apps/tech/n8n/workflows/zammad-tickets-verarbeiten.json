@@ -1372,6 +1372,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
+          "id": "pOxNsdldH3EK5yUR",
           "name": "ISC-Auskunft-Bot API-Token"
         }
       },

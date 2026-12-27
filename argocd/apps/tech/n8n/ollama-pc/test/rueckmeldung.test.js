@@ -49,8 +49,8 @@ test('ISC vorab: ohne Anfrage wird der Bot nicht aufgerufen', () => {
 });
 
 test('Rückmeldung: erste Team-Mail nach dem Entwurf wird verglichen', () => {
-  const zeile = { id: 1, erstellt: '2026-12-27T10:00:00Z', entwurf: 'Hallo Kim,\n\nbitte lade den Nachweis hoch. Wir melden uns.' };
-  const artikel = (created_at, body, extra = {}) => ({ json: { sender: 'Agent', internal: false, type: 'email', content_type: 'text/plain', created_at, body, ...extra }, pairedItem: { item: 0 } });
+  const zeile = { id: 1, ticket_id: 7, erstellt: '2026-12-27T10:00:00Z', entwurf: 'Hallo Kim,\n\nbitte lade den Nachweis hoch. Wir melden uns.' };
+  const artikel = (created_at, body, extra = {}) => ({ json: { ticket_id: 7, sender: 'Agent', internal: false, type: 'email', content_type: 'text/plain', created_at, body, ...extra } });
   const input = [
     artikel('2026-12-26T09:00:00Z', 'alt'),
     artikel('2026-12-27T11:00:00Z', 'Notiz', { internal: true }),
