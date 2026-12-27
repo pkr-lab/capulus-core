@@ -256,7 +256,20 @@ test('Themenauswahl: nur passende Themendateien, Grundwissen immer, ohne Treffer
   assert.ok(!absage.includes('ausbildung/05_e_learning_ilias.md'));
   assert.ok(alle.filter((n) => n.startsWith('alle/')).every((n) => absage.includes(n)));
   assert.ok(namen({ text: 'siehe Datei', attachments: ['scan.pdf'] }).includes('ausbildung/06_uploads_und_nachweise.md'));
-  assert.deepEqual(namen({ text: 'Hallo zusammen' }), alle);
+  assert.deepEqual(namen({ text: 'Hallo zusammen' }), alle.filter((n) => !/\/1[56]_/.test(n)));
+});
+
+test('Themenauswahl: Dateien mit nurBeiTreffer nur bei passendem Thema, nie im Rückfall', () => {
+  const config = loadConfig({ OLLAMA_URL: 'http://x', OLLAMA_MANDANT: 'dlrg' });
+  const namen = (text) => loadPromptFiles(config, { profile: 'ausbildung', input: { mail: { text } } }).knowledge.files;
+  const anfahrt = 'ausbildung/15_erste_hilfe_und_anfahrt.md';
+  const einstieg = 'ausbildung/16_einstieg_kinderschwimmen.md';
+  const ohneThema = namen('Hallo zusammen');
+  assert.ok(!ohneThema.includes(anfahrt) && !ohneThema.includes(einstieg));
+  assert.ok(namen('Wo kann ich parken?').includes(anfahrt));
+  assert.ok(namen('Wo kann ich parken?').includes('ausbildung/05_e_learning_ilias.md'));
+  assert.ok(namen('Gibt es ein Schnuppertraining?').includes(einstieg));
+  assert.ok(!namen('Mein Erste-Hilfe-Nachweis fehlt noch.').includes(anfahrt));
 });
 
 test('Themenauswahl: jede Themendatei steht in themen.json', () => {

@@ -9,6 +9,14 @@
     "ausbildung/11_erwachsenenschwimmkurs.md": "erwachsene|\\d{2}-esk\\d|\\besk\\b|schwimmkurs|kraul",
     "ausbildung/12_absage_krankheit_umbuchung.md": "absage|absagen|abmeld|abzumelden|storn|krank|attest|umbuch|rücktritt|zurücktreten|erstatt|gebühr|verhindert|nicht (teilnehmen|kommen|dabei)",
     "ausbildung/13_warteliste_und_nachruecken.md": "warteliste|nachrück|platz|plätze|anmeld|angemeldet|teilnahme",
-    "ausbildung/14_seminar_app_benachrichtigung.md": "folgende frage gestellt|seminar-?app|selbsterklärung|not found"
+    "ausbildung/14_seminar_app_benachrichtigung.md": "folgende frage gestellt|seminar-?app|selbsterklärung|not found",
+    "ausbildung/15_erste_hilfe_und_anfahrt.md": {
+      "nurBeiTreffer": true,
+      "muster": "erste.?hilfe.{0,3}(kurs|lehrgang|fortbildung|ausbildung)|ersthelfer|kindernotf|anfahrt|wegbeschreibung|parken|parkplatz|lehrsaal|wo (findet|ist der|ist die|treffen)"
+    },
+    "ausbildung/16_einstieg_kinderschwimmen.md": {
+      "nurBeiTreffer": true,
+      "muster": "schnupper|probetraining|seepferdchen|anfänger|wie alt|welchem alter|jahre alt|schwimmen lernen|wassergeld|eintritt|kaution|schwimmbrille|schwimmflügel|warteliste"
+    }
   }
 }

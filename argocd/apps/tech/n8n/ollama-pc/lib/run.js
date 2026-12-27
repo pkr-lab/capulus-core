@@ -10,9 +10,11 @@ const SAFETY_FACTOR = 0.9;
 
 async function generateReply(config, input, { log = () => {}, ready } = {}) {
   const channel = channelOf(input);
-  const stand = input && input.isc ? aufbereiten(input.isc).kontext : '';
-  if (stand) input = { ...input, context: [input.context, stand].filter(Boolean).join('\n\n') };
-  const prompts = loadPromptFiles(config, { profile: input && input.profile, channel, input });
+  const { kontext: stand = '', kurse = '' } = input && input.isc ? aufbereiten(input.isc) : {};
+  const mitKontext = (zusatz) => (zusatz ? { ...input, context: [input.context, zusatz].filter(Boolean).join('\n\n') } : input);
+  const auswahl = mitKontext(kurse);
+  input = mitKontext(stand);
+  const prompts = loadPromptFiles(config, { profile: input && input.profile, channel, input: auswahl });
   log(
     `Firmenwissen (Mandant ${config.mandant}, Profil ${(input && input.profile) || 'alle'}): ${prompts.knowledge.files.length} Datei(en), ca. ${prompts.knowledge.tokens} Token (${Math.round(prompts.knowledge.ratio * 100)}% von num_ctx ${config.numCtx})`,
   );
