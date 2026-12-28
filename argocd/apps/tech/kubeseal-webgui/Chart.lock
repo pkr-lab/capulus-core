@@ -1,6 +1,6 @@
 dependencies:
 - name: kubeseal-webgui
   repository: oci://ghcr.io/jaydee94/kubeseal-webgui/charts
-  version: 6.3.6
-digest: sha256:43d2f143421b11751138c3409f2801a0aa6eb49b9c3f3f169a1c8cd78fe01027
-generated: "2026-12-20T09:20:34.73234509Z"
+  version: 6.3.7
+digest: sha256:b4a5d06bd8d39467897ea9eef0b09071961fd955989ba65a75cdf2030dbdea86
+generated: "2026-12-28T15:22:10.027863868Z"
