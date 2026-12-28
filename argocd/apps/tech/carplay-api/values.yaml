@@ -4,7 +4,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/carplay-api
-  tag: "sha-333d0e13"
+  tag: "sha-e12c526a"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
