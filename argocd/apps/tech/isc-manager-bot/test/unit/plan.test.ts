@@ -84,7 +84,10 @@ test("Plan: Id wird bei Namenstreffer ohne Id gesetzt", () => {
 test("Plan: fehlende Mitgliedschaft wird mit Nummer und Eintritt ergänzt, vorhandene nicht doppelt", () => {
   const plan = planUpdate(state({ membership: undefined }), target, GLIEDERUNG);
   assert.deepEqual(plan.membership, { kind: "create", values: { nummer: "1002011000001", eintritt: "2026-12-01" } });
-  assert.deepEqual(plan.changes, [{ field: "mitgliedschaft", old: "", new: GLIEDERUNG }]);
+  assert.deepEqual(plan.changes, [
+    { field: "mitgliedschaft", old: "", new: GLIEDERUNG },
+    { field: "eintritt", old: "", new: "2026-12-01" },
+  ]);
   assert.deepEqual(planUpdate(state(), target, GLIEDERUNG).membership, { kind: "none" });
 });
 
@@ -146,7 +149,7 @@ test("Plan: Neuanlage enthält alle Felder und die Mitgliedschaft", () => {
   const plan = planCreate(target, GLIEDERUNG);
   assert.deepEqual(
     plan.changes.map((c) => c.field),
-    ["vorname", "nachname", "geburtsdatum", "geschlecht", "dlrgManagerId", "strasse", "plz", "ort", "land", "mobil", "email", "mitgliedschaft"],
+    ["vorname", "nachname", "geburtsdatum", "geschlecht", "dlrgManagerId", "strasse", "plz", "ort", "land", "mobil", "email", "mitgliedschaft", "eintritt"],
   );
   assert.equal(plan.membership.kind, "create");
   assert.equal(plan.contacts.length, 2);

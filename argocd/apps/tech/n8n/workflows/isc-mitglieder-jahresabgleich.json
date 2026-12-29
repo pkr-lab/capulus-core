@@ -1,0 +1,385 @@
+{
+  "name": "ISC: Mitglieder jaehrlich abgleichen",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 15 1 *"
+            }
+          ]
+        }
+      },
+      "id": "a2fca8a3-d8b4-5e68-87d2-c211f5139f29",
+      "name": "Jährlich 15. Januar 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "Nicht-Mitglieder mit Mitgliedsnummer abgleichen",
+        "formDescription": "Sucht in den aktiven Trainingsgruppen Personen mit Nummer 1002011700…, die nicht als Mitglied geführt werden, und gleicht sie mit SEWOBE ab. Beim Testlauf wird nichts gespeichert. Der Bericht kommt in den Chat Abzeichen.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Testlauf (nichts speichern)",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Ja"
+                  },
+                  {
+                    "option": "Nein"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "path": "isc-mitglieder-abgleich"
+        }
+      },
+      "id": "cf1ead65-328f-57b8-95de-f37ddc040af8",
+      "name": "Formular Test",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        420
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Formulare"
+        }
+      },
+      "webhookId": "dbb40873-9d66-54ab-a5e5-bf5c56ef390c"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = {\n  testModus: false,\n  praefix: '1002011700',\n  mailAn: 'peter.kretzer@dlrg.org',\n  teamsChat: 'abzeichen',\n  anwesenheitUrl: 'http://isc-anwesenheit-bot.isc-anwesenheit-bot.svc.cluster.local:8080',\n  managerUrl: 'http://isc-manager-bot.isc-manager-bot.svc.cluster.local:8080'\n};\nconst wahl = $input.first().json['Testlauf (nichts speichern)'];\nreturn [{ json: { ...cfg, test: wahl === undefined ? cfg.testModus : wahl !== 'Nein' } }];\n"
+      },
+      "id": "34d7fdc3-2e5a-53bf-a068-d7d29d9c3a5c",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.anwesenheitUrl }}/nichtmitglieder",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ praefix: $('Konfiguration').first().json.praefix }) }}",
+        "options": {
+          "timeout": 180000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "68223a3f-0775-58fd-b622-13a41b3de4f0",
+      "name": "Nicht-Mitglieder abrufen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_ANWESENHEIT_BOT_CREDENTIAL_ID",
+          "name": "ISC-Anwesenheit-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst antwort = $input.first().json || {};\nif (antwort.ok !== true || !Array.isArray(antwort.personen)) {\n  const grund = antwort.error?.message || antwort.error || 'keine Antwort vom ISC-Anwesenheit-Bot';\n  return [{ json: { art: 'fehler', text: `Fehler ${antwort.errorCode || '-'} im Schritt ${antwort.step || '-'} | ${grund}` } }];\n}\nif (antwort.personen.length === 0) return [{ json: { art: 'leer' } }];\nreturn antwort.personen.map((p) => ({ json: { art: 'person', name: `${p.vorname} ${p.nachname}`, nummer: p.managerId, payload: { vorname: p.vorname, nachname: p.nachname, mitgliedsnummer: p.managerId, dryRun: cfg.test } } }));\n"
+      },
+      "id": "74c69a52-60f9-5308-a19f-11b0701f668f",
+      "name": "Personen aufteilen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fdbb67b8-ee19-577d-b56c-62f68a7a8e4e",
+              "leftValue": "={{ $json.art }}",
+              "rightValue": "person",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c53d9581-f2b2-503f-be4c-a5a6a7db1215",
+      "name": "Personen gefunden?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "37439527-5d62-546b-9e28-b29964d376c3",
+      "name": "Je Person",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.managerUrl }}/sync",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 420000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "bb3345cd-fd83-50de-b5eb-d6a3ab3656d6",
+      "name": "Person abgleichen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_MANAGER_BOT_CREDENTIAL_ID",
+          "name": "ISC-Manager-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst quelle = $('Personen aufteilen').all().map((i) => i.json);\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst de = (d) => (/^\\d{4}-\\d{2}-\\d{2}$/.test(d || '') ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : d);\nlet zeilen = [];\nlet offen = 0;\nlet titel;\nif (quelle[0].art === 'fehler') {\n  titel = 'Mitglieder-Abgleich fehlgeschlagen';\n  zeilen = [quelle[0].text];\n  offen = 1;\n} else if (quelle[0].art === 'leer') {\n  titel = 'Mitglieder-Abgleich: niemand anzupassen';\n} else {\n  const antworten = $input.all().map((i) => i.json || {});\n  zeilen = quelle.map((p, i) => {\n    const r = antworten[i] || {};\n    const wer = `${p.nummer} ${p.name}`;\n    if (r.ok !== true) {\n      offen += 1;\n      return `${wer}: FEHLER ${r.errorCode || '-'} im Schritt ${r.step || '-'}`;\n    }\n    if (r.result === 'skipped') {\n      offen += 1;\n      return `${wer}: nicht geändert, in SEWOBE nicht aktiv`;\n    }\n    if (r.result === 'unchanged') {\n      offen += 1;\n      return `${wer}: nicht geändert, ISC stimmt schon mit SEWOBE überein, bitte im ISC prüfen`;\n    }\n    const diff = Array.isArray(r.diff) ? r.diff : [];\n    const felder = diff.length ? diff.map((d) => d.field) : r.changedFields || [];\n    const eintritt = diff.find((d) => d.field === 'eintritt');\n    const teile = [];\n    if (felder.includes('mitgliedschaft')) {\n      teile.push(cfg.test ? 'würde Mitglied' : 'ist jetzt Mitglied');\n      if (eintritt) teile.push(`Beitritt ${de(eintritt.new)}`);\n      else if (!felder.includes('eintritt')) {\n        offen += 1;\n        teile.push('ohne Beitrittsdatum aus SEWOBE');\n      }\n    }\n    if (felder.length) teile.push(`${cfg.test ? 'geplant' : 'geändert'}: ${felder.join(', ')}`);\n    return `${wer}: ${teile.join(', ')}`;\n  });\n  titel = `Mitglieder-Abgleich: ${quelle.length} Person(en)${offen ? `, ${offen} zu prüfen` : ''}`;\n}\nif (cfg.test) titel = `[TEST] ${titel}`;\nconst alle = [titel, ...zeilen];\nconst karte = { body: alle.map((z, i) => ({ type: 'TextBlock', text: z, wrap: true, ...(i === 0 ? { weight: 'Bolder' } : {}), ...(offen && i === 0 ? { color: 'Attention' } : {}) })), actions: [] };\nreturn [{\n  json: {\n    quelle: 'ISC-Mitglieder-Abgleich',\n    teamsChat: cfg.teamsChat,\n    titel,\n    status: offen ? 'warning' : 'success',\n    mailRoh: true,\n    mailAn: cfg.mailAn,\n    betreff: titel,\n    text: alle.join('\\n'),\n    html: alle.map((z) => `<p>${esc(z)}</p>`).join(''),\n    teamsKarte: JSON.stringify(karte),\n    mattermost: false,\n    ntfy: false\n  }\n}];\n"
+      },
+      "id": "4513ff38-d82c-585a-82a4-eedef2f48b5e",
+      "name": "Bericht bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        300
+      ]
+    },
+    {
+      "id": "588d5343-db01-5282-a5b6-5c4ed02c73ed",
+      "name": "Mail ueber Publish senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1700,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Jährlich 15. Januar 10:00": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formular Test": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Nicht-Mitglieder abrufen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nicht-Mitglieder abrufen": {
+      "main": [
+        [
+          {
+            "node": "Personen aufteilen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personen aufteilen": {
+      "main": [
+        [
+          {
+            "node": "Personen gefunden?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personen gefunden?": {
+      "main": [
+        [
+          {
+            "node": "Je Person",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bericht bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Je Person": {
+      "main": [
+        [
+          {
+            "node": "Bericht bauen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Person abgleichen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Person abgleichen": {
+      "main": [
+        [
+          {
+            "node": "Je Person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bericht bauen": {
+      "main": [
+        [
+          {
+            "node": "Mail ueber Publish senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true,
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "versionId": "161074d1-b90c-5cc9-867d-a65345527bb8",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "7096a4cc5310589e",
+  "tags": []
+}

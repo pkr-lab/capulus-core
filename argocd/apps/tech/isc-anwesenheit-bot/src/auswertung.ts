@@ -40,6 +40,18 @@ export function normalisierePersonen(liste: unknown[]): Person[] {
   return personen;
 }
 
+export type NichtMitglied = { personUid: number; vorname: string; nachname: string; managerId: string };
+
+export function nichtMitglieder(personen: readonly Person[], praefix: string): NichtMitglied[] {
+  const mitglieder = new Set(personen.filter((p) => p.mitglied).map((p) => p.personUid));
+  const treffer = new Map<number, NichtMitglied>();
+  for (const { personUid, vorname, nachname, managerId } of personen) {
+    if (mitglieder.has(personUid) || !managerId || !/^\d{13}$/.test(managerId) || !managerId.startsWith(praefix)) continue;
+    treffer.set(personUid, { personUid, vorname, nachname, managerId });
+  }
+  return [...treffer.values()].sort((a, b) => a.managerId.localeCompare(b.managerId));
+}
+
 export function anwesenheitsTage(gruppen: unknown[], von: string, bis: string): Map<number, Set<string>> {
   const tage = new Map<number, Set<string>>();
   for (const gruppe of gruppen) {
