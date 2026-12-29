@@ -89,10 +89,3 @@ export function selectHit(hits: Hit[], vorname: string, nachname: string, mitgli
   if (!only) throw new IscBotError("SEWOBE_NO_MATCH", "Keine Person in SEWOBE gefunden", { step: "sewobe-search" });
   return { kind: "found", hit: only };
 }
-
-export function selectByNumber(hits: Hit[], mitgliedsnummer: string): Selection | undefined {
-  const same = hits.filter((hit) => hit.number === mitgliedsnummer);
-  const active = same.find((hit) => hit.active);
-  if (active) return { kind: "found", hit: active };
-  return same[0] ? { kind: "inactive", hit: same[0] } : undefined;
-}
