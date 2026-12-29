@@ -1,0 +1,21 @@
+{
+  "input": {
+    "profile": "ausbildung",
+    "mail": {
+      "from": "Nina Wolf <nina.wolf@example.org>",
+      "subject": "Re: Terminerinnerung Crashkurs Rettungsschwimmabzeichen Bronze (2027-CK-Uni Koblenz)",
+      "text": "Sehr geehrtes Team!\n\nIch bin zu dem Crashkurs angemeldet und habe schon alle Sachen abgeschickt. Wir haben eine E-Mail bekommen, die sagt, dass wir nur drei Theorie-Zertifikate benötigen.\n\nWie viele Zertifikate muss ich nun haben?\n\nLiebe Grüße\nNina Wolf"
+    }
+  },
+  "erwartet": {
+    "link": true,
+    "muss": [
+      "11"
+    ],
+    "darf_nicht": [
+      "Prüfungskurs",
+      "drei (Stück )?(sind )?(erforderlich|korrekt|richtig)",
+      "ausbildung@"
+    ]
+  }
+}

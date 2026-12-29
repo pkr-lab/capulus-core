@@ -21,7 +21,7 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
   const fakten = channel === 'email' ? ermittle(input) : null;
   const auswahl = mitKontext([kurse, fakten && fakten.warteliste.length ? 'Warteliste' : ''].filter(Boolean).join('\n'));
   const suchtext = [input && input.mail && input.mail.subject, input && input.mail && input.mail.text, kurse].filter(Boolean).join('\n');
-  const aktuell = await kursdaten(config.kurseUrl, suchtext, { log });
+  const aktuell = fakten && (fakten.uni || fakten.ausbilder) ? '' : await kursdaten(config.kurseUrl, suchtext, { log });
   input = mitKontext(channel === 'email' ? stand : [stand, aktuell].filter(Boolean).join('\n\n'));
   if (fakten) input = { ...input, fakten: [faktenBlock(fakten), aktuell].filter(Boolean).join('\n\n') };
   const prompts = loadPromptFiles(config, { profile: input && input.profile, channel, input: auswahl });

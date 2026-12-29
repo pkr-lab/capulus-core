@@ -96,3 +96,35 @@ test('Prüfungskurs: die Crashkurs-Frist wird durch den Verweis auf die Seminarv
   assert.match(neu, /Alles muss bis zu der in der E-Mail der Seminarverwaltung genannten Frist hochgeladen sein\./);
   assert.doesNotMatch(neu, /7 Tage/);
 });
+
+test('Uni-Kurs: eigener Upload-Link, keine Frist, Angabe aus einer Mail wird nicht bestätigt', () => {
+  const f = ermittle({ profile: 'ausbildung', mail: { subject: 'Re: Crashkurs Rettungsschwimmabzeichen Bronze (2027-CK-Uni Koblenz)', text: 'Wir haben eine E-Mail bekommen, die sagt, dass wir nur drei Zertifikate brauchen. Ich habe alles hochgeladen.' } });
+  assert.equal(f.link, '2027-CK-UNI');
+  assert.equal(f.frist, null);
+  assert.ok(f.uni && f.wiedergegeben);
+  assert.match(nachbearbeiten('Hier:\n[KURSLINK: CrashKurs]', f, ''), /\[KURSLINK: 2027-CK-UNI\]/);
+  const entscheidung = decide('2027-CK-UNI', eintraege);
+  assert.equal(entscheidung.status, 'link');
+  assert.equal(entscheidung.entry.code, '2027-CK-UNI');
+  assert.equal(decide('CrashKurs', eintraege, { context: 'Ich bin im 2027-CK01' }).entry.code, '2027-CK01');
+});
+
+test('Ausbilder-Anfragen werden erkannt, normale Erwähnungen nicht', () => {
+  const fakten = (text) => ermittle({ profile: 'ausbildung', mail: { text } });
+  assert.ok(fakten('Ich mache nächstes Jahr meinen Ausbilder retungsschwimmen.').ausbilder);
+  assert.ok(fakten('Frage zur Ausbildung zu Ausbilder Rettungsschwimmer').ausbilder);
+  assert.ok(!fakten('Die Ausbilder im Crashkurs waren toll.').ausbilder);
+});
+
+test('Teamperspektive: Verweise auf ausbildung@ werden ersetzt', () => {
+  const f = ermittle({ profile: 'ausbildung', mail: { text: 'Können Sie mir helfen?' } });
+  const neu = nachbearbeiten('Wir prüfen das. Bei Fragen wenden Sie sich an ausbildung@andernach.dlrg.de.\n\nOder schreiben Sie an ausbildung@andernach.dlrg.de.', f, '');
+  assert.equal(neu, 'Wir prüfen das. Bei Rückfragen antworten Sie einfach auf diese E-Mail.\n\n');
+});
+
+test('Theorie-Zertifikate: bei Crash- und Prüfungskurs immer 11', () => {
+  const f = ermittle({ profile: 'ausbildung', mail: { subject: 'Crashkurs', text: 'Brauche ich nur drei Theorie-Zertifikate?' } });
+  assert.ok(f.zertifikate);
+  assert.match(nachbearbeiten('Es sind drei.', f, ''), /alle 11 Theorie-Zertifikate/);
+  assert.ok(!ermittle({ profile: 'ausbildung', mail: { text: 'Kraulkurs: Muss ich Zertifikate hochladen?' } }).zertifikate);
+});

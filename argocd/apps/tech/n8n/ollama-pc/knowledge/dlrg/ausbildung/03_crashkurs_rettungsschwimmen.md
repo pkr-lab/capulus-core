@@ -15,6 +15,9 @@ Alle spätestens **7 Tage vor Kursbeginn (Samstag bis 12 Uhr)** über den persö
 3. **Zertifikate der Online-Theorie** (11 Stück) aus dem E-Learning.
 4. Bei Minderjährigen zusätzlich die **Einverständniserklärung der Eltern**.
 
+## Crashkurs Uni Koblenz (2027-CK-Uni Koblenz)
+Termine: Fr 22.01.2027 18–21 Uhr (Unterkunft/Lehrsaal DLRG Andernach), Sa 23.01.2027 8–13 Uhr und So 24.01.2027 8:30–13 Uhr (Hallenbad Andernach). Auch hier sind alle 11 Zertifikate nötig. Die Upload-Frist für diesen Kurs immer prüfen lassen.
+
 ## Ablauf
 1. **Vorab:** E-Learning (`05_e_learning_ilias.md`), am besten erst etwa 3–4 Wochen vor dem Kurs. Prüfungsinhalte vorher selbst trainieren, der Crashkurs ist hauptsächlich Prüfung.
 2. **Freitag, meist 18–21 Uhr, Lehrsaal (Augsbergweg 58):** Einführung in Rettungs- und Befreiungstechniken, Herz-Lungen-Wiederbelebung (HLW) an der Puppe.

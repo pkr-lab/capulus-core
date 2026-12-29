@@ -1,0 +1,22 @@
+{
+  "input": {
+    "profile": "ausbildung",
+    "mail": {
+      "from": "Carla Stein <carla.stein@example.org>",
+      "subject": "Ausbildung zu Ausbilder Rettungsschwimmer",
+      "text": "Hallo,\n\nich bin Fachangestellte für Bäderbetriebe und mache nächstes Jahr meinen Ausbilder Rettungsschwimmen. Könnt ihr mich dabei unterstützen?\n\nFreundliche Grüße\nCarla Stein"
+    }
+  },
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "prüfen|melden uns"
+    ],
+    "darf_nicht": [
+      "unterstützende",
+      "bietet (selbst )?keine",
+      "2027-CK",
+      "ausbildung@"
+    ]
+  }
+}
