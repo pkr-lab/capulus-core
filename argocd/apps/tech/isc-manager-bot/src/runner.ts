@@ -93,13 +93,14 @@ export type NewMembersResult = {
   durationMs: number;
 };
 
-export type NewPersonStatus = "angelegt" | "teilweise" | "geplant" | "vorhanden" | "fehler";
+export type NewPersonStatus = "angelegt" | "ergaenzt" | "teilweise" | "geplant" | "vorhanden" | "fehler";
 
 export type NewPersonResult = {
   vorname: string;
   nachname: string;
   status: NewPersonStatus;
   nummer?: string;
+  vorhanden?: boolean;
   gruppe?: string;
   warnings?: string[];
   errorCode?: ErrorCode;
@@ -292,7 +293,35 @@ export class SyncRunner {
         const existing = await loadByIdentity(page, cfg, person.vorname, person.nachname, person.geburtsdatum);
         if (existing.length > 0) {
           const number = existing.find((entry) => entry.dlrgManagerId !== "")?.dlrgManagerId;
-          results.push({ ...base, status: "vorhanden", ...(number !== undefined ? { nummer: number } : {}) });
+          const [only, ...others] = existing;
+          if (number !== undefined || !only || others.length > 0) {
+            results.push({ ...base, status: "vorhanden", ...(number !== undefined ? { nummer: number } : {}) });
+            continue;
+          }
+          state.step = "training-gruppen";
+          const group = person.trainingsgruppe !== "" ? resolveGroup(groups, person.trainingsgruppe) : undefined;
+          const gruppe = group ? { gruppe: group.name } : {};
+          state.step = "nummer";
+          const nummer = nextFreeNumber(used, cfg.numberPrefix, cfg.numberFrom, cfg.numberTo);
+          used.add(nummer);
+          if (request.dryRun) {
+            results.push({ ...base, status: "geplant", vorhanden: true, nummer, ...gruppe });
+            continue;
+          }
+          state.step = "isc-save";
+          await saveGrunddaten(page, cfg, only.uid, { dlrgManagerId: nummer });
+          if (group) {
+            state.step = "training-teilnehmer";
+            try {
+              await addToGroup(page, cfg, group, only.uid);
+            } catch (error) {
+              const info = this.describeError(error, state.step);
+              this.log.error("Person nicht in die Trainingsgruppe eingetragen", { errorCode: info.code, step: info.step });
+              results.push({ ...base, status: "teilweise", vorhanden: true, nummer, ...gruppe, errorCode: info.code, step: info.step, error: info.message });
+              continue;
+            }
+          }
+          results.push({ ...base, status: "ergaenzt", vorhanden: true, nummer, ...gruppe });
           continue;
         }
         state.step = "training-gruppen";
