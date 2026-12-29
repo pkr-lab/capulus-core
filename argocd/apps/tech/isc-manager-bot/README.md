@@ -58,6 +58,8 @@ Workflow `isc-manager-bot-neue-mitglieder.json`: täglich 07:30 und 17:30 `POST 
 
 Workflow `isc-manager-bot-personen-anlegen.json`: IMAP-Trigger (Ordner `NewPerson`), liest die JSON-Datei aus dem Anhang und ruft `POST /personen/anlegen` auf. Pro Person geht eine Meldung („Person bekommt Nr. 011“) über „Publish: Benachrichtigung“ in den Chat News. `testModus` im Node „Konfiguration“ steht auf `true` (Dry-Run).
 
+Workflow `isc-nummer-vergeben.json`: Formular, über das ein Kind angelegt wird und die nächste freie DLRG-Manager-ID bekommt (`POST /personen/anlegen` mit einer Person). Das Ergebnis geht in den Chat Abzeichen und steht auf der Formularseite.
+
 ## Entwicklung
 
 ```bash

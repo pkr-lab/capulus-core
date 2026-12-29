@@ -1,0 +1,306 @@
+{
+  "name": "ISC-Manager: Nummer vergeben (Formular)",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "Nummer für ein Kind vergeben",
+        "formDescription": "Legt das Kind im ISC an und vergibt die kleinste freie DLRG-Manager-ID. Beim Testlauf wird nichts gespeichert. Das Ergebnis geht in den Chat Abzeichen.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Vorname",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Nachname",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Geburtsdatum",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Geschlecht",
+              "fieldType": "dropdown",
+              "requiredField": false,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "männlich"
+                  },
+                  {
+                    "option": "weiblich"
+                  },
+                  {
+                    "option": "divers"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Trainingsgruppe",
+              "fieldType": "text",
+              "requiredField": false,
+              "placeholder": "optional, Name oder ID der Gruppe"
+            },
+            {
+              "fieldLabel": "E-Mail",
+              "fieldType": "email",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Mobil",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Testlauf (nichts speichern)",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Nein"
+                  },
+                  {
+                    "option": "Ja"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "isc-nummer-vergeben"
+        }
+      },
+      "id": "e87016ca-97a0-566c-b091-75722f50d868",
+      "name": "Formular Nummer",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        300
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Formulare"
+        }
+      },
+      "webhookId": "421b36ae-219a-5592-bb90-3fb241e223be"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = {\n  mailAn: 'peter.kretzer@dlrg.org',\n  teamsChat: 'abzeichen',\n  botUrl: 'http://isc-manager-bot.isc-manager-bot.svc.cluster.local:8080'\n};\nreturn [{ json: { ...cfg } }];\n"
+      },
+      "id": "65c70894-b499-5c7d-bb50-a4ec92fa4685",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const eingabe = $('Formular Nummer').first().json;\nconst text = (feld) => String(eingabe[feld] ?? '').trim();\nconst person = {\n  vorname: text('Vorname'),\n  nachname: text('Nachname'),\n  geburtsdatum: text('Geburtsdatum').slice(0, 10),\n  geschlecht: text('Geschlecht') || undefined,\n  trainingsgruppe: text('Trainingsgruppe'),\n  email: text('E-Mail'),\n  mobil: text('Mobil')\n};\nreturn [{ json: { payload: { personen: [person], dryRun: text('Testlauf (nichts speichern)') !== 'Nein' } } }];\n"
+      },
+      "id": "5098b17e-fab7-54b9-86f8-53751450cf03",
+      "name": "Anfrage bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.botUrl }}/personen/anlegen",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Anfrage bauen').first().json.payload) }}",
+        "options": {
+          "timeout": 960000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "8c1a3c8c-465c-579d-bd85-9281196252dc",
+      "name": "Personen anlegen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_MANAGER_BOT_CREDENTIAL_ID",
+          "name": "ISC-Manager-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst antwort = $input.first().json || {};\nconst [person] = $('Anfrage bauen').first().json.payload.personen;\nconst testlauf = $('Anfrage bauen').first().json.payload.dryRun;\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst e = (Array.isArray(antwort.ergebnisse) && antwort.ergebnisse[0]) || { status: 'fehler', errorCode: antwort.errorCode };\nconst name = [person.vorname, person.nachname].filter(Boolean).join(' ') || '-';\nconst nummer = e.nummer ? String(e.nummer).slice(-3) : '';\nconst gruppe = e.gruppe ? `, in ${e.gruppe}` : '';\nlet satz;\nif (e.status === 'angelegt') satz = `${name} bekommt Nr. ${nummer}${gruppe}`;\nelse if (e.status === 'geplant') satz = `${name} würde Nr. ${nummer} bekommen${gruppe}`;\nelse if (e.status === 'teilweise') satz = `${name} bekommt Nr. ${nummer}, wurde aber nicht in die Gruppe ${e.gruppe || '-'} eingetragen (${e.errorCode || 'Fehler'})`;\nelse if (e.status === 'vorhanden') satz = `${name} ist bereits im ISC${nummer ? `, Nr. ${nummer}` : ', ohne Nummer'}`;\nelse satz = `${name} hat keine Nummer bekommen (${e.errorCode || 'Fehler'})`;\nconst zeilen = [satz];\nif (e.nummer) zeilen.push(`DLRG-Manager-ID: ${e.nummer}`);\nif ((e.warnings || []).length) zeilen.push(`Hinweise: ${e.warnings.join(', ')}`);\nif (e.status === 'fehler') {\n  const grund = antwort.error?.message || antwort.error;\n  if (grund) zeilen.push(String(grund));\n}\nconst titel = `${testlauf ? '[TEST] ' : ''}${satz}`;\nconst rot = e.status === 'fehler' || e.status === 'teilweise';\nconst karte = { body: zeilen.map((z, i) => ({ type: 'TextBlock', text: i === 0 ? titel : z, wrap: true, ...(i === 0 ? { weight: 'Bolder' } : {}), ...(rot && i === 0 ? { color: 'Attention' } : {}) })), actions: [] };\nreturn [{\n  json: {\n    quelle: 'ISC-Nummer vergeben',\n    teamsChat: cfg.teamsChat,\n    titel,\n    status: rot ? 'error' : (e.warnings || []).length ? 'warning' : 'success',\n    mailRoh: true,\n    mailAn: cfg.mailAn,\n    betreff: titel,\n    text: zeilen.join('\\n'),\n    html: zeilen.map((z) => `<p>${esc(z)}</p>`).join(''),\n    teamsKarte: JSON.stringify(karte),\n    mattermost: false,\n    ntfy: false\n  }\n}];\n"
+      },
+      "id": "894268ff-6d79-5624-bd04-3f9ea1c67a0b",
+      "name": "Ergebnis auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "id": "2517b5c2-fcbb-5ac9-ba6e-caf3f11a9490",
+      "name": "Mail ueber Publish senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ $('Ergebnis auswerten').first().json.titel }}",
+        "completionMessage": "={{ $('Ergebnis auswerten').first().json.html }}",
+        "options": {}
+      },
+      "id": "940cbbc3-62c7-5fc8-b696-f4d5cad0bc0b",
+      "name": "Ergebnis anzeigen",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1680,
+        300
+      ],
+      "webhookId": "ad3abb3f-65ad-58b7-ac5c-7f3df18eaabc"
+    }
+  ],
+  "connections": {
+    "Formular Nummer": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Anfrage bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anfrage bauen": {
+      "main": [
+        [
+          {
+            "node": "Personen anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personen anlegen": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis auswerten": {
+      "main": [
+        [
+          {
+            "node": "Mail ueber Publish senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail ueber Publish senden": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis anzeigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true,
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "versionId": "f2408aa5-a7e6-583d-89a5-14d24235666f",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "38b77e51d63d50cf",
+  "tags": []
+}
