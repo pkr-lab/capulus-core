@@ -12,6 +12,7 @@ export type SewobePerson = {
   mobil: string;
   email: string;
   eintritt: string;
+  austritt?: string;
 };
 
 export type Gender = "0" | "1" | "2";
@@ -44,6 +45,7 @@ export type ListedMembership = {
   edv: string;
   nummer: string;
   eintritt: string;
+  austritt?: string;
 };
 
 export type Candidate = {
@@ -67,6 +69,7 @@ export type IscMembership = {
   id: string;
   nummer: string;
   eintritt: string;
+  austritt?: string;
 };
 
 export type IscState = {
@@ -104,6 +107,7 @@ export type AddressValues = {
 export type MembershipValues = {
   nummer: string;
   eintritt: string | undefined;
+  austritt?: string;
 };
 
 export type Plan = {

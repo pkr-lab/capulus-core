@@ -21,7 +21,7 @@ import { TotpSource } from "./totp.js";
 import type { ParsedNewMembers, ParsedNewPersons, ParsedSync } from "./validation.js";
 import { sewobeLogin, sewobeLogoutQuietly } from "./sewobe/session.js";
 import { readPerson } from "./sewobe/person.js";
-import { searchHits, searchTerm, selectHit } from "./sewobe/search.js";
+import { searchHits, searchTerm, selectHit, selectByNumber, type Hit, type Selection } from "./sewobe/search.js";
 import { iscEnsureGliederung, iscLogin, iscLogoutQuietly } from "./isc/session.js";
 import {
   createPerson,
@@ -40,8 +40,9 @@ import {
 import { addToGroup, loadGroups, resolveGroup } from "./isc/training.js";
 import { matchPerson } from "./sync/matching.js";
 import { nextFreeNumber, planNewPerson, toNewTarget } from "./sync/neu.js";
+import { parseGermanDate } from "./datetime.js";
 import { toTarget } from "./sync/mapping.js";
-import { planCreate, planUpdate } from "./sync/plan.js";
+import { planAustritt, planCreate, planUpdate } from "./sync/plan.js";
 import type { FieldChange, Plan, SyncOutcome, Target } from "./sync/types.js";
 
 export { launchChromium, type BrowserLauncher };
@@ -371,7 +372,8 @@ export class SyncRunner {
 
     state.step = "sewobe-search";
     const hits = await searchHits(sessions.sewobe, cfg, request.vorname, request.nachname);
-    const selection = selectHit(hits, request.vorname, request.nachname, request.mitgliedsnummer);
+    const selection = await this.waehlePerson(sessions.sewobe, hits, request);
+    if (selection.kind === "inactive" && request.jahresabgleich) return this.trageAustrittEin(sessions, selection.hit, request, state);
     if (selection.kind === "inactive") {
       return { result: "skipped", changes: [], warnings: [], reason: "Person in SEWOBE nicht aktiv (zum Beispiel ausgetreten)" };
     }
@@ -420,6 +422,39 @@ export class SyncRunner {
 
     await this.apply(sessions.isc, uid ?? "", plan, state);
     return { result: this.outcomeOf(false, plan), changes: plan.changes, warnings };
+  }
+
+  private async waehlePerson(page: Page, hits: Hit[], request: ParsedSync): Promise<Selection> {
+    try {
+      return selectHit(hits, request.vorname, request.nachname, request.mitgliedsnummer);
+    } catch (error) {
+      const nummer = request.mitgliedsnummer;
+      if (!request.jahresabgleich || !nummer || !(error instanceof IscBotError) || error.code !== "SEWOBE_NO_MATCH") throw error;
+      const selection = selectByNumber(await searchTerm(page, this.cfg, nummer, this.cfg.numberSearchSettleMs, nummer), nummer);
+      if (!selection) throw error;
+      return selection;
+    }
+  }
+
+  private async trageAustrittEin(sessions: Sessions, hit: Hit, request: ParsedSync, state: { step: string }): Promise<Outcome> {
+    const cfg = this.cfg;
+    state.step = "sewobe-person";
+    const person = await readPerson(sessions.sewobe, cfg, hit);
+    const austritt = parseGermanDate(person.austritt ?? "");
+    if (austritt === undefined) return { result: "skipped", changes: [], warnings: [], reason: "In SEWOBE nicht aktiv, aber ohne Austrittsdatum" };
+    const target = toTarget(person);
+    const datum = austritt.split("-").reverse().join(".");
+
+    state.step = "isc-match";
+    const candidates = await loadCandidates(sessions.isc, cfg, target);
+    const match = matchPerson(candidates, target, cfg.numberPrefix);
+    if (match.kind === "none") return { result: "skipped", changes: [], warnings: [], reason: `Ausgetreten am ${datum}, im ISC nicht gefunden` };
+
+    const listed = candidates.find((candidate) => candidate.uid === match.uid);
+    const plan = planAustritt(membershipOf(listed?.memberships ?? [], cfg), target, austritt, cfg.mitgliedschaftGliederung);
+    if (plan.changes.length === 0) return { result: "unchanged", changes: [], warnings: [], reason: `Austritt am ${datum} steht schon im ISC` };
+    if (!request.dryRun) await this.apply(sessions.isc, match.uid, plan, state);
+    return { result: "updated", changes: plan.changes, warnings: [] };
   }
 
   private outcomeOf(isNew: boolean, plan: Plan): "created" | "updated" | "unchanged" {

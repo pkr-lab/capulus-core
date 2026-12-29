@@ -137,3 +137,14 @@ export function planCreate(target: Target, membershipName: string): Plan {
     contacts,
   };
 }
+
+export function planAustritt(current: IscState["membership"], target: Target, austritt: string, membershipName: string): Plan {
+  const changes: FieldChange[] = [];
+  const values = { nummer: target.dlrgManagerId, eintritt: target.eintritt, austritt };
+  if (!current) changes.push({ field: "mitgliedschaft", old: "", new: membershipName });
+  else if (current.nummer.trim() !== values.nummer) changes.push({ field: "mitgliedschaftsnummer", old: current.nummer, new: values.nummer });
+  if (values.eintritt !== undefined && current?.eintritt !== values.eintritt) changes.push({ field: "eintritt", old: current?.eintritt ?? "", new: values.eintritt });
+  if (current?.austritt !== austritt) changes.push({ field: "austritt", old: current?.austritt ?? "", new: austritt });
+  const kind = !current ? "create" : changes.length > 0 ? "update" : "none";
+  return { grunddaten: {}, address: { kind: "none" }, membership: kind === "none" ? { kind } : { kind, values }, contacts: [], changes };
+}

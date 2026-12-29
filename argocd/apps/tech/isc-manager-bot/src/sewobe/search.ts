@@ -12,7 +12,7 @@ export type Hit = {
   href: string;
 };
 
-export type Selection = { kind: "found"; hit: Hit } | { kind: "inactive" };
+export type Selection = { kind: "found"; hit: Hit } | { kind: "inactive"; hit: Hit };
 
 async function readHits(page: Page): Promise<Hit[]> {
   const frame = page.frameLocator(SEWOBE.frames.main).frameLocator(SEWOBE.frames.results);
@@ -78,7 +78,8 @@ export function selectHit(hits: Hit[], vorname: string, nachname: string, mitgli
     });
   }
   const active = exact.filter((hit) => hit.active);
-  if (active.length === 0) return { kind: "inactive" };
+  const [ersterTreffer] = exact;
+  if (active.length === 0 && ersterTreffer) return { kind: "inactive", hit: ersterTreffer };
   if (active.length > 1) {
     throw new IscBotError("SEWOBE_AMBIGUOUS", `Mehrere aktive Personen in SEWOBE mit diesem Namen (${active.length}), keine Zuordnung möglich`, {
       step: "sewobe-search",
@@ -87,4 +88,11 @@ export function selectHit(hits: Hit[], vorname: string, nachname: string, mitgli
   const only = active[0];
   if (!only) throw new IscBotError("SEWOBE_NO_MATCH", "Keine Person in SEWOBE gefunden", { step: "sewobe-search" });
   return { kind: "found", hit: only };
+}
+
+export function selectByNumber(hits: Hit[], mitgliedsnummer: string): Selection | undefined {
+  const same = hits.filter((hit) => hit.number === mitgliedsnummer);
+  const active = same.find((hit) => hit.active);
+  if (active) return { kind: "found", hit: active };
+  return same[0] ? { kind: "inactive", hit: same[0] } : undefined;
 }

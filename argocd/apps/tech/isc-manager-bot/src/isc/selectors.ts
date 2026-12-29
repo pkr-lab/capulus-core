@@ -26,6 +26,7 @@ export const ISC = {
     id: "#personmembershipform [name=mitgliedschaftsId]",
     nummer: "#personmembershipform #mitgliedsnummer",
     eintritt: "#personmembershipform #eintritt",
+    austritt: "#personmembershipform #austritt",
     newButton: '[onclick*="newMembershipForm"]',
     newButtonText: /neue\s+mitgliedschaft/i,
     form: "#personmembershipform",

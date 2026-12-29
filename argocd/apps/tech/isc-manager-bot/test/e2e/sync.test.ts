@@ -537,3 +537,37 @@ sync("Neue Mitglieder: Anmeldefehler liefert error mit Code", async () => {
     assert.equal(result.highest, "1002011000010");
   });
 });
+
+const abgleich = () => request({ mitgliedsnummer: NR, jahresabgleich: true });
+
+sync("Jahresabgleich: ausgetretene Person bekommt Mitgliedschaft mit Eintritt und Austritt, sonst bleibt alles", async () => {
+  const sewobe = sewobePerson({ active: false, eintritt: "23.02.2012", austritt: "31.12.2025", strasse: "Neue Straße 9" });
+  await withMocks({ persons: [withAddress({ memberships: [] })] }, { persons: [sewobe] }, {}, async ({ isc, runner }) => {
+    const vorher = structuredClone(isc.persons[0]?.addresses);
+    const probe = await runner.sync({ ...abgleich(), dryRun: true });
+    assert.deepEqual(probe.diff?.map((d) => d.field), ["mitgliedschaft", "eintritt", "austritt"], JSON.stringify(probe));
+    assert.equal(isc.persons[0]?.memberships.length, 0);
+    const result = await runner.sync(abgleich());
+    assert.equal(result.result, "updated", JSON.stringify(result));
+    assert.deepEqual(isc.persons[0]?.memberships.map((m) => [m.nummer, m.eintritt, m.austritt]), [[NR, "2012-02-23", "2025-12-31"]]);
+    assert.deepEqual(isc.persons[0]?.addresses, vorher);
+    assert.equal((await runner.sync(abgleich())).result, "unchanged");
+  });
+});
+
+sync("Jahresabgleich: ohne Austrittsdatum und beim normalen Abgleich bleibt eine nicht aktive Person unberührt", async () => {
+  await withMocks({ persons: [withAddress({ memberships: [] })] }, { persons: [sewobePerson({ active: false })] }, {}, async ({ isc, runner }) => {
+    assert.equal((await runner.sync(abgleich())).result, "skipped");
+    assert.equal((await runner.sync(request())).result, "skipped");
+    assert.equal(isc.persons[0]?.memberships.length, 0);
+  });
+});
+
+sync("Jahresabgleich: abweichender Vorname wird über die Mitgliedsnummer gefunden", async () => {
+  await withMocks({ persons: [withAddress({ memberships: [] })] }, { persons: [sewobePerson({ vorname: "Erica" })] }, {}, async ({ runner }) => {
+    const abweichend = await runner.sync({ ...abgleich(), dryRun: true });
+    assert.equal(abweichend.ok, true, JSON.stringify(abweichend));
+    assert.ok(abweichend.diff?.some((d) => d.field === "vorname"));
+    assert.equal((await runner.sync(request({ mitgliedsnummer: NR, dryRun: true }))).ok, false);
+  });
+});

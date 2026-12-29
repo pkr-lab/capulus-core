@@ -21,6 +21,7 @@ export type SewobeMockPerson = {
   mobil: string;
   email: string;
   eintritt: string;
+  austritt?: string;
   active: boolean;
 };
 
@@ -219,6 +220,7 @@ export async function startMockSewobe(options: SewobeMockOptions = {}): Promise<
       return html(`<table class="sgm_maskeform"><tbody>
 <tr><td class="sgm_maskeform_label">Mitgliedsnummer: </td><td class="sgm_maskeform_value">${found.nr}</td></tr>
 ${found.eintritt === "" ? "" : `<tr><td class="sgm_maskeform_label">Eintritt: </td><td class="sgm_maskeform_value">${esc(found.eintritt)}</td></tr>`}
+${!found.austritt ? "" : `<tr><td class="sgm_maskeform_label">Austritt: </td><td class="sgm_maskeform_value">${esc(found.austritt)}</td></tr>`}
 </tbody></table>`);
     }
     res.writeHead(404);
