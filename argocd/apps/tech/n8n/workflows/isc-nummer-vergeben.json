@@ -90,7 +90,7 @@
       "credentials": {
         "httpBasicAuth": {
           "id": "REPLACE_ME_NACH_IMPORT",
-          "name": "MDM Formulare"
+          "name": "DLRG Formulare"
         }
       },
       "webhookId": "421b36ae-219a-5592-bb90-3fb241e223be"
