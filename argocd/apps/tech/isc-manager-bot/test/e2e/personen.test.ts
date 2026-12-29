@@ -189,3 +189,17 @@ e2e("Gruppe scheinbar gesetzt, aber Person fehlt in der Liste: Status teilweise"
     assert.equal(result.ergebnisse[0]?.errorCode, "GRUPPE_FEHLGESCHLAGEN");
   });
 });
+
+e2e("Vorhandene Person ohne Nummer bekommt nur die Nummer, im Testlauf nichts", async () => {
+  const existing = person({ vorname: "Erika", name: "Musterfrau", gebDate: "2018-05-17", dlrgManagerId: "" });
+  await withMocks({ persons: [existing] }, {}, {}, async ({ isc, runner }) => {
+    const probe = await runner.newPersons(request([kind()], true));
+    assert.deepEqual(probe.ergebnisse.map((e) => [e.status, e.vorhanden, e.nummer]), [["geplant", true, "1002011000001"]], JSON.stringify(probe));
+    assert.equal(isc.writes.length, 0);
+    const result = await runner.newPersons(request([kind({ strasse: "Andere Straße 1", plz: "56626", ort: "Andernach", land: "Deutschland" })]));
+    assert.deepEqual(result.ergebnisse.map((e) => [e.status, e.nummer]), [["ergaenzt", "1002011000001"]], JSON.stringify(result));
+    assert.equal(isc.persons.length, 1);
+    assert.equal(isc.persons[0]?.dlrgManagerId, "1002011000001");
+    assert.equal(isc.persons[0]?.addresses.length, existing.addresses.length);
+  });
+});

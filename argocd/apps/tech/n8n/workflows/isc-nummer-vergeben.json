@@ -5,7 +5,7 @@
       "parameters": {
         "authentication": "basicAuth",
         "formTitle": "Nummer für ein Kind vergeben",
-        "formDescription": "Legt das Kind im ISC an und vergibt die kleinste freie DLRG-Manager-ID. Beim Testlauf wird nichts gespeichert. Das Ergebnis geht in den Chat Abzeichen.",
+        "formDescription": "Vergibt die kleinste freie DLRG-Manager-ID. Gibt es das Kind noch nicht, wird es im ISC angelegt. Gibt es das Kind ohne Nummer, bekommt es nur die Nummer. Hat es schon eine, wird abgebrochen. Beim Testlauf wird nichts gespeichert. Das Ergebnis geht in den Chat Abzeichen.",
         "formFields": {
           "values": [
             {
@@ -20,8 +20,9 @@
             },
             {
               "fieldLabel": "Geburtsdatum",
-              "fieldType": "date",
-              "requiredField": true
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "TT.MM.JJJJ"
             },
             {
               "fieldLabel": "Geschlecht",
@@ -112,7 +113,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const eingabe = $('Formular Nummer').first().json;\nconst text = (feld) => String(eingabe[feld] ?? '').trim();\nconst person = {\n  vorname: text('Vorname'),\n  nachname: text('Nachname'),\n  geburtsdatum: text('Geburtsdatum').slice(0, 10),\n  geschlecht: text('Geschlecht') || undefined,\n  trainingsgruppe: text('Trainingsgruppe'),\n  email: text('E-Mail'),\n  mobil: text('Mobil')\n};\nreturn [{ json: { payload: { personen: [person], dryRun: text('Testlauf (nichts speichern)') !== 'Nein' } } }];\n"
+        "jsCode": "const eingabe = $('Formular Nummer').first().json;\nconst text = (feld) => String(eingabe[feld] ?? '').trim();\nconst datum = /^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})$/.exec(text('Geburtsdatum'));\nconst person = {\n  vorname: text('Vorname'),\n  nachname: text('Nachname'),\n  geburtsdatum: datum ? `${datum[3]}-${datum[2].padStart(2, '0')}-${datum[1].padStart(2, '0')}` : text('Geburtsdatum'),\n  geschlecht: text('Geschlecht') || undefined,\n  trainingsgruppe: text('Trainingsgruppe'),\n  email: text('E-Mail'),\n  mobil: text('Mobil')\n};\nreturn [{ json: { payload: { personen: [person], dryRun: text('Testlauf (nichts speichern)') !== 'Nein' } } }];\n"
       },
       "id": "5098b17e-fab7-54b9-86f8-53751450cf03",
       "name": "Anfrage bauen",
@@ -160,7 +161,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst antwort = $input.first().json || {};\nconst [person] = $('Anfrage bauen').first().json.payload.personen;\nconst testlauf = $('Anfrage bauen').first().json.payload.dryRun;\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst e = (Array.isArray(antwort.ergebnisse) && antwort.ergebnisse[0]) || { status: 'fehler', errorCode: antwort.errorCode };\nconst name = [person.vorname, person.nachname].filter(Boolean).join(' ') || '-';\nconst nummer = e.nummer ? String(e.nummer).slice(-3) : '';\nconst gruppe = e.gruppe ? `, in ${e.gruppe}` : '';\nlet satz;\nif (e.status === 'angelegt') satz = `${name} bekommt Nr. ${nummer}${gruppe}`;\nelse if (e.status === 'geplant') satz = `${name} würde Nr. ${nummer} bekommen${gruppe}`;\nelse if (e.status === 'teilweise') satz = `${name} bekommt Nr. ${nummer}, wurde aber nicht in die Gruppe ${e.gruppe || '-'} eingetragen (${e.errorCode || 'Fehler'})`;\nelse if (e.status === 'vorhanden') satz = `${name} ist bereits im ISC${nummer ? `, Nr. ${nummer}` : ', ohne Nummer'}`;\nelse satz = `${name} hat keine Nummer bekommen (${e.errorCode || 'Fehler'})`;\nconst zeilen = [satz];\nif (e.nummer) zeilen.push(`DLRG-Manager-ID: ${e.nummer}`);\nif ((e.warnings || []).length) zeilen.push(`Hinweise: ${e.warnings.join(', ')}`);\nif (e.status === 'fehler') {\n  const grund = antwort.error?.message || antwort.error;\n  if (grund) zeilen.push(String(grund));\n}\nconst titel = `${testlauf ? '[TEST] ' : ''}${satz}`;\nconst rot = e.status === 'fehler' || e.status === 'teilweise';\nconst karte = { body: zeilen.map((z, i) => ({ type: 'TextBlock', text: i === 0 ? titel : z, wrap: true, ...(i === 0 ? { weight: 'Bolder' } : {}), ...(rot && i === 0 ? { color: 'Attention' } : {}) })), actions: [] };\nreturn [{\n  json: {\n    quelle: 'ISC-Nummer vergeben',\n    teamsChat: cfg.teamsChat,\n    titel,\n    status: rot ? 'error' : (e.warnings || []).length ? 'warning' : 'success',\n    mailRoh: true,\n    mailAn: cfg.mailAn,\n    betreff: titel,\n    text: zeilen.join('\\n'),\n    html: zeilen.map((z) => `<p>${esc(z)}</p>`).join(''),\n    teamsKarte: JSON.stringify(karte),\n    mattermost: false,\n    ntfy: false\n  }\n}];\n"
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst antwort = $input.first().json || {};\nconst [person] = $('Anfrage bauen').first().json.payload.personen;\nconst testlauf = $('Anfrage bauen').first().json.payload.dryRun;\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst e = (Array.isArray(antwort.ergebnisse) && antwort.ergebnisse[0]) || { status: 'fehler', errorCode: antwort.errorCode };\nconst name = [person.vorname, person.nachname].filter(Boolean).join(' ') || '-';\nconst nummer = e.nummer ? String(e.nummer).slice(-3) : '';\nconst gruppe = e.gruppe ? `, in ${e.gruppe}` : '';\nlet satz;\nif (e.status === 'angelegt') satz = `${name} bekommt Nr. ${nummer}${gruppe}`;\nelse if (e.status === 'ergaenzt') satz = `${name} war schon im ISC und bekommt Nr. ${nummer}${gruppe}`;\nelse if (e.status === 'geplant') satz = `${name} würde Nr. ${nummer} bekommen${gruppe}`;\nelse if (e.status === 'teilweise') satz = `${name} bekommt Nr. ${nummer}, wurde aber nicht in die Gruppe ${e.gruppe || '-'} eingetragen (${e.errorCode || 'Fehler'})`;\nelse if (e.status === 'vorhanden') satz = `Abgebrochen: ${name} ist bereits im ISC${nummer ? ` und hat Nr. ${nummer}` : ' mehrfach ohne Nummer, bitte dort prüfen'}`;\nelse satz = `${name} hat keine Nummer bekommen (${e.errorCode || 'Fehler'})`;\nconst zeilen = [satz];\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(person.geburtsdatum)) zeilen.push('Das Geburtsdatum bitte als TT.MM.JJJJ eingeben.');\nif (e.nummer) zeilen.push(`DLRG-Manager-ID: ${e.nummer}`);\nif ((e.warnings || []).length) zeilen.push(`Hinweise: ${e.warnings.join(', ')}`);\nif (e.status === 'fehler') {\n  const grund = antwort.error?.message || antwort.error;\n  if (grund) zeilen.push(String(grund));\n}\nconst titel = `${testlauf ? '[TEST] ' : ''}${satz}`;\nconst rot = e.status === 'fehler' || e.status === 'teilweise';\nconst karte = { body: zeilen.map((z, i) => ({ type: 'TextBlock', text: i === 0 ? titel : z, wrap: true, ...(i === 0 ? { weight: 'Bolder' } : {}), ...(rot && i === 0 ? { color: 'Attention' } : {}) })), actions: [] };\nreturn [{\n  json: {\n    quelle: 'ISC-Nummer vergeben',\n    teamsChat: cfg.teamsChat,\n    titel,\n    status: rot ? 'error' : (e.warnings || []).length ? 'warning' : 'success',\n    mailRoh: true,\n    mailAn: cfg.mailAn,\n    betreff: titel,\n    text: zeilen.join('\\n'),\n    html: zeilen.map((z) => `<p>${esc(z)}</p>`).join(''),\n    teamsKarte: JSON.stringify(karte),\n    mattermost: false,\n    ntfy: false\n  }\n}];\n"
       },
       "id": "894268ff-6d79-5624-bd04-3f9ea1c67a0b",
       "name": "Ergebnis auswerten",
