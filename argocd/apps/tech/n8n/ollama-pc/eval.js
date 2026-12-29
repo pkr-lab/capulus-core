@@ -17,6 +17,7 @@ const IMMER_VERBOTEN = [
   ['bestätigt Eingang', /(ist|sind) (bei uns )?eingegangen|haben (wir )?[^.\n]{0,60}erhalten\b|liegt uns vor/i],
   ['Anrede Herr/Frau', /^\s*(guten tag|hallo|liebe|sehr geehrte)[^\n]*\b(herr|frau) /im],
   ['selbst geschriebener Upload-Link', /sharepoint\.com/i],
+  ['verweist auf das eigene Team', /ausbildung@andernach/i],
 ];
 
 function bewerte(reply, erwartet) {

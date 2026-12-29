@@ -39,6 +39,14 @@ const FRISTEN = [
     fakt: 'Frist für die Selbsterklärung: bis zum Tag vor Kursbeginn.',
   },
 ];
+const UNI_KURS = /CK-?\s?Uni\b|crash\s?kurs[^\n]{0,60}\bUni(versität)?[\s-]+Koblenz|\bUni(versität)?[\s-]+Koblenz[^\n]{0,60}crash\s?kurs/i;
+const UNI_CODE = '2027-CK-UNI';
+const AUSBILDER = /\bzum? ausbilder|ausbilder(in)?[\s-]?(re?tt?ungs|schwimm|schein|ausbildung|lehrgang)|lehrschein/i;
+const WIEDERGEGEBEN = /(e-?mail|mail|nachricht)[^.!?]{0,60}\b(sagt|steht|hieß|heißt)\b|\bmir wurde gesagt|\buns wurde gesagt|\blaut (der |ihrer |eurer )?(e-?mail|mail)/i;
+const ZERTIFIKATFRAGE = /theorie[\s-]*zertifikat|zertifikate\b|e-?learning/i;
+const ZERTIFIKATKURS = /-(CK|PK)|crash|prüfungskurs/i;
+const ZERTIFIKATSATZ = 'Für die Teilnahme sind alle 11 Theorie-Zertifikate aus dem E-Learning nötig.';
+const TEAMADRESSE = 'ausbildung@andernach.dlrg.de';
 const TRAINING_WARTELISTE = /andernach\.warteliste@|kurse-und-sicherheit\/warteliste/i;
 
 function sichereTreffer(isc) {
@@ -77,8 +85,15 @@ function ermittle(input) {
   const nachweis = NACHWEIS.test(text);
   const ausbildung = input && input.profile === 'ausbildung';
   const link = Boolean(ausbildung && kurs && !training && (nachweis || (offen && !ABSAGE.test(text))));
+  const uni = UNI_KURS.test(text);
   return {
-    link: link ? kurs : '',
+    uni,
+    ausbilder: AUSBILDER.test(text),
+    zertifikate: Boolean(input && input.profile === 'ausbildung') && ZERTIFIKATFRAGE.test(text) && (uni || ZERTIFIKATKURS.test(kurs)),
+    wiedergegeben: WIEDERGEGEBEN.test(text),
+    team: Boolean(input && input.profile === 'ausbildung'),
+    du: /\b(du|dich|dir|deine?[mnr]?)\b/i.test(mail.text || '') && !/\b(Sie|Ihnen|Ihre?[mnr]?)\b/.test(mail.text || ''),
+    link: link ? (uni ? UNI_CODE : kurs) : '',
     warteliste: wartend.map((t) => t.titel),
     kurswarteliste: wartend.length > 0 || Boolean(kurs && !training && /warteliste/i.test(text)),
     anhaenge: Boolean(mail.attachments && mail.attachments.length),
@@ -87,7 +102,7 @@ function ermittle(input) {
     name: absenderName(mail),
     anmeldung: ANMELDUNG.test(text),
     stand: treffer.length > 0,
-    frist: link && !wartend.length && !/warteliste/i.test(text) ? FRISTEN.find((r) => r.kurs.test(kurs)) || null : null,
+    frist: link && !uni && !wartend.length && !/warteliste/i.test(text) ? FRISTEN.find((r) => r.kurs.test(kurs)) || null : null,
   };
 }
 
@@ -111,6 +126,18 @@ function faktenBlock(f) {
         ? 'Zu Anmeldung und Zahlung gilt nur, was der geprüfte Anmeldestand nennt. Bestätige nichts darüber hinaus.'
         : 'Du weißt nicht, ob Anmeldung, Zahlung oder Mitgliedschaft eingegangen sind. Bestätige nichts davon.',
     );
+  }
+  if (f.uni) {
+    zeilen.push('Es geht um den Crashkurs mit der Universität Koblenz (2027-CK-Uni Koblenz). Die Upload-Frist ist dafür nicht bekannt, die Frist der anderen Kurse gilt nicht. Nenne keine. Wird danach gefragt, setze [BITTE PRÜFEN: Frist zum Uni-Kurs].');
+  }
+  if (f.zertifikate) {
+    zeilen.push('Es sind immer alle 11 Theorie-Zertifikate aus dem E-Learning nötig. Nennt die Person eine kleinere Zahl, etwa aus einer E-Mail, stelle klar, dass es 11 sind.');
+  }
+  if (f.wiedergegeben && !f.zertifikate) {
+    zeilen.push('Die Person gibt wieder, was in einer Nachricht stand. Du kennst diese Nachricht nicht. Bestätige die Angabe nicht, schreibe, dass wir das prüfen und uns melden, und setze [BITTE PRÜFEN: Angabe aus der Nachricht].');
+  }
+  if (f.ausbilder) {
+    zeilen.push('Frage zur Ausbildung als Ausbilder: Mache kein Angebot, sage nichts zu und nenne keine Kurse. Schreibe, dass wir die Anfrage prüfen und uns melden, und setze [BITTE PRÜFEN: Unterstützung bei der Ausbilder-Ausbildung].');
   }
   if (f.name) zeilen.push(`Anrede: „Guten Tag ${f.name.voll},“, beim Du „Hallo ${f.name.vorname},“. Ohne „Herr“, „Frau“ oder „Damen und Herren“.`);
   if (!zeilen.length) return '';
@@ -168,11 +195,41 @@ function pruefe(reply, f, { ergaenzt = false, wissen = '' } = {}) {
   return hinweise;
 }
 
+function ohneTeamverweis(reply, f) {
+  if (!f.team) return reply;
+  let ersetzt = false;
+  return reply
+    .split('\n')
+    .map((zeile) => {
+      if (!zeile.includes(TEAMADRESSE)) return zeile;
+      return zeile
+        .split(/(?<=[.!?])\s+/)
+        .map((satz) => {
+          if (!satz.includes(TEAMADRESSE)) return satz;
+          if (ersetzt) return '';
+          ersetzt = true;
+          return f.du ? 'Bei Rückfragen antworte einfach auf diese E-Mail.' : 'Bei Rückfragen antworten Sie einfach auf diese E-Mail.';
+        })
+        .filter(Boolean)
+        .join(' ');
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+function mitUniLink(reply, f) {
+  return f.uni ? reply.replace(/\[KURSLINK:[^\]]*\]/g, `[KURSLINK: ${UNI_CODE}]`) : reply;
+}
+
+function ergaenzeZertifikate(reply, f) {
+  return f.zertifikate && !/\b(11|elf)\b/i.test(reply) ? `${reply.trimEnd()}\n\n${ZERTIFIKATSATZ}` : reply;
+}
+
 function nachbearbeiten(reply, f, wissen, quelle = '') {
-  const { reply: mitLink, ergaenzt } = ergaenzeLink(glaetteAnrede(reply, f), f);
+  const { reply: mitLink, ergaenzt } = ergaenzeLink(glaetteAnrede(mitUniLink(ohneTeamverweis(reply, f), f), f), f);
   const belegt = ersetzeFristdatum(mitLink, f, quelle);
   const richtig = f.frist && f.frist.falsch ? belegt.reply.replace(f.frist.falsch, f.frist.ersatz) : belegt.reply;
-  const fertig = ergaenzeFrist(richtig, f);
+  const fertig = ergaenzeZertifikate(ergaenzeFrist(richtig, f), f);
   const hinweise = pruefe(fertig, f, { ergaenzt, wissen });
   if (belegt.ersetzt) hinweise.push('Fristdatum stand weder in der Mail noch im Anmeldestand und wurde ersetzt, bitte prüfen');
   return hinweise.length ? `${hinweise.map((h) => `[INTERN: ${h}]`).join('\n')}\n\n${fertig}` : fertig;

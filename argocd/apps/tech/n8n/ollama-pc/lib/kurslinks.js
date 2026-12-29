@@ -4,10 +4,11 @@ const fs = require('fs');
 const { OllamaPcError } = require('./errors');
 
 const KURSARTEN = [
-  { label: 'Prüfungskurs', aliases: ['prüfungskurs', 'pruefungskurs', 'drs b', 'bronze', 'silber'] },
+  { label: 'Prüfungskurs', aliases: ['prüfungskurs', 'pruefungskurs'] },
   { label: 'Kraulkurs', aliases: ['kraulkurs', 'kraul'] },
   { label: 'ESK', aliases: ['esk', 'erwachsenenschwimmkurs', 'erwachsenen-schwimmkurs', 'erwachsenenschwimmer'] },
   { label: 'CrashKurs', aliases: ['crashkurs', 'crash kurs', 'crash'] },
+  { label: 'Prüfungskurs', aliases: ['drs b', 'bronze', 'silber'] },
 ];
 
 function detectKursart(text) {
@@ -71,11 +72,11 @@ function resolve(hint, entries, { now = new Date() } = {}) {
 
 // Automatisch eingefügt werden nur Links für Kurse ab diesem Jahr. Ältere Kurse (2026) werden bewusst ignoriert.
 const MIN_JAHR = 2027;
-const CODE_TOKEN = /\b(?:20)?\d{2}-[A-Za-z]{1,4}\d{1,3}\b/g;
+const CODE_TOKEN = /\b(?:20)?\d{2}-(?:[A-Za-z]{1,4}\d{1,3}|CK-?UNI)\b/gi;
 const KURS_BEZUG_ALT = /\b(20\d{2})-[A-Za-z0-9]{2,6}\b/g;
 
 function normalizeCode(code) {
-  const s = String(code || '').trim().toUpperCase();
+  const s = String(code || '').trim().toUpperCase().replace(/CKUNI$/, 'CK-UNI');
   const short = /^(\d{2})-(.+)$/.exec(s);
   return short ? `20${short[1]}-${short[2]}` : s;
 }
@@ -130,19 +131,19 @@ function decide(hint, entries, { context = '' } = {}) {
 }
 
 // Zeilenformat der Pflegeliste knowledge-refs/14_links_kurse:
-// "<Kursart> Meldeschluss <TT.MM.JJ> <Kurscode>: <Link>"
+// "<Kursart> [Meldeschluss <TT.MM.JJ>] <Kurscode>: <Link>"
 function parseLinkList(text) {
   const entries = [];
   const bad = [];
   for (const line of String(text || '').split('\n')) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
-    const m = /^(.+?)\s+Meldeschluss\s+(\d{2}\.\d{2}\.(?:\d{2}|\d{4}))\s+(\S+):\s*(https:\/\/\S+)$/.exec(trimmed);
+    const m = /^(.+?)(?:\s+Meldeschluss\s+(\d{2}\.\d{2}\.(?:\d{2}|\d{4})))?\s+(\d{2,4}-\S+):\s*(https:\/\/\S+)$/.exec(trimmed);
     if (!m) {
       bad.push(trimmed);
       continue;
     }
-    entries.push({ code: normalizeCode(m[3]), kursart: m[1].trim(), meldeschluss: m[2], url: m[4] });
+    entries.push({ code: normalizeCode(m[3]), kursart: m[1].trim(), meldeschluss: m[2] || '', url: m[4] });
   }
   if (bad.length) throw new OllamaPcError('KURSLINKS_INVALID', `Zeile(n) in der Kurslink-Liste nicht lesbar: ${bad.join(' | ')}`);
   return entries;
