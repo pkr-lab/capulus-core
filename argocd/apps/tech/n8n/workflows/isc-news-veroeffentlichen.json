@@ -4,6 +4,7 @@
   "nodes": [
     {
       "parameters": {
+        "authentication": "basicAuth",
         "formTitle": "ISC-News veröffentlichen",
         "formDescription": "Legt eine News im DLRG ISC an (Gliederung Ortsgruppe Andernach). Bilder: jpg, png oder webp, je Datei max. 15 MB.",
         "formFields": {
@@ -104,7 +105,13 @@
         240,
         200
       ],
-      "webhookId": "843aca57-9ef8-41c9-a43a-67f94211dc5a"
+      "webhookId": "843aca57-9ef8-41c9-a43a-67f94211dc5a",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Formulare"
+        }
+      }
     },
     {
       "parameters": {

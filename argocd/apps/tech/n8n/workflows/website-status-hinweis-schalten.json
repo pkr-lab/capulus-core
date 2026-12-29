@@ -3,6 +3,7 @@
   "nodes": [
     {
       "parameters": {
+        "authentication": "basicAuth",
         "formTitle": "Status-Hinweis auf pkr-docs.de",
         "formDescription": "Schaltet den Banner auf der Website ein oder aus. Sichtbar nach ca. einer Minute.",
         "formFields": {
@@ -118,7 +119,13 @@
       "position": [
         0,
         0
-      ]
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_ME_NACH_IMPORT",
+          "name": "MDM Formulare"
+        }
+      }
     },
     {
       "parameters": {
