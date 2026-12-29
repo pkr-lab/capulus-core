@@ -59,6 +59,7 @@ function planMembership(state: IscState["membership"], target: Target, membershi
   const values = { nummer: target.dlrgManagerId, eintritt: target.eintritt };
   if (!state) {
     changes.push({ field: "mitgliedschaft", old: "", new: membershipName });
+    if (target.eintritt !== undefined) changes.push({ field: "eintritt", old: "", new: target.eintritt });
     return { kind: "create", values };
   }
   let changed = false;

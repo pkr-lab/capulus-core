@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { auswerten, normalisierePersonen } from "../../src/auswertung.js";
+import { auswerten, normalisierePersonen , nichtMitglieder } from "../../src/auswertung.js";
 import { ID_DOPPELT, ID_ERIKA, ID_KEINER, ID_LEER, ID_MAX, ID_MITGLIED, MOCK_GRUPPEN, MOCK_TEILNEHMER } from "../fixtures/training.js";
 
 const QUERY = { managerIds: [ID_ERIKA, ID_MAX, ID_MITGLIED, ID_DOPPELT, ID_LEER, ID_KEINER], tage: 180, heute: "2026-12-17" };
@@ -36,4 +36,19 @@ test("die Nummer gehört der Person, die sie gerade hat", () => {
   const getauscht = MOCK_TEILNEHMER.map((p) => (p.personUid === 1 ? { ...p, managerId: null } : p.personUid === 2 ? { ...p, managerId: ID_ERIKA } : p));
   const ergebnis = auswerten(normalisierePersonen(getauscht), MOCK_GRUPPEN, { ...QUERY, managerIds: [ID_ERIKA] })[0];
   assert.ok(ergebnis?.status === "gefunden" && ergebnis.nachname === "Mustermann" && ergebnis.anwesend === 3);
+});
+
+test("Nicht-Mitglieder mit Mitgliedsnummer werden je Person einmal gemeldet", () => {
+  const person = (personUid: number, managerId: string | null, mitglied = false) => ({ personUid, vorname: "Erika", nachname: "Muster", managerId, mitglied });
+  const liste = [
+    person(1, "1002011700002"),
+    person(1, "1002011700002"),
+    person(2, "1002011700001"),
+    person(3, "1002011000001"),
+    person(4, "1002011700003", true),
+    person(5, "1002011700004"),
+    person(5, "1002011700004", true),
+    person(6, null),
+  ];
+  assert.deepEqual(nichtMitglieder(liste, "1002011700").map((p) => p.personUid), [2, 1]);
 });

@@ -271,7 +271,7 @@ sync("Neuanlage: Kontaktdaten und Eintritt aus SEWOBE landen im ISC", async () =
   await withMocks({}, { persons: [sewobe] }, {}, async ({ isc, runner }) => {
     const result = await runner.sync(request());
     assert.equal(result.result, "created", JSON.stringify(result));
-    assert.deepEqual(result.changedFields?.slice(-3), ["mobil", "email", "mitgliedschaft"]);
+    assert.deepEqual(result.changedFields?.slice(-4), ["mobil", "email", "mitgliedschaft", "eintritt"]);
     const stored = isc.persons[0];
     assert.deepEqual(stored?.contacts, [
       { type: "2", value: "+49 176 1234567" },

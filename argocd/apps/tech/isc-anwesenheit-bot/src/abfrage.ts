@@ -36,6 +36,16 @@ export function parseEmailsQuery(body: unknown): EmailsQuery {
   return { personUids: [...new Set(roh as number[])] };
 }
 
+export type NichtMitgliederQuery = { praefix: string };
+
+export function parseNichtMitgliederQuery(body: unknown): NichtMitgliederQuery {
+  const roh = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>).praefix : undefined;
+  if (typeof roh !== "string" || !/^\d{7,12}$/.test(roh)) {
+    throw new ValidationError("Ungültige Abfrage für /nichtmitglieder", ["praefix muss aus 7 bis 12 Ziffern bestehen"]);
+  }
+  return { praefix: roh };
+}
+
 export function parseAnwesenheitenQuery(body: unknown, jetzt: Date = new Date()): AnwesenheitenQuery {
   const fehler: string[] = [];
   const eingabe = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;

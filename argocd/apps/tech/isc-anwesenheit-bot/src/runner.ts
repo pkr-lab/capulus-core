@@ -1,7 +1,7 @@
 import type { Browser, Page } from "playwright";
 import type { Config } from "./config.js";
-import type { AnwesenheitenQuery, EmailsQuery } from "./abfrage.js";
-import { auswerten, normalisierePersonen, type Ergebnis } from "./auswertung.js";
+import type { AnwesenheitenQuery, EmailsQuery, NichtMitgliederQuery } from "./abfrage.js";
+import { auswerten, nichtMitglieder, normalisierePersonen, type Ergebnis, type NichtMitglied } from "./auswertung.js";
 import { ladeTrainingsdaten } from "./training.js";
 import { ladeEmails } from "./kontakt.js";
 import { ladeSeminarListe, ladeTerminDaten } from "./seminare.js";
@@ -66,7 +66,12 @@ export type AusbildungResult =
     }
   | Fehlschlag;
 
+export type NichtMitgliederResult =
+  | { ok: true; gelesen: number; personen: NichtMitglied[]; durationMs: number }
+  | Fehlschlag;
+
 export type AnwesenheitApi = {
+  nichtMitglieder(query: NichtMitgliederQuery): Promise<NichtMitgliederResult>;
   ausbildungsstunden(query: AusbildungQuery): Promise<AusbildungResult>;
   anwesenheiten(query: AnwesenheitenQuery): Promise<AnwesenheitenResult>;
   emails(query: EmailsQuery): Promise<EmailsResult>;
@@ -107,6 +112,20 @@ export class AnwesenheitRunner implements AnwesenheitApi {
       ergebnisse,
       durationMs,
     };
+  }
+
+  async nichtMitglieder(query: NichtMitgliederQuery): Promise<NichtMitgliederResult> {
+    const started = Date.now();
+    const lauf = await this.imIsc("Nicht-Mitglieder konnten nicht gelesen werden", async (sitzung) => {
+      sitzung.step = "training";
+      return ladeTrainingsdaten(sitzung.page, this.cfg);
+    });
+    const durationMs = Date.now() - started;
+    if (!lauf.ok) return { ok: false, ...lauf.bericht, durationMs };
+    const alle = normalisierePersonen(lauf.wert.teilnehmer);
+    const personen = nichtMitglieder(alle, query.praefix);
+    this.log.info("Nicht-Mitglieder gelesen", { gelesen: alle.length, treffer: personen.length, durationMs });
+    return { ok: true, gelesen: alle.length, personen, durationMs };
   }
 
   async ausbildungsstunden(query: AusbildungQuery): Promise<AusbildungResult> {
