@@ -2,7 +2,8 @@ import type { Browser, Page } from "playwright";
 import type { Config } from "./config.js";
 import type { AnwesenheitenQuery, EmailsQuery, NichtMitgliederQuery } from "./abfrage.js";
 import { auswerten, nichtMitglieder, normalisierePersonen, type Ergebnis, type NichtMitglied } from "./auswertung.js";
-import { ladeTrainingsdaten } from "./training.js";
+import { aendereZuordnung, ladeTeilnehmer, ladeTrainingsdaten } from "./training.js";
+import { jahresende, zuordnungenVon, type AenderungQuery, type Jahresende, type JahresendeQuery } from "./jahresende.js";
 import { ladeEmails } from "./kontakt.js";
 import { ladeSeminarListe, ladeTerminDaten } from "./seminare.js";
 import {
@@ -16,6 +17,7 @@ import {
   type Training,
 } from "./ausbildung.js";
 import {
+  IscBotError,
   anmelden,
   errorCodeOf,
   fehlerbericht,
@@ -70,7 +72,17 @@ export type NichtMitgliederResult =
   | { ok: true; gelesen: number; personen: NichtMitglied[]; durationMs: number }
   | Fehlschlag;
 
+export type JahresendeResult = ({ ok: true; gelesen: number; durationMs: number } & Jahresende) | Fehlschlag;
+
+export type AenderungStatus = "erledigt" | "geplant" | "nicht_gefunden" | "fehlgeschlagen";
+
+export type AenderungResult =
+  | { ok: true; dryRun: boolean; ergebnisse: { personUid: number; teilnehmerId: number; gruppenId: number; status: AenderungStatus }[]; durationMs: number }
+  | Fehlschlag;
+
 export type AnwesenheitApi = {
+  jahresende(query: JahresendeQuery): Promise<JahresendeResult>;
+  gruppenAendern(query: AenderungQuery): Promise<AenderungResult>;
   nichtMitglieder(query: NichtMitgliederQuery): Promise<NichtMitgliederResult>;
   ausbildungsstunden(query: AusbildungQuery): Promise<AusbildungResult>;
   anwesenheiten(query: AnwesenheitenQuery): Promise<AnwesenheitenResult>;
@@ -126,6 +138,59 @@ export class AnwesenheitRunner implements AnwesenheitApi {
     const personen = nichtMitglieder(alle, query.praefix);
     this.log.info("Nicht-Mitglieder gelesen", { gelesen: alle.length, treffer: personen.length, durationMs });
     return { ok: true, gelesen: alle.length, personen, durationMs };
+  }
+
+  async jahresende(query: JahresendeQuery): Promise<JahresendeResult> {
+    const started = Date.now();
+    const lauf = await this.imIsc("Jahresende-Liste konnte nicht gelesen werden", async (sitzung) => {
+      sitzung.step = "training";
+      const daten = await ladeTrainingsdaten(sitzung.page, this.cfg);
+      const liste = jahresende(daten.teilnehmer, daten.gruppen, query);
+      if ("fehler" in liste) throw new IscBotError("FORM_CHANGED", liste.fehler, { step: "training" });
+      return { liste, gelesen: normalisierePersonen(daten.teilnehmer).length };
+    });
+    const durationMs = Date.now() - started;
+    if (!lauf.ok) return { ok: false, ...lauf.bericht, durationMs };
+    const { liste, gelesen } = lauf.wert;
+    this.log.info("Jahresende-Liste gelesen", { gelesen, mitglieder: liste.mitglieder.length, abwesend: liste.abwesend.length, durationMs });
+    return { ok: true, gelesen, ...liste, durationMs };
+  }
+
+  async gruppenAendern(query: AenderungQuery): Promise<AenderungResult> {
+    const started = Date.now();
+    const lauf = await this.imIsc("Gruppen konnten nicht geändert werden", async (sitzung) => {
+      sitzung.step = "training";
+      const vorher = zuordnungenVon((await ladeTrainingsdaten(sitzung.page, this.cfg)).teilnehmer);
+      const gleich = (a: (typeof vorher)[number], b: (typeof vorher)[number]) =>
+        a.personUid === b.personUid && a.teilnehmerId === b.teilnehmerId && a.gruppenId === b.gruppenId;
+      const ergebnisse: Extract<AenderungResult, { ok: true }>["ergebnisse"] = [];
+      for (const zuordnung of query.zuordnungen) {
+        if (!vorher.some((eintrag) => gleich(eintrag, zuordnung))) {
+          ergebnisse.push({ ...zuordnung, status: "nicht_gefunden" });
+          continue;
+        }
+        if (query.dryRun) {
+          ergebnisse.push({ ...zuordnung, status: "geplant" });
+          continue;
+        }
+        sitzung.step = "gruppen";
+        try {
+          await aendereZuordnung(sitzung.page, this.cfg, query.aktion, zuordnung, query.zielGruppenId);
+          const nachher = zuordnungenVon(await ladeTeilnehmer(sitzung.page, this.cfg));
+          const weg = !nachher.some((e) => e.personUid === zuordnung.personUid && e.gruppenId === zuordnung.gruppenId);
+          const da = query.aktion === "entfernen" || nachher.some((e) => e.personUid === zuordnung.personUid && e.gruppenId === query.zielGruppenId);
+          ergebnisse.push({ ...zuordnung, status: weg && da ? "erledigt" : "fehlgeschlagen" });
+        } catch (error) {
+          this.log.warn("Zuordnung nicht geändert", { errorCode: errorCodeOf(error) });
+          ergebnisse.push({ ...zuordnung, status: "fehlgeschlagen" });
+        }
+      }
+      return ergebnisse;
+    });
+    const durationMs = Date.now() - started;
+    if (!lauf.ok) return { ok: false, ...lauf.bericht, durationMs };
+    this.log.info("Gruppen geändert", { aktion: query.aktion, dryRun: query.dryRun, anzahl: lauf.wert.length, durationMs });
+    return { ok: true, dryRun: query.dryRun, ergebnisse: lauf.wert, durationMs };
   }
 
   async ausbildungsstunden(query: AusbildungQuery): Promise<AusbildungResult> {

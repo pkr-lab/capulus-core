@@ -6,6 +6,7 @@ export type ParsedSync = {
   mitgliedsnummer: string | undefined;
   dryRun: boolean;
   jahresabgleich?: boolean;
+  austrittBis?: string;
 };
 
 const MAX_NAME_LENGTH = 100;
@@ -56,8 +57,12 @@ export function validateSyncRequest(input: unknown): ParsedSync {
   if (body.jahresabgleich !== undefined && typeof body.jahresabgleich !== "boolean") problems.push("jahresabgleich muss true oder false sein");
   if (body.jahresabgleich === true && mitgliedsnummer === undefined) problems.push("jahresabgleich braucht eine mitgliedsnummer");
 
+  const austrittBis = body.austrittBis;
+  if (austrittBis !== undefined && (typeof austrittBis !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(austrittBis))) problems.push("austrittBis muss JJJJ-MM-TT sein");
+  if (austrittBis !== undefined && body.jahresabgleich !== true) problems.push("austrittBis braucht jahresabgleich");
+
   if (problems.length > 0) throw new ValidationError("Ungültige Anfrage", problems);
-  return { vorname, nachname, mitgliedsnummer, dryRun, ...(body.jahresabgleich === true ? { jahresabgleich: true } : {}) };
+  return { ...(typeof austrittBis === "string" ? { austrittBis } : {}), vorname, nachname, mitgliedsnummer, dryRun, ...(body.jahresabgleich === true ? { jahresabgleich: true } : {}) };
 }
 
 export type ParsedNewMembers = {

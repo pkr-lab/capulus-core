@@ -199,3 +199,22 @@ test("POST /ausbildungsstunden: Trainingstage und Seminartermine", { timeout: RU
     assert.equal(payload.summe.ohneTrainer, 1);
   });
 });
+
+test("POST /gruppen/aendern: Testlauf ändert nichts, echter Lauf verschiebt und entfernt", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const teilnehmer = MOCK_TEILNEHMER.map((p, i) => ({ ...p, id: 100 + i, trainingsgruppenId: 1 }));
+  const gruppen = [...MOCK_GRUPPEN, { id: 3, name: "Kartei-Leichen", teilnehmer: [], trainer: [] }];
+  await withServer({ trainingTeilnehmer: teilnehmer, trainingGruppen: gruppen, initialEdv: OTHER_EDV }, async (base) => {
+    const aendern = async (body: unknown) => {
+      const response = await fetch(`${base}/gruppen/aendern`, { method: "POST", headers: AUTH, body: JSON.stringify(body) });
+      const payload = (await response.json()) as { ok: boolean; ergebnisse: { status: string }[] };
+      assert.equal(payload.ok, true, JSON.stringify(payload));
+      return payload.ergebnisse.map((e) => e.status);
+    };
+    const max = { personUid: 2, teilnehmerId: 102, gruppenId: 1 };
+    const mia = { personUid: 3, teilnehmerId: 103, gruppenId: 1 };
+    assert.deepEqual(await aendern({ aktion: "verschieben", zielGruppenId: 3, zuordnungen: [max] }), ["geplant"]);
+    assert.deepEqual(await aendern({ aktion: "verschieben", zielGruppenId: 3, zuordnungen: [max], dryRun: false }), ["erledigt"]);
+    assert.deepEqual(await aendern({ aktion: "entfernen", zuordnungen: [mia, max], dryRun: false }), ["erledigt", "nicht_gefunden"]);
+  });
+});

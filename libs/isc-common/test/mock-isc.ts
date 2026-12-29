@@ -499,8 +499,18 @@ export async function startMockIsc(options: MockOptions = {}): Promise<MockIsc> 
       return send(200, options.trainingOhneService === true ? layout("<h1>Training</h1>") : trainingPage(options, url.searchParams.get("korrigiert") === "1"));
     }
     if (url.pathname === "/apps/training" && url.searchParams.get("page") === "teilnehmerService" && req.method === "POST") {
-      req.resume();
-      return sendJson(200, options.trainingTeilnehmer ?? []);
+      let roh = "";
+      req.on("data", (teil) => (roh += String(teil)));
+      req.on("end", () => {
+        const { aktion, data } = JSON.parse(roh || "{}") as { aktion?: string; data?: { teilnehmerIds?: number[]; targetGruppenId?: number } };
+        const liste = (options.trainingTeilnehmer ?? []) as { id: number; trainingsgruppenId?: number }[];
+        if (aktion === "removeTeilnehmer") options.trainingTeilnehmer = liste.filter((t) => !data?.teilnehmerIds?.includes(t.id));
+        if (aktion === "moveTeilnehmer") {
+          options.trainingTeilnehmer = liste.map((t) => (data?.teilnehmerIds?.includes(t.id) ? { ...t, trainingsgruppenId: data.targetGruppenId } : t));
+        }
+        sendJson(200, options.trainingTeilnehmer ?? []);
+      });
+      return;
     }
     if (url.pathname === "/apps/training" && url.searchParams.get("page") === "service" && url.searchParams.get("ent") === "gruppenAnwesenheiten" && req.method === "POST") {
       req.resume();

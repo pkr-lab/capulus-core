@@ -21,7 +21,7 @@ import { TotpSource } from "./totp.js";
 import type { ParsedNewMembers, ParsedNewPersons, ParsedSync } from "./validation.js";
 import { sewobeLogin, sewobeLogoutQuietly } from "./sewobe/session.js";
 import { readPerson } from "./sewobe/person.js";
-import { searchHits, searchTerm, selectHit, type Hit } from "./sewobe/search.js";
+import { searchHits, searchTerm, selectHit, type Hit, type Selection } from "./sewobe/search.js";
 import { iscEnsureGliederung, iscLogin, iscLogoutQuietly } from "./isc/session.js";
 import {
   createPerson,
@@ -43,7 +43,7 @@ import { nextFreeNumber, planNewPerson, toNewTarget } from "./sync/neu.js";
 import { parseGermanDate } from "./datetime.js";
 import { toTarget } from "./sync/mapping.js";
 import { planAustritt, planCreate, planUpdate } from "./sync/plan.js";
-import type { FieldChange, Plan, SyncOutcome, Target } from "./sync/types.js";
+import type { FieldChange, Plan, SewobePerson, SyncOutcome, Target } from "./sync/types.js";
 
 export { launchChromium, type BrowserLauncher };
 
@@ -60,6 +60,8 @@ export type SyncResult = {
   error?: string;
   details?: string[];
   screenshotBase64?: string;
+  mitglied?: boolean;
+  austritt?: string;
   durationMs: number;
 };
 
@@ -136,6 +138,8 @@ type Outcome = {
   changes: FieldChange[];
   warnings: string[];
   reason?: string;
+  mitglied?: boolean;
+  austritt?: string;
 };
 
 function safeMessage(error: unknown, step: string): string {
@@ -362,10 +366,7 @@ export class SyncRunner {
   private async run(sessions: Sessions, request: ParsedSync, state: { step: string }): Promise<Outcome> {
     const cfg = this.cfg;
 
-    state.step = "isc-login";
-    await iscLogin(sessions.isc, cfg);
-    state.step = "isc-gliederung";
-    await iscEnsureGliederung(sessions.isc, cfg);
+    if (!request.austrittBis) await this.iscBereit(sessions.isc, state);
 
     state.step = "sewobe-login";
     await sewobeLogin(sessions.sewobe, cfg, this.totp);
@@ -373,7 +374,11 @@ export class SyncRunner {
     state.step = "sewobe-search";
     const hits = await searchHits(sessions.sewobe, cfg, request.vorname, request.nachname);
     const selection = selectHit(hits, request.vorname, request.nachname, request.mitgliedsnummer);
-    if (selection.kind === "inactive" && request.jahresabgleich) return this.trageAustrittEin(sessions, selection.hit, request, state);
+    if (request.austrittBis) return this.pruefeAustritt(sessions, selection, request, request.austrittBis, state);
+    if (selection.kind === "inactive" && request.jahresabgleich) {
+      state.step = "sewobe-person";
+      return this.trageAustrittEin(sessions, await readPerson(sessions.sewobe, cfg, selection.hit), request, state);
+    }
     if (selection.kind === "inactive") {
       return { result: "skipped", changes: [], warnings: [], reason: "Person in SEWOBE nicht aktiv (zum Beispiel ausgetreten)" };
     }
@@ -424,10 +429,26 @@ export class SyncRunner {
     return { result: this.outcomeOf(false, plan), changes: plan.changes, warnings };
   }
 
-  private async trageAustrittEin(sessions: Sessions, hit: Hit, request: ParsedSync, state: { step: string }): Promise<Outcome> {
-    const cfg = this.cfg;
+  private async pruefeAustritt(sessions: Sessions, selection: Selection, request: ParsedSync, bis: string, state: { step: string }): Promise<Outcome & { mitglied: boolean }> {
     state.step = "sewobe-person";
-    const person = await readPerson(sessions.sewobe, cfg, hit);
+    const person = await readPerson(sessions.sewobe, this.cfg, selection.hit, true);
+    const austritt = parseGermanDate(person.austritt ?? "");
+    if (selection.kind === "found" && (austritt === undefined || austritt > bis)) {
+      return { result: "unchanged", changes: [], warnings: [], mitglied: true };
+    }
+    if (parseGermanDate(person.austritt ?? "") !== undefined) await this.iscBereit(sessions.isc, state);
+    return { ...(await this.trageAustrittEin(sessions, person, request, state)), mitglied: false };
+  }
+
+  private async iscBereit(page: Page, state: { step: string }): Promise<void> {
+    state.step = "isc-login";
+    await iscLogin(page, this.cfg);
+    state.step = "isc-gliederung";
+    await iscEnsureGliederung(page, this.cfg);
+  }
+
+  private async trageAustrittEin(sessions: Sessions, person: SewobePerson, request: ParsedSync, state: { step: string }): Promise<Outcome & { austritt?: string }> {
+    const cfg = this.cfg;
     const austritt = parseGermanDate(person.austritt ?? "");
     if (austritt === undefined) return { result: "skipped", changes: [], warnings: [], reason: "In SEWOBE nicht aktiv, aber ohne Austrittsdatum" };
     const target = toTarget(person);
@@ -436,13 +457,13 @@ export class SyncRunner {
     state.step = "isc-match";
     const candidates = await loadCandidates(sessions.isc, cfg, target);
     const match = matchPerson(candidates, target, cfg.numberPrefix);
-    if (match.kind === "none") return { result: "skipped", changes: [], warnings: [], reason: `Ausgetreten am ${datum}, im ISC nicht gefunden` };
+    if (match.kind === "none") return { austritt, result: "skipped", changes: [], warnings: [], reason: `Ausgetreten am ${datum}, im ISC nicht gefunden` };
 
     const listed = candidates.find((candidate) => candidate.uid === match.uid);
     const plan = planAustritt(membershipOf(listed?.memberships ?? [], cfg), target, austritt, cfg.mitgliedschaftGliederung);
-    if (plan.changes.length === 0) return { result: "unchanged", changes: [], warnings: [], reason: `Austritt am ${datum} steht schon im ISC` };
+    if (plan.changes.length === 0) return { austritt, result: "unchanged", changes: [], warnings: [], reason: `Austritt am ${datum} steht schon im ISC` };
     if (!request.dryRun) await this.apply(sessions.isc, match.uid, plan, state);
-    return { result: "updated", changes: plan.changes, warnings: [] };
+    return { austritt, result: "updated", changes: plan.changes, warnings: [] };
   }
 
   private outcomeOf(isNew: boolean, plan: Plan): "created" | "updated" | "unchanged" {
@@ -486,6 +507,8 @@ export class SyncRunner {
       ...(request.dryRun ? { diff: outcome.changes } : {}),
       ...(outcome.warnings.length > 0 ? { warnings: outcome.warnings } : {}),
       ...(outcome.reason !== undefined ? { reason: outcome.reason } : {}),
+      ...(outcome.mitglied !== undefined ? { mitglied: outcome.mitglied } : {}),
+      ...(outcome.austritt !== undefined ? { austritt: outcome.austritt } : {}),
       durationMs,
     };
   }

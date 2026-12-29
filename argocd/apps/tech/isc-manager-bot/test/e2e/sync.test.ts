@@ -538,7 +538,7 @@ sync("Neue Mitglieder: Anmeldefehler liefert error mit Code", async () => {
   });
 });
 
-const abgleich = () => request({ mitgliedsnummer: NR, jahresabgleich: true });
+const abgleich = (overrides: Partial<ParsedSync> = {}) => request({ mitgliedsnummer: NR, jahresabgleich: true, ...overrides });
 
 sync("Jahresabgleich: ausgetretene Person bekommt Mitgliedschaft mit Eintritt und Austritt, sonst bleibt alles", async () => {
   const sewobe = sewobePerson({ active: false, eintritt: "23.02.2012", austritt: "31.12.2025", strasse: "Neue Straße 9" });
@@ -569,5 +569,23 @@ sync("Jahresabgleich: abweichender Vorname wird nicht zugeordnet und nichts geä
     assert.equal(result.errorCode, "SEWOBE_NO_MATCH", JSON.stringify(result));
     assert.equal(isc.persons[0]?.vorname, "Erika");
     assert.equal(isc.persons[0]?.memberships.length, 0);
+  });
+});
+
+sync("Jahresende: aktive Person bleibt Mitglied und wird nicht abgeglichen", async () => {
+  await withMocks({ persons: [withAddress({ memberships: [] })] }, { persons: [sewobePerson({ vorname: "Erika" })] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(abgleich({ austrittBis: "2026-12-31" }));
+    assert.equal(result.mitglied, true, JSON.stringify(result));
+    assert.equal(result.result, "unchanged");
+    assert.equal(isc.persons[0]?.memberships.length, 0);
+  });
+});
+
+sync("Jahresende: Austritt zum Jahresende wird auch bei noch aktiver Person eingetragen", async () => {
+  await withMocks({ persons: [withAddress({ memberships: [] })] }, { persons: [sewobePerson({ austritt: "31.12.2026" })] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(abgleich({ austrittBis: "2026-12-31" }));
+    assert.equal(result.mitglied, false, JSON.stringify(result));
+    assert.equal(result.austritt, "2026-12-31");
+    assert.equal(isc.persons[0]?.memberships[0]?.austritt, "2026-12-31");
   });
 });
