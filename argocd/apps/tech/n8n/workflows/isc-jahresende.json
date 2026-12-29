@@ -175,12 +175,6 @@
             "response": {
               "neverError": true
             }
-          },
-          "batching": {
-            "batch": {
-              "batchSize": 1,
-              "batchInterval": 500
-            }
           }
         }
       },
@@ -203,7 +197,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst liste = $('Liste abrufen').first().json || {};\nconst holen = (name) => ($(name).isExecuted ? $(name).all().map((i) => i.json || {}) : []);\nconst quelle = holen('Mitglieder aufteilen').filter((q) => q.art === 'person');\nconst antworten = holen('Mitgliedschaft prüfen');\nconst gehen = quelle.filter((q, i) => {\n  const r = antworten[i] || {};\n  return r.ok === true && r.mitglied === false && r.austritt && ['updated', 'unchanged'].includes(r.result);\n});\nif (cfg.test || gehen.length === 0 || gehen.length > cfg.maxEntfernen) return [{ json: { art: 'nichts' } }];\nreturn gehen.map((q) => ({ json: { art: 'person', person: q.person, payload: { ...q.payload, dryRun: false } } }));\n"
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst liste = $('Liste abrufen').first().json || {};\nconst holen = (name) => ($(name).isExecuted ? $(name).all().map((i) => i.json || {}) : []);\nconst quelle = holen('Mitglieder aufteilen').filter((q) => q.art === 'person');\nconst antworten = holen('Prüfergebnisse');\nconst gehen = quelle.filter((q, i) => {\n  const r = antworten[i] || {};\n  return r.ok === true && r.mitglied === false && r.austritt && ['updated', 'unchanged'].includes(r.result);\n});\nif (cfg.test || gehen.length === 0 || gehen.length > cfg.maxEntfernen) return [{ json: { art: 'nichts' } }];\nreturn gehen.map((q) => ({ json: { art: 'person', person: q.person, payload: { ...q.payload, dryRun: false } } }));\n"
       },
       "id": "b923ff33-7e6f-5570-876c-49bc2e9e765b",
       "name": "Austritte bestimmen",
@@ -262,12 +256,6 @@
             "response": {
               "neverError": true
             }
-          },
-          "batching": {
-            "batch": {
-              "batchSize": 1,
-              "batchInterval": 500
-            }
           }
         }
       },
@@ -290,7 +278,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst liste = $('Liste abrufen').first().json || {};\nconst holen = (name) => ($(name).isExecuted ? $(name).all().map((i) => i.json || {}) : []);\nconst quelle = holen('Mitglieder aufteilen').filter((q) => q.art === 'person');\nconst pruefung = holen('Mitgliedschaft prüfen');\nconst gehtIn = (r) => r && r.ok === true && r.mitglied === false && r.austritt && ['updated', 'unchanged'].includes(r.result);\nconst geprueft = quelle.filter((q, i) => gehtIn(pruefung[i])).map((q) => q.person);\nconst eintraege = holen('Austritte bestimmen').filter((q) => q.art === 'person');\nconst geschrieben = holen('Austritt eintragen');\nconst entfernen = cfg.test ? geprueft : eintraege.filter((q, i) => gehtIn(geschrieben[i])).map((q) => q.person);\nconst zuViele = geprueft.length > cfg.maxEntfernen;\nconst gehend = new Set(geprueft.map((p) => p.personUid));\nconst abwesend = (liste.abwesend || []).filter((p) => !gehend.has(p.personUid));\nconst teile = (personen, aktion) => {\n  const alle = personen.flatMap((p) => p.zuordnungen.map((z) => ({ personUid: p.personUid, teilnehmerId: z.teilnehmerId, gruppenId: z.gruppenId })));\n  const pakete = [];\n  for (let i = 0; i < alle.length; i += 10) {\n    pakete.push({ json: { art: 'aenderung', payload: { aktion, zuordnungen: alle.slice(i, i + 10), dryRun: cfg.test, ...(aktion === 'verschieben' ? { zielGruppenId: liste.karteiGruppe.id } : {}) } } });\n  }\n  return pakete;\n};\nconst pakete = [\n  ...(zuViele ? [] : teile(entfernen, 'entfernen')),\n  ...(abwesend.length > cfg.maxVerschieben ? [] : teile(abwesend, 'verschieben')),\n];\nreturn pakete.length ? pakete : [{ json: { art: 'nichts' } }];\n"
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst liste = $('Liste abrufen').first().json || {};\nconst holen = (name) => ($(name).isExecuted ? $(name).all().map((i) => i.json || {}) : []);\nconst quelle = holen('Mitglieder aufteilen').filter((q) => q.art === 'person');\nconst pruefung = holen('Prüfergebnisse');\nconst gehtIn = (r) => r && r.ok === true && r.mitglied === false && r.austritt && ['updated', 'unchanged'].includes(r.result);\nconst geprueft = quelle.filter((q, i) => gehtIn(pruefung[i])).map((q) => q.person);\nconst eintraege = holen('Austritte bestimmen').filter((q) => q.art === 'person');\nconst geschrieben = holen('Eintragergebnisse');\nconst entfernen = cfg.test ? geprueft : eintraege.filter((q, i) => gehtIn(geschrieben[i])).map((q) => q.person);\nconst zuViele = geprueft.length > cfg.maxEntfernen;\nconst gehend = new Set(geprueft.map((p) => p.personUid));\nconst abwesend = (liste.abwesend || []).filter((p) => !gehend.has(p.personUid));\nconst teile = (personen, aktion) => {\n  const alle = personen.flatMap((p) => p.zuordnungen.map((z) => ({ personUid: p.personUid, teilnehmerId: z.teilnehmerId, gruppenId: z.gruppenId })));\n  const pakete = [];\n  for (let i = 0; i < alle.length; i += 10) {\n    pakete.push({ json: { art: 'aenderung', payload: { aktion, zuordnungen: alle.slice(i, i + 10), dryRun: cfg.test, ...(aktion === 'verschieben' ? { zielGruppenId: liste.karteiGruppe.id } : {}) } } });\n  }\n  return pakete;\n};\nconst pakete = [\n  ...(zuViele ? [] : teile(entfernen, 'entfernen')),\n  ...(abwesend.length > cfg.maxVerschieben ? [] : teile(abwesend, 'verschieben')),\n];\nreturn pakete.length ? pakete : [{ json: { art: 'nichts' } }];\n"
       },
       "id": "cbca5f21-23e6-57e1-8161-1201943ed0ce",
       "name": "Gruppenänderungen planen",
@@ -349,12 +337,6 @@
             "response": {
               "neverError": true
             }
-          },
-          "batching": {
-            "batch": {
-              "batchSize": 1,
-              "batchInterval": 500
-            }
           }
         }
       },
@@ -377,7 +359,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst liste = $('Liste abrufen').first().json || {};\nconst holen = (name) => ($(name).isExecuted ? $(name).all().map((i) => i.json || {}) : []);\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst de = (d) => (/^\\d{4}-\\d{2}-\\d{2}$/.test(d || '') ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : d || '-');\nconst wer = (p) => `${p.vorname} ${p.nachname} (${[...new Set(p.zuordnungen.map((z) => z.gruppe))].join(', ')})`;\nconst zeilen = [];\nlet offen = 0;\nif (liste.ok !== true) {\n  offen = 1;\n  zeilen.push(`Fehler ${liste.errorCode || '-'} im Schritt ${liste.step || '-'} | ${liste.error?.message || liste.error || 'keine Antwort vom ISC-Anwesenheit-Bot'}`);\n} else {\n  const quelle = holen('Mitglieder aufteilen').filter((q) => q.art === 'person');\n  const pruefung = holen('Mitgliedschaft prüfen');\n  const eintraege = holen('Austritte bestimmen').filter((q) => q.art === 'person');\n  const geschrieben = holen('Austritt eintragen');\n  const nachUid = new Map(eintraege.map((q, i) => [q.person.personUid, geschrieben[i] || {}]));\n  const pakete = holen('Gruppenänderungen planen').filter((q) => q.art === 'aenderung');\n  const antworten = holen('Gruppen ändern');\n  const status = new Map();\n  pakete.forEach((paket, i) => {\n    const r = antworten[i] || {};\n    for (const z of paket.payload.zuordnungen) {\n      const e = (r.ergebnisse || []).find((x) => x.teilnehmerId === z.teilnehmerId);\n      const bisher = status.get(z.personUid);\n      const neu = r.ok === true && e && (e.status === 'erledigt' || e.status === 'geplant') ? e.status : 'fehlgeschlagen';\n      status.set(z.personUid, bisher === 'fehlgeschlagen' ? bisher : neu);\n    }\n  });\n  const ausgetreten = [];\n  const unklar = [];\n  quelle.forEach((q, i) => {\n    const r = pruefung[i] || {};\n    if (r.ok !== true) unklar.push(`${wer(q.person)}: ${r.errorCode || 'keine Antwort'}`);\n    else if (r.mitglied === true) return;\n    else if (r.austritt && ['updated', 'unchanged'].includes(r.result)) ausgetreten.push({ person: q.person, austritt: r.austritt });\n    else unklar.push(`${wer(q.person)}: ${r.reason || 'nicht Mitglied, nicht geändert'}`);\n  });\n  const ohneNummer = (liste.mitglieder || []).filter((p) => !/^\\d{13}$/.test(p.managerId || ''));\n  unklar.push(...ohneNummer.map((p) => `${wer(p)}: ohne DLRG-Manager-ID nicht geprüft`));\n  const zuViele = ausgetreten.length > cfg.maxEntfernen;\n  zeilen.push(`Geprüft: ${quelle.length} Mitglieder, Austritt bis ${de(cfg.austrittBis)}`);\n  zeilen.push(`Kein Mitglied mehr: ${ausgetreten.length}`);\n  if (zuViele) {\n    offen += 1;\n    zeilen.push(`Mehr als ${cfg.maxEntfernen} Austritte, dafür wurde nichts geändert. Bitte prüfen.`);\n  }\n  for (const { person, austritt } of ausgetreten) {\n    let folge = zuViele ? 'nicht geändert' : cfg.test ? 'würde ausgetragen und aus der Gruppe entfernt' : 'ausgetragen und aus der Gruppe entfernt';\n    if (!zuViele && !cfg.test) {\n      const r = nachUid.get(person.personUid) || {};\n      if (r.ok !== true || !['updated', 'unchanged'].includes(r.result)) folge = `FEHLER beim Austritt im ISC (${r.errorCode || r.reason || 'keine Antwort'})`;\n      else if (status.get(person.personUid) !== 'erledigt') folge = 'Austritt eingetragen, FEHLER beim Entfernen aus der Gruppe';\n      if (folge.includes('FEHLER')) offen += 1;\n    }\n    zeilen.push(`${wer(person)}: Austritt ${de(austritt)}, ${folge}`);\n  }\n  const gehend = new Set(ausgetreten.map((a) => a.person.personUid));\n  const abwesend = (liste.abwesend || []).filter((p) => !gehend.has(p.personUid));\n  if (!liste.ausreichend) {\n    offen += 1;\n    zeilen.push(`Kartei-Leichen: nicht geprüft, die Anwesenheiten reichen nicht ${cfg.monate} Monate zurück (ab ${de(liste.datenAb)})`);\n  } else {\n    zeilen.push(`Seit ${de(liste.stichtag)} nicht da: ${abwesend.length}`);\n    if (abwesend.length > cfg.maxVerschieben) {\n      offen += 1;\n      zeilen.push(`Mehr als ${cfg.maxVerschieben} Personen, niemand wurde verschoben. Bitte prüfen.`);\n    }\n    for (const p of abwesend) {\n      let folge = 'nicht verschoben';\n      if (abwesend.length <= cfg.maxVerschieben) {\n        const s = status.get(p.personUid);\n        folge = s === 'erledigt' ? 'nach Kartei-Leichen verschoben' : s === 'geplant' ? 'würde nach Kartei-Leichen verschoben' : 'FEHLER beim Verschieben';\n        if (folge.startsWith('FEHLER')) offen += 1;\n      }\n      zeilen.push(`${wer(p)}: zuletzt ${de(p.letzterBesuch)}, ${folge}`);\n    }\n    if ((liste.ohneEintrag || []).length) zeilen.push(`Ohne ausreichende Einträge, bitte selbst prüfen: ${liste.ohneEintrag.map(wer).join('; ')}`);\n  }\n  if (unklar.length) {\n    offen += unklar.length;\n    zeilen.push(`Nicht geklärt: ${unklar.length}`, ...unklar);\n  }\n}\nconst titel = `${cfg.test ? '[TEST] ' : ''}ISC Jahresende${offen ? `: ${offen} zu prüfen` : ''}`;\nconst alle = [titel, ...zeilen];\nconst karte = { body: alle.map((z, i) => ({ type: 'TextBlock', text: z, wrap: true, ...(i === 0 ? { weight: 'Bolder' } : {}), ...(offen && i === 0 ? { color: 'Attention' } : {}) })), actions: [] };\nreturn [{ json: { quelle: 'ISC-Jahresende', teamsChat: cfg.teamsChat, titel, status: offen ? 'warning' : 'success', mailRoh: true, mailAn: cfg.mailAn, betreff: titel, text: alle.join('\\n'), html: alle.map((z) => `<p>${esc(z)}</p>`).join(''), teamsKarte: JSON.stringify(karte), mattermost: false, ntfy: false } }];\n"
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst liste = $('Liste abrufen').first().json || {};\nconst holen = (name) => ($(name).isExecuted ? $(name).all().map((i) => i.json || {}) : []);\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst de = (d) => (/^\\d{4}-\\d{2}-\\d{2}$/.test(d || '') ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : d || '-');\nconst wer = (p) => `${p.vorname} ${p.nachname} (${[...new Set(p.zuordnungen.map((z) => z.gruppe))].join(', ')})`;\nconst zeilen = [];\nlet offen = 0;\nif (liste.ok !== true) {\n  offen = 1;\n  zeilen.push(`Fehler ${liste.errorCode || '-'} im Schritt ${liste.step || '-'} | ${liste.error?.message || liste.error || 'keine Antwort vom ISC-Anwesenheit-Bot'}`);\n} else {\n  const quelle = holen('Mitglieder aufteilen').filter((q) => q.art === 'person');\n  const pruefung = holen('Prüfergebnisse');\n  const eintraege = holen('Austritte bestimmen').filter((q) => q.art === 'person');\n  const geschrieben = holen('Eintragergebnisse');\n  const nachUid = new Map(eintraege.map((q, i) => [q.person.personUid, geschrieben[i] || {}]));\n  const pakete = holen('Gruppenänderungen planen').filter((q) => q.art === 'aenderung');\n  const antworten = holen('Änderungsergebnisse');\n  const status = new Map();\n  pakete.forEach((paket, i) => {\n    const r = antworten[i] || {};\n    for (const z of paket.payload.zuordnungen) {\n      const e = (r.ergebnisse || []).find((x) => x.teilnehmerId === z.teilnehmerId);\n      const bisher = status.get(z.personUid);\n      const neu = r.ok === true && e && (e.status === 'erledigt' || e.status === 'geplant') ? e.status : 'fehlgeschlagen';\n      status.set(z.personUid, bisher === 'fehlgeschlagen' ? bisher : neu);\n    }\n  });\n  const ausgetreten = [];\n  const unklar = [];\n  quelle.forEach((q, i) => {\n    const r = pruefung[i] || {};\n    if (r.ok !== true) unklar.push(`${wer(q.person)}: ${r.errorCode || 'keine Antwort'}`);\n    else if (r.mitglied === true) return;\n    else if (r.austritt && ['updated', 'unchanged'].includes(r.result)) ausgetreten.push({ person: q.person, austritt: r.austritt });\n    else unklar.push(`${wer(q.person)}: ${r.reason || 'nicht Mitglied, nicht geändert'}`);\n  });\n  const ohneNummer = (liste.mitglieder || []).filter((p) => !/^\\d{13}$/.test(p.managerId || ''));\n  unklar.push(...ohneNummer.map((p) => `${wer(p)}: ohne DLRG-Manager-ID nicht geprüft`));\n  const zuViele = ausgetreten.length > cfg.maxEntfernen;\n  zeilen.push(`Geprüft: ${quelle.length} Mitglieder, Austritt bis ${de(cfg.austrittBis)}`);\n  zeilen.push(`Kein Mitglied mehr: ${ausgetreten.length}`);\n  if (zuViele) {\n    offen += 1;\n    zeilen.push(`Mehr als ${cfg.maxEntfernen} Austritte, dafür wurde nichts geändert. Bitte prüfen.`);\n  }\n  for (const { person, austritt } of ausgetreten) {\n    let folge = zuViele ? 'nicht geändert' : cfg.test ? 'würde ausgetragen und aus der Gruppe entfernt' : 'ausgetragen und aus der Gruppe entfernt';\n    if (!zuViele && !cfg.test) {\n      const r = nachUid.get(person.personUid) || {};\n      if (r.ok !== true || !['updated', 'unchanged'].includes(r.result)) folge = `FEHLER beim Austritt im ISC (${r.errorCode || r.reason || 'keine Antwort'})`;\n      else if (status.get(person.personUid) !== 'erledigt') folge = 'Austritt eingetragen, FEHLER beim Entfernen aus der Gruppe';\n      if (folge.includes('FEHLER')) offen += 1;\n    }\n    zeilen.push(`${wer(person)}: Austritt ${de(austritt)}, ${folge}`);\n  }\n  const gehend = new Set(ausgetreten.map((a) => a.person.personUid));\n  const abwesend = (liste.abwesend || []).filter((p) => !gehend.has(p.personUid));\n  if (!liste.ausreichend) {\n    offen += 1;\n    zeilen.push(`Kartei-Leichen: nicht geprüft, die Anwesenheiten reichen nicht ${cfg.monate} Monate zurück (ab ${de(liste.datenAb)})`);\n  } else {\n    zeilen.push(`Seit ${de(liste.stichtag)} nicht da: ${abwesend.length}`);\n    if (abwesend.length > cfg.maxVerschieben) {\n      offen += 1;\n      zeilen.push(`Mehr als ${cfg.maxVerschieben} Personen, niemand wurde verschoben. Bitte prüfen.`);\n    }\n    for (const p of abwesend) {\n      let folge = 'nicht verschoben';\n      if (abwesend.length <= cfg.maxVerschieben) {\n        const s = status.get(p.personUid);\n        folge = s === 'erledigt' ? 'nach Kartei-Leichen verschoben' : s === 'geplant' ? 'würde nach Kartei-Leichen verschoben' : 'FEHLER beim Verschieben';\n        if (folge.startsWith('FEHLER')) offen += 1;\n      }\n      zeilen.push(`${wer(p)}: zuletzt ${de(p.letzterBesuch)}, ${folge}`);\n    }\n    if ((liste.ohneEintrag || []).length) zeilen.push(`Ohne ausreichende Einträge, bitte selbst prüfen: ${liste.ohneEintrag.map(wer).join('; ')}`);\n  }\n  if (unklar.length) {\n    offen += unklar.length;\n    zeilen.push(`Nicht geklärt: ${unklar.length}`, ...unklar);\n  }\n}\nconst titel = `${cfg.test ? '[TEST] ' : ''}ISC Jahresende${offen ? `: ${offen} zu prüfen` : ''}`;\nconst alle = [titel, ...zeilen];\nconst karte = { body: alle.map((z, i) => ({ type: 'TextBlock', text: z, wrap: true, ...(i === 0 ? { weight: 'Bolder' } : {}), ...(offen && i === 0 ? { color: 'Attention' } : {}) })), actions: [] };\nreturn [{ json: { quelle: 'ISC-Jahresende', teamsChat: cfg.teamsChat, titel, status: offen ? 'warning' : 'success', mailRoh: true, mailAn: cfg.mailAn, betreff: titel, text: alle.join('\\n'), html: alle.map((z) => `<p>${esc(z)}</p>`).join(''), teamsKarte: JSON.stringify(karte), mattermost: false, ntfy: false } }];\n"
       },
       "id": "86ca11b7-8a04-5e3d-a0e5-5932c7ccb9e2",
       "name": "Bericht bauen",
@@ -418,6 +400,87 @@
           "waitForSubWorkflow": true
         }
       }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "a756d963-db33-5654-ae39-d41892adcc57",
+      "name": "Je Person prüfen",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1060,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all();\n"
+      },
+      "id": "376defc3-edca-56d7-bd8c-f50514b16618",
+      "name": "Prüfergebnisse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "5c816785-b267-565b-a428-b2b91f485c0b",
+      "name": "Je Austritt",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1720,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all();\n"
+      },
+      "id": "1e9fef99-87b7-58cc-a450-1e1b94c49e62",
+      "name": "Eintragergebnisse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "e35af43f-1017-59df-b6dd-674eb8d13189",
+      "name": "Je Gruppenpaket",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2380,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all();\n"
+      },
+      "id": "bd7d8e38-6016-592f-85a3-8a0c7c648948",
+      "name": "Änderungsergebnisse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        20
+      ]
     }
   ],
   "connections": {
@@ -480,7 +543,7 @@
       "main": [
         [
           {
-            "node": "Mitgliedschaft prüfen",
+            "node": "Je Person prüfen",
             "type": "main",
             "index": 0
           }
@@ -498,7 +561,7 @@
       "main": [
         [
           {
-            "node": "Austritte bestimmen",
+            "node": "Je Person prüfen",
             "type": "main",
             "index": 0
           }
@@ -520,7 +583,7 @@
       "main": [
         [
           {
-            "node": "Austritt eintragen",
+            "node": "Je Austritt",
             "type": "main",
             "index": 0
           }
@@ -538,7 +601,7 @@
       "main": [
         [
           {
-            "node": "Gruppenänderungen planen",
+            "node": "Je Austritt",
             "type": "main",
             "index": 0
           }
@@ -560,7 +623,7 @@
       "main": [
         [
           {
-            "node": "Gruppen ändern",
+            "node": "Je Gruppenpaket",
             "type": "main",
             "index": 0
           }
@@ -578,7 +641,7 @@
       "main": [
         [
           {
-            "node": "Bericht bauen",
+            "node": "Je Gruppenpaket",
             "type": "main",
             "index": 0
           }
@@ -590,6 +653,93 @@
         [
           {
             "node": "Mail ueber Publish senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Je Person prüfen": {
+      "main": [
+        [
+          {
+            "node": "Prüfergebnisse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mitgliedschaft prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prüfergebnisse": {
+      "main": [
+        [
+          {
+            "node": "Austritte bestimmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Je Austritt": {
+      "main": [
+        [
+          {
+            "node": "Eintragergebnisse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Austritt eintragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eintragergebnisse": {
+      "main": [
+        [
+          {
+            "node": "Gruppenänderungen planen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Je Gruppenpaket": {
+      "main": [
+        [
+          {
+            "node": "Änderungsergebnisse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gruppen ändern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Änderungsergebnisse": {
+      "main": [
+        [
+          {
+            "node": "Bericht bauen",
             "type": "main",
             "index": 0
           }
