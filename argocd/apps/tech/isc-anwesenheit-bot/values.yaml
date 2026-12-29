@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/isc-anwesenheit-bot
-  tag: "sha-7e92dd72"
+  tag: "sha-fef3c11f"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
