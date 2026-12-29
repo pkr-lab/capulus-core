@@ -21,7 +21,7 @@ import { TotpSource } from "./totp.js";
 import type { ParsedNewMembers, ParsedNewPersons, ParsedSync } from "./validation.js";
 import { sewobeLogin, sewobeLogoutQuietly } from "./sewobe/session.js";
 import { readPerson } from "./sewobe/person.js";
-import { searchHits, searchTerm, selectHit, selectByNumber, type Hit, type Selection } from "./sewobe/search.js";
+import { searchHits, searchTerm, selectHit, type Hit } from "./sewobe/search.js";
 import { iscEnsureGliederung, iscLogin, iscLogoutQuietly } from "./isc/session.js";
 import {
   createPerson,
@@ -372,7 +372,7 @@ export class SyncRunner {
 
     state.step = "sewobe-search";
     const hits = await searchHits(sessions.sewobe, cfg, request.vorname, request.nachname);
-    const selection = await this.waehlePerson(sessions.sewobe, hits, request);
+    const selection = selectHit(hits, request.vorname, request.nachname, request.mitgliedsnummer);
     if (selection.kind === "inactive" && request.jahresabgleich) return this.trageAustrittEin(sessions, selection.hit, request, state);
     if (selection.kind === "inactive") {
       return { result: "skipped", changes: [], warnings: [], reason: "Person in SEWOBE nicht aktiv (zum Beispiel ausgetreten)" };
@@ -422,18 +422,6 @@ export class SyncRunner {
 
     await this.apply(sessions.isc, uid ?? "", plan, state);
     return { result: this.outcomeOf(false, plan), changes: plan.changes, warnings };
-  }
-
-  private async waehlePerson(page: Page, hits: Hit[], request: ParsedSync): Promise<Selection> {
-    try {
-      return selectHit(hits, request.vorname, request.nachname, request.mitgliedsnummer);
-    } catch (error) {
-      const nummer = request.mitgliedsnummer;
-      if (!request.jahresabgleich || !nummer || !(error instanceof IscBotError) || error.code !== "SEWOBE_NO_MATCH") throw error;
-      const selection = selectByNumber(await searchTerm(page, this.cfg, nummer, this.cfg.numberSearchSettleMs, nummer), nummer);
-      if (!selection) throw error;
-      return selection;
-    }
   }
 
   private async trageAustrittEin(sessions: Sessions, hit: Hit, request: ParsedSync, state: { step: string }): Promise<Outcome> {

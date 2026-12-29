@@ -563,11 +563,11 @@ sync("Jahresabgleich: ohne Austrittsdatum und beim normalen Abgleich bleibt eine
   });
 });
 
-sync("Jahresabgleich: abweichender Vorname wird über die Mitgliedsnummer gefunden", async () => {
-  await withMocks({ persons: [withAddress({ memberships: [] })] }, { persons: [sewobePerson({ vorname: "Erica" })] }, {}, async ({ runner }) => {
-    const abweichend = await runner.sync({ ...abgleich(), dryRun: true });
-    assert.equal(abweichend.ok, true, JSON.stringify(abweichend));
-    assert.ok(abweichend.diff?.some((d) => d.field === "vorname"));
-    assert.equal((await runner.sync(request({ mitgliedsnummer: NR, dryRun: true }))).ok, false);
+sync("Jahresabgleich: abweichender Vorname wird nicht zugeordnet und nichts geändert", async () => {
+  await withMocks({ persons: [withAddress({ memberships: [] })] }, { persons: [sewobePerson({ vorname: "Erica" })] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(abgleich());
+    assert.equal(result.errorCode, "SEWOBE_NO_MATCH", JSON.stringify(result));
+    assert.equal(isc.persons[0]?.vorname, "Erika");
+    assert.equal(isc.persons[0]?.memberships.length, 0);
   });
 });

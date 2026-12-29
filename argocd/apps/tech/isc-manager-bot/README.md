@@ -13,6 +13,7 @@ Vollständige Doku (Ablauf, Mapping, Fehlercodes, Deployment, n8n, Risiken): [02
 | `vorname`, `nachname` | ja | Suche in SEWOBE, exakter Namensvergleich |
 | `mitgliedsnummer` | nein | 13 Ziffern, löst gleichnamige Personen in SEWOBE auf |
 | `dryRun` | nein | `true`: alles außer Speichern, geplante Änderungen stehen in `diff` |
+| `jahresabgleich` | nein | `true` (nur mit `mitgliedsnummer`): trägt bei nicht aktiven Personen den Austritt ein. Personen werden auch dann nur über den exakten Namen gefunden |
 
 Antwort:
 
