@@ -31,7 +31,7 @@ async function readMitgliedsdatum(frame: FrameLocator, cfg: Config, label: RegEx
   }
 }
 
-export async function readPerson(page: Page, cfg: Config, hit: Hit): Promise<SewobePerson> {
+export async function readPerson(page: Page, cfg: Config, hit: Hit, mitAustritt = false): Promise<SewobePerson> {
   const step = "sewobe-person";
   if (hit.href === "") throw new IscBotError("FORM_CHANGED", "Treffer in SEWOBE enthält keinen Link zur Personenseite", { step });
   const target = new URL(hit.href, page.url()).toString();
@@ -56,6 +56,6 @@ export async function readPerson(page: Page, cfg: Config, hit: Hit): Promise<Sew
     mobil: await read(fields.mobil),
     email: await read(fields.email),
     eintritt: await readMitgliedsdatum(frame, cfg, fields.eintrittLabel),
-    ...(hit.active ? {} : { austritt: await readMitgliedsdatum(frame, cfg, fields.austrittLabel) }),
+    ...(hit.active && !mitAustritt ? {} : { austritt: await readMitgliedsdatum(frame, cfg, fields.austrittLabel) }),
   };
 }

@@ -102,3 +102,30 @@ export async function ladeTrainingsdaten(
   const gruppen = await rufeListe(page, cfg, ANWESENHEIT_SERVICE, "", "gruppenAnwesenheiten", step);
   return { teilnehmer, gruppen, tabellenzeilen, hinweise };
 }
+
+export async function aendereZuordnung(
+  page: Page,
+  cfg: TrainingConfig,
+  aktion: "entfernen" | "verschieben",
+  zuordnung: { teilnehmerId: number; gruppenId: number },
+  zielGruppenId: number | undefined,
+  step = "gruppen",
+): Promise<void> {
+  const verschieben = aktion === "verschieben";
+  const name = verschieben ? "moveTeilnehmer" : "removeTeilnehmer";
+  await rufeDienst(page, cfg, {
+    dienst: TEILNEHMER_SERVICE,
+    aktion: name,
+    daten: {
+      teilnehmerIds: [zuordnung.teilnehmerId],
+      gruppenIds: [zuordnung.gruppenId],
+      ...(verschieben ? { targetGruppenId: zielGruppenId } : {}),
+    },
+    name,
+    step,
+  });
+}
+
+export function ladeTeilnehmer(page: Page, cfg: TrainingConfig, step = "kontrolle"): Promise<unknown[]> {
+  return rufeListe(page, cfg, TEILNEHMER_SERVICE, "loadTeilnehmerListe", "loadTeilnehmerListe", step);
+}

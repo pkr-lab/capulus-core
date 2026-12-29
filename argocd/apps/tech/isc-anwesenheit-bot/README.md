@@ -4,6 +4,8 @@ HTTP-API, die im Training-Bereich des DLRG ISC zählt, wie oft die Person hinter
 
 `POST /nichtmitglieder` liefert Personen mit Mitgliedsnummer, die in den Trainingsgruppen als Nicht-Mitglied stehen (Workflow `isc-mitglieder-jahresabgleich.json`).
 
+`POST /jahresende` liefert für den Workflow `isc-jahresende.json` die Mitglieder und die lange abwesenden Personen. `POST /gruppen/aendern` entfernt oder verschiebt Teilnehmer im ISC (ohne `"dryRun": false` passiert nichts). Das ist der einzige schreibende Zugriff dieses Dienstes.
+
 Vollständige Doku: [02102_IscAnwesenheitBot](https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/02000_Tech/02100_Isc/02102_IscAnwesenheitBot/index.md).
 
 ```bash
