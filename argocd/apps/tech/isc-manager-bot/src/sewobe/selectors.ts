@@ -42,6 +42,7 @@ export const SEWOBE = {
     mitgliedsdatenTabelle: "table.sgm_maskeform",
     eintrittZeile: "tr",
     eintrittLabel: /^\s*eintritt\s*:/i,
+    austrittLabel: /^\s*austritt\s*:/i,
     eintrittWert: "td.sgm_maskeform_value",
   },
 } as const;

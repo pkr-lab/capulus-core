@@ -18,12 +18,12 @@ async function selectedText(frame: FrameLocator, selector: string): Promise<stri
     });
 }
 
-async function readEintritt(frame: FrameLocator, cfg: Config): Promise<string> {
+async function readMitgliedsdatum(frame: FrameLocator, cfg: Config, label: RegExp): Promise<string> {
   const fields = SEWOBE.detail;
   const widget = frame.frameLocator(fields.mitgliedsdatenFrame);
   try {
     await widget.locator(fields.mitgliedsdatenTabelle).first().waitFor({ state: "attached", timeout: cfg.stepTimeoutMs });
-    const row = widget.locator(fields.eintrittZeile).filter({ hasText: fields.eintrittLabel }).locator(fields.eintrittWert).first();
+    const row = widget.locator(fields.eintrittZeile).filter({ hasText: label }).locator(fields.eintrittWert).first();
     return (await row.textContent({ timeout: EINTRITT_ZEILE_MS })) ?? "";
   } catch (error) {
     if (isPlaywrightTimeout(error)) return "";
@@ -55,6 +55,7 @@ export async function readPerson(page: Page, cfg: Config, hit: Hit): Promise<Sew
     telefon: await read(fields.telefon),
     mobil: await read(fields.mobil),
     email: await read(fields.email),
-    eintritt: await readEintritt(frame, cfg),
+    eintritt: await readMitgliedsdatum(frame, cfg, fields.eintrittLabel),
+    ...(hit.active ? {} : { austritt: await readMitgliedsdatum(frame, cfg, fields.austrittLabel) }),
   };
 }

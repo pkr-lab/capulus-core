@@ -5,6 +5,7 @@ export type ParsedSync = {
   nachname: string;
   mitgliedsnummer: string | undefined;
   dryRun: boolean;
+  jahresabgleich?: boolean;
 };
 
 const MAX_NAME_LENGTH = 100;
@@ -52,8 +53,11 @@ export function validateSyncRequest(input: unknown): ParsedSync {
     else dryRun = body.dryRun;
   }
 
+  if (body.jahresabgleich !== undefined && typeof body.jahresabgleich !== "boolean") problems.push("jahresabgleich muss true oder false sein");
+  if (body.jahresabgleich === true && mitgliedsnummer === undefined) problems.push("jahresabgleich braucht eine mitgliedsnummer");
+
   if (problems.length > 0) throw new ValidationError("Ungültige Anfrage", problems);
-  return { vorname, nachname, mitgliedsnummer, dryRun };
+  return { vorname, nachname, mitgliedsnummer, dryRun, ...(body.jahresabgleich === true ? { jahresabgleich: true } : {}) };
 }
 
 export type ParsedNewMembers = {

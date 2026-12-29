@@ -118,6 +118,7 @@ async function fetchPersonList(page: Page, cfg: Config, filter: ListFilter): Pro
             edv: String((entry.gliederung as Record<string, unknown> | undefined)?.edvnummer ?? ""),
             nummer: String(entry.mitgliedsnummer ?? "").trim(),
             eintritt: String(entry.eintrittFormatiert ?? "").slice(0, 10),
+            austritt: String(entry.austrittFormatiert ?? "").slice(0, 10),
           })),
         });
       }
@@ -156,7 +157,7 @@ export function membershipOf(memberships: ListedMembership[], cfg: Config): IscM
     if (entry.edv !== cfg.gliederungEdv || !/^\d+$/.test(entry.id)) continue;
     if (!best || Number(entry.id) > Number(best.id)) best = entry;
   }
-  return best ? { id: best.id, nummer: best.nummer, eintritt: best.eintritt } : undefined;
+  return best ? { id: best.id, nummer: best.nummer, eintritt: best.eintritt, ...(best.austritt ? { austritt: best.austritt } : {}) } : undefined;
 }
 
 export async function loadMembership(page: Page, cfg: Config, uid: string): Promise<IscMembership | undefined> {
@@ -391,6 +392,10 @@ export async function saveMembership(page: Page, cfg: Config, uid: string, kind:
     const eintritt = values.eintritt;
     await stepAction(step, "Eingabe des Eintrittsdatums", () => page.locator(ISC.membership.eintritt).first().fill(eintritt, { timeout: cfg.stepTimeoutMs }));
   }
+  if (values.austritt !== undefined) {
+    const austritt = values.austritt;
+    await stepAction(step, "Eingabe des Austrittsdatums", () => page.locator(ISC.membership.austritt).first().fill(austritt, { timeout: cfg.stepTimeoutMs }));
+  }
   try {
     await waitForLoad(page, () => page.locator(ISC.membership.submit).first().click({ timeout: cfg.stepTimeoutMs }), cfg.saveTimeoutMs);
   } catch (error) {
@@ -404,6 +409,7 @@ export async function saveMembership(page: Page, cfg: Config, uid: string, kind:
   const mismatch: string[] = [];
   if (after.nummer !== values.nummer) mismatch.push("mitgliedschaftsnummer");
   if (values.eintritt !== undefined && after.eintritt !== values.eintritt) mismatch.push("eintritt");
+  if (values.austritt !== undefined && after.austritt !== values.austritt) mismatch.push("austritt");
   if (mismatch.length > 0) {
     throw new IscBotError("SAVE_UNCONFIRMED", "ISC zeigt nach dem Speichern andere Mitgliedschaftsdaten als gesetzt", { step, details: mismatch });
   }

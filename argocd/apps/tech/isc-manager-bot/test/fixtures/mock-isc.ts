@@ -9,7 +9,7 @@ export const MOCK_GLIEDERUNG = "Ortsgruppe Andernach e.V.";
 
 export type MockAddress = { id: number; typ: string; strasse: string; plz: string; ort: string; country: string };
 
-export type MockMembership = { id: number; name: string; nummer: string; eintritt: string };
+export type MockMembership = { id: number; name: string; nummer: string; eintritt: string; austritt?: string };
 
 export type MockContact = { type: string; value: string };
 
@@ -220,6 +220,7 @@ ${genderRadios(p.gender)}
 <input type="hidden" id="gliederungedvnummer" name="edv" value="">
 <input id="mitgliedsnummer" name="mitgliedsnummer">
 <input id="eintritt" name="eintritt" type="date">
+<input id="austritt" name="austritt" type="date">
 <input id="mitgliedschaftsubmit" type="submit" value="Speichern">
 </form>
 <button type="button" data-dismiss="modal" title="Schließen">x</button>
@@ -263,6 +264,7 @@ function newMembershipForm() {
   f.querySelector('[name=mitgliedschaftsId]').value = '';
   f.querySelector('[name=mitgliedsnummer]').value = '';
   f.querySelector('[name=eintritt]').value = '';
+  f.querySelector('[name=austritt]').value = '';
 }
 function mergeDataAndMembershipForm(kind, id) {
   var m = MEMBERSHIPS.filter(function (x) { return x.id === id; })[0];
@@ -273,6 +275,7 @@ function mergeDataAndMembershipForm(kind, id) {
   document.getElementById('gliederungedvnummer').value = '1002011';
   f.querySelector('[name=mitgliedsnummer]').value = m.nummer;
   f.querySelector('[name=eintritt]').value = m.eintritt;
+  f.querySelector('[name=austritt]').value = m.austritt || '';
 }
 function addRow() {
   var form = document.getElementById('personcontactform');
@@ -431,6 +434,7 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
             gliederung: { edvnummer: MOCK_EDV, bezName: m.name },
             mitgliedsnummer: m.nummer,
             ...(m.eintritt === "" ? {} : { eintrittFormatiert: m.eintritt }),
+            ...(m.austritt ? { austrittFormatiert: m.austritt } : {}),
           })),
         })),
       });
@@ -497,7 +501,7 @@ suggest(document.getElementById('newgliederung'), document.getElementById('newed
       const found = persons.find((p) => String(p.uid) === url.searchParams.get("uid"));
       if (found && form.get("edv") === MOCK_EDV) {
         const existing = found.memberships.find((m) => String(m.id) === (form.get("mitgliedschaftsId") ?? ""));
-        const values = { nummer: form.get("mitgliedsnummer") ?? "", eintritt: form.get("eintritt") ?? "" };
+        const values = { nummer: form.get("mitgliedsnummer") ?? "", eintritt: form.get("eintritt") ?? "", ...(form.get("austritt") ? { austritt: form.get("austritt") ?? "" } : {}) };
         if (existing) Object.assign(existing, values);
         else found.memberships.push(membership({ id: nextRow++, ...values }));
         writes.push("membership");
