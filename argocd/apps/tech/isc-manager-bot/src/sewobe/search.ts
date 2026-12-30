@@ -66,9 +66,12 @@ export async function searchTerm(page: Page, cfg: Config, term: string, settleMs
   return readHits(page);
 }
 
+export function sameName(hit: Hit, vorname: string, nachname: string): boolean {
+  return normalizeName(hit.company) === normalizeName(`${nachname}, ${vorname}`);
+}
+
 export function selectHit(hits: Hit[], vorname: string, nachname: string, mitgliedsnummer: string | undefined): Selection {
-  const wanted = normalizeName(`${nachname}, ${vorname}`);
-  let exact = hits.filter((hit) => normalizeName(hit.company) === wanted);
+  let exact = hits.filter((hit) => sameName(hit, vorname, nachname));
   if (mitgliedsnummer !== undefined) exact = exact.filter((hit) => hit.number === mitgliedsnummer);
 
   if (exact.length === 0) {
@@ -88,4 +91,15 @@ export function selectHit(hits: Hit[], vorname: string, nachname: string, mitgli
   const only = active[0];
   if (!only) throw new IscBotError("SEWOBE_NO_MATCH", "Keine Person in SEWOBE gefunden", { step: "sewobe-search" });
   return { kind: "found", hit: only };
+}
+
+export function selectByNumber(hits: Hit[], mitgliedsnummer: string): Selection {
+  const same = hits.filter((hit) => hit.number === mitgliedsnummer);
+  const active = same.find((hit) => hit.active);
+  if (active) return { kind: "found", hit: active };
+  if (same[0]) return { kind: "inactive", hit: same[0] };
+  throw new IscBotError("SEWOBE_NO_MATCH", "Keine Person in SEWOBE mit dieser Mitgliedsnummer gefunden", {
+    step: "sewobe-search",
+    details: [`Suchergebnisse insgesamt: ${hits.length}`],
+  });
 }
