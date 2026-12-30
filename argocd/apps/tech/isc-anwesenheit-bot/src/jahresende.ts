@@ -23,7 +23,6 @@ export type Jahresende = {
   karteiGruppe: { id: number; name: string };
   mitglieder: JahresPerson[];
   abwesend: (JahresPerson & { letzterBesuch: string | null })[];
-  ohneEintrag: JahresPerson[];
 };
 
 export type AenderungQuery = {
@@ -102,7 +101,6 @@ export function jahresende(teilnehmer: unknown[], gruppen: unknown[], query: Jah
 
   const stichtag = monateZurueck(query.heute, query.monate);
   const trainer = new Set<number>();
-  const vorher = new Set<number>();
   const besuche = new Map<number, string>();
   let datenAb: string | null = null;
   for (const gruppe of gruppen) {
@@ -118,7 +116,6 @@ export function jahresende(teilnehmer: unknown[], gruppen: unknown[], query: Jah
           const tag = datumInBerlin(sekunden);
           if (tag > query.heute) continue;
           if (datenAb === null || tag < datenAb) datenAb = tag;
-          if (tag < stichtag) vorher.add(person.personUid);
           if (eintrag.status === "A" && tag > (besuche.get(person.personUid) ?? "")) besuche.set(person.personUid, tag);
         }
       }
@@ -145,7 +142,6 @@ export function jahresende(teilnehmer: unknown[], gruppen: unknown[], query: Jah
     karteiGruppe: { id: kartei.id, name: query.kartei },
     mitglieder: [],
     abwesend: [],
-    ohneEintrag: [],
   };
   const sortiert = [...personen.values()].sort((a, b) => a.nachname.localeCompare(b.nachname, "de") || a.vorname.localeCompare(b.vorname, "de"));
   for (const { mitglied, ...person } of sortiert) {
@@ -155,8 +151,7 @@ export function jahresende(teilnehmer: unknown[], gruppen: unknown[], query: Jah
     if (person.zuordnungen.some((z) => z.gruppenId === kartei.id)) continue;
     const letzter = besuche.get(person.personUid) ?? null;
     if (letzter !== null && letzter >= stichtag) continue;
-    if (vorher.has(person.personUid)) ergebnis.abwesend.push({ ...person, letzterBesuch: letzter });
-    else ergebnis.ohneEintrag.push(person);
+    ergebnis.abwesend.push({ ...person, letzterBesuch: letzter });
   }
   return ergebnis;
 }

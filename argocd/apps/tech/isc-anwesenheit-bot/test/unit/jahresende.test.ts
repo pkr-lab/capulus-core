@@ -47,15 +47,14 @@ test("Jahresende: Mitglieder und Abwesende, ohne Trainer, Karteileichen und Vere
   assert.equal(ergebnis.stichtag, "2026-07-30");
   assert.equal(ergebnis.ausreichend, true);
   assert.deepEqual(ergebnis.mitglieder.map((p) => p.personUid), [1, 4]);
-  assert.deepEqual(ergebnis.abwesend.map((p) => [p.personUid, p.letzterBesuch]), [[2, "2026-03-05"]]);
-  assert.deepEqual(ergebnis.ohneEintrag.map((p) => p.personUid), [3, 6]);
+  assert.deepEqual(ergebnis.abwesend.map((p) => [p.personUid, p.letzterBesuch]), [[2, "2026-03-05"], [3, null], [6, null]]);
 });
 
 test("Jahresende: zu kurze Datengrundlage verschiebt niemanden", () => {
   const ergebnis = jahresende(liste, gruppen, { ...query, heute: "2026-05-01" });
   assert.ok(!("fehler" in ergebnis));
   assert.equal(ergebnis.ausreichend, false);
-  assert.deepEqual([ergebnis.abwesend, ergebnis.ohneEintrag], [[], []]);
+  assert.deepEqual(ergebnis.abwesend, []);
 });
 
 test("Jahresende: fehlende Gruppe, Monatsende und Eingaben", () => {
