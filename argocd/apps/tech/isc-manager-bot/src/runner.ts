@@ -21,7 +21,7 @@ import { TotpSource } from "./totp.js";
 import type { ParsedNewMembers, ParsedNewPersons, ParsedSync } from "./validation.js";
 import { sewobeLogin, sewobeLogoutQuietly } from "./sewobe/session.js";
 import { readPerson } from "./sewobe/person.js";
-import { searchHits, searchTerm, selectHit, type Hit, type Selection } from "./sewobe/search.js";
+import { searchHits, searchTerm, sameName, selectByNumber, selectHit, type Hit } from "./sewobe/search.js";
 import { iscEnsureGliederung, iscLogin, iscLogoutQuietly } from "./isc/session.js";
 import {
   createPerson,
@@ -401,9 +401,11 @@ export class SyncRunner {
     await sewobeLogin(sessions.sewobe, cfg, this.totp);
 
     state.step = "sewobe-search";
+    if (request.austrittBis && request.mitgliedsnummer) {
+      return this.pruefeAustritt(sessions, request, request.mitgliedsnummer, request.austrittBis, state);
+    }
     const hits = await searchHits(sessions.sewobe, cfg, request.vorname, request.nachname);
     const selection = selectHit(hits, request.vorname, request.nachname, request.mitgliedsnummer);
-    if (request.austrittBis) return this.pruefeAustritt(sessions, selection, request, request.austrittBis, state);
     if (selection.kind === "inactive" && request.jahresabgleich) {
       state.step = "sewobe-person";
       return this.trageAustrittEin(sessions, await readPerson(sessions.sewobe, cfg, selection.hit), request, state);
@@ -458,12 +460,18 @@ export class SyncRunner {
     return { result: this.outcomeOf(false, plan), changes: plan.changes, warnings };
   }
 
-  private async pruefeAustritt(sessions: Sessions, selection: Selection, request: ParsedSync, bis: string, state: { step: string }): Promise<Outcome & { mitglied: boolean }> {
+  private async pruefeAustritt(sessions: Sessions, request: ParsedSync, nummer: string, bis: string, state: { step: string }): Promise<Outcome & { mitglied: boolean }> {
+    const hits = await searchTerm(sessions.sewobe, this.cfg, nummer, this.cfg.numberSearchSettleMs, nummer);
+    const selection = selectByNumber(hits, nummer);
     state.step = "sewobe-person";
     const person = await readPerson(sessions.sewobe, this.cfg, selection.hit, true);
     const austritt = parseGermanDate(person.austritt ?? "");
     if (selection.kind === "found" && (austritt === undefined || austritt > bis)) {
       return { result: "unchanged", changes: [], warnings: [], mitglied: true };
+    }
+    if (!sameName(selection.hit, request.vorname, request.nachname)) {
+      const reason = `Ausgetreten, aber der Name weicht in SEWOBE ab (${selection.hit.company}), nichts geändert`;
+      return { result: "skipped", changes: [], warnings: [], reason, mitglied: false };
     }
     if (parseGermanDate(person.austritt ?? "") !== undefined) await this.iscBereit(sessions.isc, state);
     return { ...(await this.trageAustrittEin(sessions, person, request, state)), mitglied: false };

@@ -589,3 +589,23 @@ sync("Jahresende: Austritt zum Jahresende wird auch bei noch aktiver Person eing
     assert.equal(isc.persons[0]?.memberships[0]?.austritt, "2026-12-31");
   });
 });
+
+sync("Jahresende: die Mitgliedsnummer entscheidet, auch wenn der Name abweicht", async () => {
+  await withMocks({ persons: [withAddress({ memberships: [] })] }, { persons: [sewobePerson({ vorname: "Erica" })] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(abgleich({ austrittBis: "2026-12-31" }));
+    assert.equal(result.mitglied, true, JSON.stringify(result));
+    assert.equal(isc.persons[0]?.vorname, "Erika");
+    assert.equal(isc.writes.length, 0);
+  });
+});
+
+sync("Jahresende: ausgetretene Person mit abweichendem Namen wird nur gemeldet", async () => {
+  const sewobe = sewobePerson({ vorname: "Erica", active: false, austritt: "31.12.2026" });
+  await withMocks({ persons: [withAddress({ memberships: [] })] }, { persons: [sewobe] }, {}, async ({ isc, runner }) => {
+    const result = await runner.sync(abgleich({ austrittBis: "2026-12-31" }));
+    assert.equal(result.result, "skipped", JSON.stringify(result));
+    assert.equal(result.mitglied, false);
+    assert.match(result.reason ?? "", /Name weicht/);
+    assert.equal(isc.writes.length, 0);
+  });
+});
