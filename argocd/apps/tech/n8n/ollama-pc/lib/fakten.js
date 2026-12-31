@@ -135,7 +135,7 @@ function faktenBlock(f) {
     zeilen.push('Es geht um den Crashkurs mit der Universität Koblenz (2027-CK-Uni Koblenz). Die Upload-Frist ist dafür nicht bekannt, die Frist der anderen Kurse gilt nicht. Nenne keine. Wird danach gefragt, setze [BITTE PRÜFEN: Frist zum Uni-Kurs].');
   }
   if (f.hallenbad) {
-    zeilen.push(`Der Treffpunkt um 18:30 Uhr ist am Hallenbad Andernach, ${HALLENBAD_ANSCHRIFT}, nicht im Lehrsaal und nicht am Augsbergweg. Nenne das Hallenbad mit dieser Anschrift.`);
+    zeilen.push(`Der Treffpunkt um 18:30 Uhr ist am Hallenbad Andernach, ${HALLENBAD_ANSCHRIFT}. Nenne das Hallenbad mit dieser Anschrift und keinen anderen Ort.`);
   }
   if (f.zertifikate) {
     zeilen.push('Es sind immer alle 11 Theorie-Zertifikate aus dem E-Learning nötig. Nennt die Person eine kleinere Zahl, etwa aus einer E-Mail, stelle klar, dass es 11 sind.');
@@ -235,7 +235,8 @@ function ergaenzeAnschrift(reply, f) {
 }
 
 function pruefeTreffpunkt(reply, f) {
-  return f.hallenbad && (!/hallenbad/i.test(reply) || /lehrsaal|augsbergweg|balthasar/i.test(reply))
+  const andererOrt = reply.split(/(?<=[.!?])\s+/).some((satz) => /lehrsaal|augsbergweg|balthasar/i.test(satz) && !/\bnicht\b/i.test(satz));
+  return f.hallenbad && (!/hallenbad/i.test(reply) || andererOrt)
     ? `[BITTE PRÜFEN: Treffpunkt ist um 18:30 Uhr das Hallenbad Andernach]\n\n${reply}`
     : reply;
 }
