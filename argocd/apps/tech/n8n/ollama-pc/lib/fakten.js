@@ -2,7 +2,7 @@
 
 const { detectKursart } = require('./kurslinks');
 
-const KURSCODE = /\b(?:20)?\d{2}-(?:CK|PK|KK|ESK)\d{1,3}\b/i;
+const KURSCODE = /\b(?:20)?\d{2}-(?:CK|PK|KK|ESK)\d{1,3}(?!\d)/i;
 const NACHWEIS = /nachweis|unterlagen|urkunde|zertifikat|erste[- .]?hilfe|eh-schein|selbsterklärung|upload|hochlad|hochgeladen|bescheinigung|\blink\b|\banbei\b|im anhang/i;
 const KURSWORT = /kurs\b|lehrgang|seminar|prüfung/i;
 const EH_LEHRGANG = /erste[- .]?hilfe[- ]?(kurs|lehrgang|fortbildung|ausbildung)/i;

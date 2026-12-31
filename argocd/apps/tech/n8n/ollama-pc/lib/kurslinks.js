@@ -72,7 +72,7 @@ function resolve(hint, entries, { now = new Date() } = {}) {
 
 // Automatisch eingefügt werden nur Links für Kurse ab diesem Jahr. Ältere Kurse (2026) werden bewusst ignoriert.
 const MIN_JAHR = 2027;
-const CODE_TOKEN = /\b(?:20)?\d{2}-(?:[A-Za-z]{1,4}\d{1,3}|CK-?UNI)\b/gi;
+const CODE_TOKEN = /\b(?:20)?\d{2}-(?:[A-Za-z]{1,4}\d{1,3}(?!\d)|CK-?UNI\b)/gi;
 const KURS_BEZUG_ALT = /\b(20\d{2})-[A-Za-z0-9]{2,6}\b/g;
 
 function normalizeCode(code) {
@@ -138,7 +138,7 @@ function parseLinkList(text) {
   for (const line of String(text || '').split('\n')) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
-    const m = /^(.+?)(?:\s+Meldeschluss\s+(\d{2}\.\d{2}\.(?:\d{2}|\d{4})))?\s+(\d{2,4}-\S+):\s*(https:\/\/\S+)$/.exec(trimmed);
+    const m = /^([^:]+?)(?:\s+Meldeschluss\s+(\d{2}\.\d{2}\.(?:\d{2}|\d{4})))?\s+(\d{2,4}-\S+):\s*(https:\/\/\S+)$/.exec(trimmed);
     if (!m) {
       bad.push(trimmed);
       continue;
