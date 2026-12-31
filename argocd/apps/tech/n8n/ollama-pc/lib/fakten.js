@@ -67,10 +67,20 @@ function kursHinweis(mailText, history, treffer) {
   return KURSWORT.test(mailText) && !EH_LEHRGANG.test(mailText) ? 'Kurs' : '';
 }
 
+function ohneTags(text) {
+  let rest = String(text);
+  let vorher;
+  do {
+    vorher = rest;
+    rest = rest.replace(/<[^>]*>/g, '');
+  } while (rest !== vorher);
+  return rest;
+}
+
 function absenderName(mail) {
   const from = String(mail.from || '');
   if (/@andernach\.dlrg|no-?reply/i.test(from)) return null;
-  let name = from.replace(/<[^>]*>|[<>]/g, '').replace(/\S+@\S+/g, '').replace(/["']/g, '').trim();
+  let name = ohneTags(from).replace(/\S+@\S+/g, '').replace(/["']/g, '').trim();
   if (name.includes(',')) name = name.split(',').reverse().join(' ').trim();
   const teile = name.split(/\s+/).filter(Boolean);
   if (teile.length < 2) return null;
@@ -255,4 +265,4 @@ function nachbearbeiten(reply, f, wissen, quelle = '') {
   return hinweise.length ? `${hinweise.map((h) => `[INTERN: ${h}]`).join('\n')}\n\n${fertig}` : fertig;
 }
 
-module.exports = { ermittle, faktenBlock, ergaenzeLink, pruefe, nachbearbeiten };
+module.exports = { ohneTags, ermittle, faktenBlock, ergaenzeLink, pruefe, nachbearbeiten };
