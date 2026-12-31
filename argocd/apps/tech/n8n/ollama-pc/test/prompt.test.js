@@ -135,7 +135,7 @@ test('Firmenwissen wird bei jedem Aufruf neu gelesen', () => {
 
 test('Firmenwissen: Größe wird gemeldet und ab 40 Prozent von num_ctx gewarnt', () => {
   const dir = knowledgeDir({ alle: {} });
-  fs.writeFileSync(path.join(dir, 'alle', 'gross.md'), 'x'.repeat(21000));
+  fs.writeFileSync(path.join(dir, 'alle', 'gross.md'), 'x'.repeat(24000));
   const warn = loadPromptFiles(testConfig({ knowledgeDir: dir }));
   assert.ok(warn.knowledge.ratio > 0.4);
   assert.ok(warn.warnings.some((w) => w.includes('Firmenwissen belegt') && w.includes('RAG')));
@@ -194,7 +194,7 @@ test('Wissensprofil: unbekanntes oder ungültiges Profil ist ein Fehler', () => 
 });
 
 test('Wissensprofil: Größenwarnung zählt nur das gewählte Profil', () => {
-  const dir = knowledgeDir({ alle: { 'a.md': 'klein' }, ausbildung: { 'gross.md': 'x'.repeat(21000) }, psg: { 'p.md': 'klein' } });
+  const dir = knowledgeDir({ alle: { 'a.md': 'klein' }, ausbildung: { 'gross.md': 'x'.repeat(24000) }, psg: { 'p.md': 'klein' } });
   const config = testConfig({ knowledgeDir: dir });
   assert.ok(loadPromptFiles(config, { profile: 'ausbildung' }).knowledge.ratio > 0.4);
   assert.ok(loadPromptFiles(config, { profile: 'psg' }).knowledge.ratio < 0.4);

@@ -80,6 +80,7 @@ function loadPromptFiles(config, { profile, channel = 'email', input } = {}) {
   const parts = [system, examples && `## Beispiel-Antworten\n\n${examples}`, knowledgeBlock].filter(Boolean);
   return {
     system: parts.join('\n\n'),
+    ohneBeispiele: examples ? [system, knowledgeBlock].filter(Boolean).join('\n\n') : '',
     warnings,
     knowledge: { files: knowledgeFiles.map((f) => f.name), tokens: knowledgeTokens, ratio: knowledgeRatio },
   };

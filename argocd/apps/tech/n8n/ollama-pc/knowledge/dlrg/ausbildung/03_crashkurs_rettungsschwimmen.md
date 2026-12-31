@@ -20,7 +20,7 @@ Termine: Fr 22.01.2027 18–21 Uhr (Unterkunft/Lehrsaal DLRG Andernach), Sa 23.0
 
 ## Ablauf
 1. **Vorab:** E-Learning (`05_e_learning_ilias.md`), am besten erst etwa 3–4 Wochen vor dem Kurs. Prüfungsinhalte vorher selbst trainieren, der Crashkurs ist hauptsächlich Prüfung.
-2. **Freitag, meist 18–21 Uhr, Lehrsaal (Augsbergweg 58):** Einführung in Rettungs- und Befreiungstechniken, Herz-Lungen-Wiederbelebung (HLW) an der Puppe.
+2. **Freitag, meist 18–21 Uhr, Lehrsaal (Augsbergweg 58, 56626 Andernach):** Einführung in Rettungs- und Befreiungstechniken, Herz-Lungen-Wiederbelebung (HLW) an der Puppe.
 3. **Samstag, meist 8–13 Uhr, Hallenbad:** Alle Disziplinen des Abzeichens werden vermittelt und geübt.
 4. **Sonntag, meist 8:30–14 Uhr, Hallenbad:** Prüfungstag. Praktische Prüfung zusammenhängend, Disziplinen können im Rahmen der Zeit wiederholt werden. Zum Schluss die digitale Theorieprüfung **vor Ort** mit **eigenem Endgerät**.
 
