@@ -46,6 +46,8 @@ const WIEDERGEGEBEN = /(e-?mail|mail|nachricht)[^.!?]{0,60}\b(sagt|steht|hieß|h
 const ZERTIFIKATFRAGE = /theorie[\s-]*zertifikat|zertifikate\b|e-?learning/i;
 const ZERTIFIKATKURS = /-(CK|PK)|crash|prüfungskurs/i;
 const ZERTIFIKATSATZ = 'Für die Teilnahme sind alle 11 Theorie-Zertifikate aus dem E-Learning nötig.';
+const HALB_SIEBEN = /\b18[:.]30\b/;
+const TREFFPUNKTFRAGE = /treffpunkt|nachhol|nachzuholen|\bwo (genau|ist|sind|treffen|soll|muss|findet)/i;
 const TEAMADRESSE = 'ausbildung@andernach.dlrg.de';
 const TRAINING_WARTELISTE = /andernach\.warteliste@|kurse-und-sicherheit\/warteliste/i;
 
@@ -89,6 +91,7 @@ function ermittle(input) {
   return {
     uni,
     ausbilder: AUSBILDER.test(text),
+    hallenbad: Boolean(input && input.profile === 'ausbildung') && !training && HALB_SIEBEN.test(text) && TREFFPUNKTFRAGE.test(text),
     zertifikate: Boolean(input && input.profile === 'ausbildung') && ZERTIFIKATFRAGE.test(text) && (uni || ZERTIFIKATKURS.test(kurs)),
     wiedergegeben: WIEDERGEGEBEN.test(text),
     team: Boolean(input && input.profile === 'ausbildung'),
@@ -129,6 +132,9 @@ function faktenBlock(f) {
   }
   if (f.uni) {
     zeilen.push('Es geht um den Crashkurs mit der Universität Koblenz (2027-CK-Uni Koblenz). Die Upload-Frist ist dafür nicht bekannt, die Frist der anderen Kurse gilt nicht. Nenne keine. Wird danach gefragt, setze [BITTE PRÜFEN: Frist zum Uni-Kurs].');
+  }
+  if (f.hallenbad) {
+    zeilen.push('Der Treffpunkt um 18:30 Uhr ist am Hallenbad Andernach, nicht im Lehrsaal und nicht am Augsbergweg. Nenne nur das Hallenbad Andernach, ohne Straße.');
   }
   if (f.zertifikate) {
     zeilen.push('Es sind immer alle 11 Theorie-Zertifikate aus dem E-Learning nötig. Nennt die Person eine kleinere Zahl, etwa aus einer E-Mail, stelle klar, dass es 11 sind.');
@@ -221,6 +227,12 @@ function mitUniLink(reply, f) {
   return f.uni ? reply.replace(/\[KURSLINK:[^\]]*\]/g, `[KURSLINK: ${UNI_CODE}]`) : reply;
 }
 
+function pruefeTreffpunkt(reply, f) {
+  return f.hallenbad && (!/hallenbad/i.test(reply) || /lehrsaal|augsbergweg|balthasar/i.test(reply))
+    ? `[BITTE PRÜFEN: Treffpunkt ist um 18:30 Uhr das Hallenbad Andernach]\n\n${reply}`
+    : reply;
+}
+
 function ergaenzeZertifikate(reply, f) {
   return f.zertifikate && !/\b(11|elf)\b/i.test(reply) ? `${reply.trimEnd()}\n\n${ZERTIFIKATSATZ}` : reply;
 }
@@ -229,7 +241,7 @@ function nachbearbeiten(reply, f, wissen, quelle = '') {
   const { reply: mitLink, ergaenzt } = ergaenzeLink(glaetteAnrede(mitUniLink(ohneTeamverweis(reply, f), f), f), f);
   const belegt = ersetzeFristdatum(mitLink, f, quelle);
   const richtig = f.frist && f.frist.falsch ? belegt.reply.replace(f.frist.falsch, f.frist.ersatz) : belegt.reply;
-  const fertig = ergaenzeZertifikate(ergaenzeFrist(richtig, f), f);
+  const fertig = pruefeTreffpunkt(ergaenzeZertifikate(ergaenzeFrist(richtig, f), f), f);
   const hinweise = pruefe(fertig, f, { ergaenzt, wissen });
   if (belegt.ersetzt) hinweise.push('Fristdatum stand weder in der Mail noch im Anmeldestand und wurde ersetzt, bitte prüfen');
   return hinweise.length ? `${hinweise.map((h) => `[INTERN: ${h}]`).join('\n')}\n\n${fertig}` : fertig;

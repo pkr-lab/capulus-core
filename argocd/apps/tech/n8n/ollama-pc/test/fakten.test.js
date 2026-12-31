@@ -128,3 +128,11 @@ test('Theorie-Zertifikate: bei Crash- und Prüfungskurs immer 11', () => {
   assert.match(nachbearbeiten('Es sind drei.', f, ''), /alle 11 Theorie-Zertifikate/);
   assert.ok(!ermittle({ profile: 'ausbildung', mail: { text: 'Kraulkurs: Muss ich Zertifikate hochladen?' } }).zertifikate);
 });
+
+test('Treffpunkt um 18:30 Uhr ist das Hallenbad', () => {
+  const f = ermittle({ profile: 'ausbildung', mail: { text: 'Ich hole den Termin nach. Ich soll um 18:30 Uhr da sein, wo genau ist der Treffpunkt?' } });
+  assert.ok(f.hallenbad);
+  assert.match(nachbearbeiten('Kommen Sie in den Lehrsaal.', f, ''), /BITTE PRÜFEN: Treffpunkt/);
+  assert.doesNotMatch(nachbearbeiten('Treffpunkt ist am Hallenbad Andernach.', f, ''), /BITTE PRÜFEN: Treffpunkt/);
+  assert.ok(!ermittle({ profile: 'ausbildung', mail: { text: 'Das Training geht bis 18:30 Uhr?' } }).hallenbad);
+});
