@@ -3,7 +3,7 @@ import { ValidationError } from "./errors.js";
 export type Person = { vorname: string; nachname: string };
 export type Anfrage = { email: string; personen: Person[] };
 
-const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>.]+(\.[^\s@,;<>.]+)+$/;
 const NAME = /^\p{L}[\p{L}\p{M} .'’-]{0,59}$/u;
 const MAX_PERSONEN = 3;
 
