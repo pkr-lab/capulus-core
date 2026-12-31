@@ -6,6 +6,7 @@ const { OllamaPcError } = require('./errors');
 const { aufbereiten } = require('./auskunft');
 const { ermittle, faktenBlock, nachbearbeiten } = require('./fakten');
 const { kursdaten } = require('./kurse');
+const { korrigiereWochentage } = require('./wochentag');
 
 const MAX_ATTEMPTS = 2;
 const SAFETY_FACTOR = 0.9;
@@ -79,7 +80,7 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
   if (!reply) throw new OllamaPcError('EMPTY_REPLY', `Modell ${config.model} lieferte eine leere Antwort`);
 
   return {
-    reply: fakten ? nachbearbeiten(ensureThanks(stripClosing(reply)), fakten, prompts.system, `${quelleVon(input)}\n${aktuell}`) : reply,
+    reply: fakten ? korrigiereWochentage(nachbearbeiten(ensureThanks(stripClosing(reply)), fakten, prompts.system, `${quelleVon(input)}\n${aktuell}`)) : reply,
     model: config.model,
     woke: readiness.woke,
     waited_ms: readiness.waitedMs,
