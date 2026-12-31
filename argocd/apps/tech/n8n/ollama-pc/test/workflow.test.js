@@ -214,7 +214,7 @@ test('Kurslink: fehlgeschlagene oder veraltete Nachschlage-Antwort führt nie zu
   for (const results of [null, [{ matches: [{ url: 'https://example.org/alt' }] }], []]) {
     const out = einfuegen(extrahieren(), results);
     assert.match(out.entwurf, /\[BITTE PRÜFEN: Upload-Link für CrashKurs\]/);
-    assert.ok(!out.entwurf.includes('example.org'));
+    assert.doesNotMatch(out.entwurf, /example\.org/);
   }
 });
 
@@ -390,7 +390,7 @@ test('Benachrichtigungsmail: Ticket, Link und Antwort ohne Signatur, letzte Zeil
   assert.equal(mail.betreff, 'KI-Antwort zu Ticket #10042: Upload');
   assert.match(mail.text, /Link: https:\/\/ticket\.emue365\.de\/#ticket\/zoom\/7\n/);
   assert.match(mail.text, /Ablage: Mail-Entwurf zur Freigabe in Zammad/);
-  assert.ok(mail.text.includes('https://upload.example/ck03'));
+  assert.match(mail.text, /https:\/\/upload\.example\/ck03/);
   assert.ok(!mail.text.includes('Mit freundlichen Grüßen'));
   assert.ok(!mail.text.includes('Balthasar-Neumann'));
   assert.match(mail.text, /Interne Hinweise:\n- Upload-Status prüfen/);
@@ -443,7 +443,7 @@ test('Entwurf: ein Satzanfang direkt hinter dem Link wird nicht in den Link gezo
     ['Guten Tag,\nUpload: https://example.org/a.b/c?x=1&Y=2.Wir freuen uns.', 'https://example.org/a.b/c?x=1&Y=2'],
   ]) {
     const out = extrahieren(reply);
-    assert.ok(out.entwurf.includes(`${url}`) && !new RegExp(`${url.replace(/[.?]/g, '\\$&')}[.,]Wir`).test(out.entwurf), out.entwurf);
+    assert.ok(out.entwurf.includes(url) && !['.', ','].some((z) => out.entwurf.includes(`${url}${z}Wir`)), out.entwurf);
     assert.ok(out.entwurfHtml.includes(`<a href="${url.replace(/&/g, '&amp;')}">`), out.entwurfHtml);
     assert.ok(!/<a [^>]*>[^<]*Wir/.test(out.entwurfHtml), out.entwurfHtml);
   }

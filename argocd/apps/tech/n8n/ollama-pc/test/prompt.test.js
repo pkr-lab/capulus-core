@@ -205,7 +205,7 @@ test('Wissen: Stellen, an denen ein Link ausgegeben werden muss, nennen die URL 
   const lesen = (datei) => fs.readFileSync(path.join(root, datei), 'utf8');
   const bedingungen = 'https://andernach.dlrg.de/kurse-und-sicherheit/anmeldung/teilnahmebedingungen/';
   assert.ok(lesen('knowledge/dlrg/ausbildung/12_absage_krankheit_umbuchung.md').includes(`verlinken (${bedingungen})`));
-  assert.ok(lesen('knowledge/dlrg/ausbildung/11_erwachsenenschwimmkurs.md').includes(bedingungen));
+  assert.match(lesen('knowledge/dlrg/ausbildung/11_erwachsenenschwimmkurs.md'), /andernach\.dlrg\.de\/kurse-und-sicherheit\/anmeldung\/teilnahmebedingungen\//);
   assert.ok(!/verlinken \(`\d{2}_/.test(lesen('knowledge/dlrg/alle/00_hinweise_fuer_die_ki.md')));
   for (const prompt of ['prompts/dlrg/email_system.md', 'prompts/dlrg/instagram_system.md']) {
     assert.match(lesen(prompt), /## Keine Dateinamen/);

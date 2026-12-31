@@ -2,6 +2,7 @@
 
 function cell(text) {
   return String(text === undefined || text === null ? '' : text)
+    .replace(/\\/g, '\\\\')
     .replace(/\|/g, '\\|')
     .replace(/\r?\n/g, '<br>');
 }

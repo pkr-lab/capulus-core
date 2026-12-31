@@ -96,19 +96,6 @@ cmd_detect() {
   emit "head=$head" "base=$base" "changed=$changed"
 }
 
-cmd_report_ci_failure() {
-  : "${PROMOTE_HEAD:?PROMOTE_HEAD fehlt}"
-  local head=$PROMOTE_HEAD run_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}"
-  ensure_label "$ISSUE_LABEL" d93f0b "Promotion entw -> main blockiert"
-  gh_run issue create --label "$ISSUE_LABEL" \
-    --title "ENTW-CI rot bei $(short "$head") - Promotion nach main blockiert" \
-    --body "Die CI-Pruefungen fuer \`entw\` @ [\`$(short "$head")\`]($(repo_url)/commit/$head) sind fehlgeschlagen, es wurde **kein** PR nach main geoeffnet und der Tag \`${TAG}\` nicht bewegt.
-
-Lauf: ${run_url}
-
-Weiter mit: Fehler auf \`entw\` beheben und pushen (neuer Stand -> neuer Versuch). Dieses Issue schliesst sich nicht selbst; die naechste erfolgreiche Promotion schliesst alle offenen \`${ISSUE_LABEL}\`-Issues."
-}
-
 close_open_issues() {
   local msg=$1 nr
   [ -z "${DRY_RUN:-}" ] || return 0
@@ -209,7 +196,7 @@ $(printf '%s\n' "$legacy" | sed 's/^/> - `/; s/$/`/')"
 $(for c in "${skipped[@]}"; do printf -- '- [`%s`](%s/commit/%s) %s\n' "$(short "$c")" "$(repo_url)" "$c" "$(subject "$c")"; done)
 "
   fi
-  body="Automatisch erzeugt aus \`entw\` @ [\`$(short "$head")\`]($(repo_url)/commit/$head). Die CI-Pruefungen (lint, kubeconform, go, gitleaks) sind auf \`entw\` gruen durchgelaufen; auf diesem PR laufen sie erneut gegen das Ergebnis auf \`main\`.
+  body="Automatisch erzeugt aus \`entw\` @ [\`$(short "$head")\`]($(repo_url)/commit/$head). Die CI-Pruefungen laufen auf diesem PR gegen das Ergebnis auf \`main\`; erst wenn sie gruen sind, laesst sich der PR mergen.
 
 ### Uebernommene Commits (Cherry-Pick, \`-x\` verweist auf das Original)
 ${list_picked}
@@ -239,9 +226,8 @@ Details: https://github.com/pkr-lab/docs/blob/main/capulus/capulus-core/03000_En
 case "${1:-}" in
   detect) cmd_detect ;;
   promote) cmd_promote ;;
-  report-ci-failure) cmd_report_ci_failure ;;
   *)
-    echo "Aufruf: $0 detect | promote | report-ci-failure" >&2
+    echo "Aufruf: $0 detect | promote" >&2
     exit 2
     ;;
 esac
