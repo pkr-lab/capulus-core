@@ -107,7 +107,7 @@ export async function startMockIsc(seminare: MockSeminar[]): Promise<MockIsc> {
 </div></form>
 </main>`,
       `fetch('/apps/seminar?page=restPing&lehrgang_id=${s.id}', { method: 'POST' }).catch(function () {});
-${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHTML = ${JSON.stringify(zeilen)}; }, 800);` : ""}`,
+${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHTML = ${JSON.stringify(zeilen).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/\//g, "\\u002f")}; }, 800);` : ""}`,
     );
   };
 

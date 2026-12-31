@@ -70,7 +70,7 @@ function kursHinweis(mailText, history, treffer) {
 function absenderName(mail) {
   const from = String(mail.from || '');
   if (/@andernach\.dlrg|no-?reply/i.test(from)) return null;
-  let name = from.replace(/<[^>]*>/g, '').replace(/\S+@\S+/g, '').replace(/["']/g, '').trim();
+  let name = from.replace(/<[^>]*>|[<>]/g, '').replace(/\S+@\S+/g, '').replace(/["']/g, '').trim();
   if (name.includes(',')) name = name.split(',').reverse().join(' ').trim();
   const teile = name.split(/\s+/).filter(Boolean);
   if (teile.length < 2) return null;

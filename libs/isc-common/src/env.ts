@@ -38,7 +38,8 @@ export type BasisConfig = {
 };
 
 export function basisConfig(env: NodeJS.ProcessEnv, standard: { stepTimeoutMs?: number; lockWaitMs?: number } = {}): BasisConfig {
-  const baseUrl = (env.ISC_BASE_URL ?? "https://dlrg.net").replace(/\/+$/, "");
+  let baseUrl = env.ISC_BASE_URL ?? "https://dlrg.net";
+  while (baseUrl.endsWith("/")) baseUrl = baseUrl.slice(0, -1);
   if (!/^https:\/\//.test(baseUrl) && env.ALLOW_HTTP_ISC !== "true") {
     throw new ConfigError("ISC_BASE_URL muss mit https:// beginnen");
   }

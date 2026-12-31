@@ -18,7 +18,7 @@ const SYSTEM = [
 function absender(from) {
   const text = String(from || '');
   const email = (text.match(ADRESSE) || [''])[0];
-  let name = text.replace(/<[^>]*>/g, '').replace(email, '').replace(/["']/g, '').trim();
+  let name = text.replace(/<[^>]*>|[<>]/g, '').replace(email, '').replace(/["']/g, '').trim();
   if (name.includes(',')) name = name.split(',').reverse().join(' ').trim();
   const teile = name.split(/\s+/).filter(Boolean);
   const person = teile.length > 1 ? { vorname: teile[0], nachname: teile.slice(1).join(' ') } : null;
@@ -131,7 +131,7 @@ const absaetze = (text) =>
     .split(/\n{2,}/)
     .map((a) => `<p>${escapeHtml(a).replace(/\n/g, '<br>')}</p>`)
     .join('<p><br></p>');
-const nurText = (html) => String(html || '').replace(/<[^>]+>/g, '').replace(/&nbsp;|\s+/g, '');
+const nurText = (html) => String(html || '').replace(/<[^>]+>|[<>]/g, '').replace(/&nbsp;|\s+/g, '');
 
 function neuerEntwurf({ antwort, entwurfHtml, abschnitt }) {
   const neu = String(antwort || '').trim();
