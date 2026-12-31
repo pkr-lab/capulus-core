@@ -14,7 +14,7 @@ WORKDIR /build/wwebjs
 RUN PUPPETEER_SKIP_DOWNLOAD=true PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
     npm install whatsapp-web.js@1.34.8 qrcode@1.5.4 pdfjs-dist@5.4.149 --omit=dev --legacy-peer-deps
 
-FROM n8nio/n8n:3.8.2@sha256:8a9a8078a143bbd0ef31110b55d3cd4c3733fab5b475e18c36bca11b29974278
+FROM n8nio/n8n:3.8.5@sha256:68e7eb2fa5957c179c9b5f75afa0c9b83e5f94e96d295df4ee22191af916b176
 
 COPY --from=builder --chown=node:node /build/n8n-custom-nodes /opt/n8n-custom-nodes
 
