@@ -1,12 +1,8 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-
-const key = randomBytes(32);
-
-function digest(value: string): Buffer {
-  return createHmac("sha256", key).update(value, "utf8").digest();
-}
+import { timingSafeEqual } from "node:crypto";
 
 export function isAuthorized(authorization: string | undefined, token: string): boolean {
   if (!authorization || !authorization.startsWith("Bearer ")) return false;
-  return timingSafeEqual(digest(authorization.slice("Bearer ".length)), digest(token));
+  const given = Buffer.from(authorization.slice("Bearer ".length), "utf8");
+  const expected = Buffer.from(token, "utf8");
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }

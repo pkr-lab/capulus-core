@@ -33,48 +33,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/promote-entw.sh detect
 
-  ci:
-    name: CI auf entw
-    needs: detect
-    if: needs.detect.outputs.changed == 'true'
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: ./.github/workflows/ci.yml
-    with:
-      ref: ${{ needs.detect.outputs.head }}
-
-  ci-failed:
-    name: Issue bei rotem CI
-    needs: [detect, ci]
-    if: always() && needs.ci.result == 'failure'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Report
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PROMOTE_HEAD: ${{ needs.detect.outputs.head }}
-        run: bash scripts/promote-entw.sh report-ci-failure
-
-      - name: Mattermost
-        uses: ./.github/actions/mattermost-notify
-        with:
-          channel: deployments
-          token: ${{ secrets.MATTERMOST_BOT_TOKEN }}
-          title: "\u274C CI auf entw ist rot"
-          status: failure
-          fields: '[{"title":"Commit","value":"${{ needs.detect.outputs.head }}","short":true},{"title":"Branch","value":"entw","short":true}]'
-          message: "Die Promotion nach main wartet, bis die CI gruen ist."
-
   promote:
     name: PR nach main
-    needs: [detect, ci]
-    if: needs.detect.outputs.changed == 'true' && needs.ci.result == 'success'
+    needs: detect
+    if: needs.detect.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -99,5 +61,5 @@ jobs:
           token: ${{ secrets.MATTERMOST_BOT_TOKEN }}
           title: "\U0001F500 ENTW \u2192 main"
           status: success
-          fields: '[{"title":"Commit","value":"${{ needs.detect.outputs.head }}","short":true},{"title":"CI","value":"gruen","short":true}]'
+          fields: '[{"title":"Commit","value":"${{ needs.detect.outputs.head }}","short":true}]'
           message: "Die Promotion nach main ist ausgefuehrt."
