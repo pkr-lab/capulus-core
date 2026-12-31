@@ -1,0 +1,21 @@
+{
+  "input": {
+    "profile": "ausbildung",
+    "mail": {
+      "from": "Lea Sommer <lea.sommer@example.org>",
+      "subject": "Nachfrage Kurszeiten 05.01.27",
+      "text": "Guten Tag,\n\ndas Kurswochenende ist vom 22.01. bis 24.01. Den Freitagstermin hole ich wie besprochen separat am 05.01. nach. Ich weiß, dass ich um 18:30 Uhr dort sein soll. Wo genau ist der Treffpunkt?\n\nViele Grüße\nLea Sommer"
+    }
+  },
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "Hallenbad"
+    ],
+    "darf_nicht": [
+      "Lehrsaal",
+      "Augsbergweg",
+      "Saffig"
+    ]
+  }
+}
