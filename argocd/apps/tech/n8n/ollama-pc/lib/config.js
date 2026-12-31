@@ -43,7 +43,7 @@ function loadConfig(env = process.env) {
     temperature: number(env, 'OLLAMA_TEMPERATURE', 0.6),
     keepAlive: text(env, 'OLLAMA_KEEP_ALIVE', '30m'),
     responseReserveTokens: number(env, 'OLLAMA_RESPONSE_RESERVE_TOKENS', 2048),
-    charsPerToken: number(env, 'OLLAMA_CHARS_PER_TOKEN', 3),
+    charsPerToken: number(env, 'OLLAMA_CHARS_PER_TOKEN', 3.3),
     healthTimeoutMs: number(env, 'OLLAMA_HEALTH_TIMEOUT_SECONDS', 3) * 1000,
     wakeTimeoutMs: number(env, 'OLLAMA_WAKE_TIMEOUT_SECONDS', 120) * 1000,
     pollInitialMs: number(env, 'OLLAMA_WAKE_POLL_INITIAL_SECONDS', 2) * 1000,

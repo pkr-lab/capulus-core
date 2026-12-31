@@ -14,6 +14,19 @@ function quelleVon({ mail = {}, history = [], context = '' }) {
   return [mail.subject, mail.text, context, ...history.map((e) => e.text)].filter(Boolean).join('\n');
 }
 
+function passendeVorlagen(prompts, input, config, log = () => {}) {
+  try {
+    buildMessages(prompts, input, config);
+    return prompts;
+  } catch (err) {
+    if (err.code !== 'PROMPT_TOO_LARGE' || !prompts.ohneBeispiele) throw err;
+    const kurz = { ...prompts, system: prompts.ohneBeispiele };
+    buildMessages(kurz, input, config);
+    log('Warnung: Eingabe zu groß, Beispiel-Antworten werden für diese Mail weggelassen');
+    return kurz;
+  }
+}
+
 async function generateReply(config, input, { log = () => {}, ready } = {}) {
   const channel = channelOf(input);
   const { kontext: stand = '', kurse = '' } = input && input.isc ? aufbereiten(input.isc) : {};
@@ -29,7 +42,7 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
     `Firmenwissen (Mandant ${config.mandant}, Profil ${(input && input.profile) || 'alle'}): ${prompts.knowledge.files.length} Datei(en), ca. ${prompts.knowledge.tokens} Token (${Math.round(prompts.knowledge.ratio * 100)}% von num_ctx ${config.numCtx})`,
   );
   prompts.warnings.forEach((warning) => log(`Warnung: ${warning}`));
-  buildMessages(prompts, input, config);
+  const vorlagen = passendeVorlagen(prompts, input, config, log);
   const readiness = ready || (await ensureReady(config, { log }));
 
   log(`Modell ${config.model} wird vorgeladen (num_ctx ${config.numCtx}, keep_alive ${config.keepAlive})`);
@@ -42,7 +55,7 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
   let body;
   const limit = config.numCtx - config.responseReserveTokens;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    built = buildMessages(prompts, input, { ...config, charsPerToken });
+    built = buildMessages(vorlagen, input, { ...config, charsPerToken });
     if (built.omitted > 0) log(built.warnings[built.warnings.length - 1]);
     log(`Anfrage an ${config.model}: ca. ${built.estimatedTokens} Token geschätzt, Verlauf ${built.keptHistory}/${built.keptHistory + built.omitted}`);
     body = await chat(config, built.messages);
@@ -79,4 +92,4 @@ async function generateReply(config, input, { log = () => {}, ready } = {}) {
   };
 }
 
-module.exports = { generateReply };
+module.exports = { generateReply, passendeVorlagen };
