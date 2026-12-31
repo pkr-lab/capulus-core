@@ -133,6 +133,7 @@ test('Treffpunkt um 18:30 Uhr ist das Hallenbad', () => {
   const f = ermittle({ profile: 'ausbildung', mail: { text: 'Ich hole den Termin nach. Ich soll um 18:30 Uhr da sein, wo genau ist der Treffpunkt?' } });
   assert.ok(f.hallenbad);
   assert.match(nachbearbeiten('Kommen Sie in den Lehrsaal.', f, ''), /BITTE PRÜFEN: Treffpunkt/);
-  assert.doesNotMatch(nachbearbeiten('Treffpunkt ist am Hallenbad Andernach.', f, ''), /BITTE PRÜFEN: Treffpunkt/);
+  assert.equal(nachbearbeiten('Treffpunkt ist am Hallenbad Andernach.', f, ''), 'Treffpunkt ist am Hallenbad Andernach (Schillerring 9, 56626 Andernach).');
+  assert.equal(nachbearbeiten('Am Hallenbad Andernach, Schillerring 9.', f, ''), 'Am Hallenbad Andernach, Schillerring 9.');
   assert.ok(!ermittle({ profile: 'ausbildung', mail: { text: 'Das Training geht bis 18:30 Uhr?' } }).hallenbad);
 });

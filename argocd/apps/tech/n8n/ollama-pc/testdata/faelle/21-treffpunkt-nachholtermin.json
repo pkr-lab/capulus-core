@@ -10,7 +10,8 @@
   "erwartet": {
     "link": false,
     "muss": [
-      "Hallenbad"
+      "Hallenbad",
+      "Schillerring 9"
     ],
     "darf_nicht": [
       "Lehrsaal",

@@ -48,6 +48,7 @@ const ZERTIFIKATKURS = /-(CK|PK)|crash|prüfungskurs/i;
 const ZERTIFIKATSATZ = 'Für die Teilnahme sind alle 11 Theorie-Zertifikate aus dem E-Learning nötig.';
 const HALB_SIEBEN = /\b18[:.]30\b/;
 const TREFFPUNKTFRAGE = /treffpunkt|nachhol|nachzuholen|\bwo (genau|ist|sind|treffen|soll|muss|findet)/i;
+const HALLENBAD_ANSCHRIFT = 'Schillerring 9, 56626 Andernach';
 const TEAMADRESSE = 'ausbildung@andernach.dlrg.de';
 const TRAINING_WARTELISTE = /andernach\.warteliste@|kurse-und-sicherheit\/warteliste/i;
 
@@ -134,7 +135,7 @@ function faktenBlock(f) {
     zeilen.push('Es geht um den Crashkurs mit der Universität Koblenz (2027-CK-Uni Koblenz). Die Upload-Frist ist dafür nicht bekannt, die Frist der anderen Kurse gilt nicht. Nenne keine. Wird danach gefragt, setze [BITTE PRÜFEN: Frist zum Uni-Kurs].');
   }
   if (f.hallenbad) {
-    zeilen.push('Der Treffpunkt um 18:30 Uhr ist am Hallenbad Andernach, nicht im Lehrsaal und nicht am Augsbergweg. Nenne nur das Hallenbad Andernach, ohne Straße.');
+    zeilen.push(`Der Treffpunkt um 18:30 Uhr ist am Hallenbad Andernach, ${HALLENBAD_ANSCHRIFT}, nicht im Lehrsaal und nicht am Augsbergweg. Nenne das Hallenbad mit dieser Anschrift.`);
   }
   if (f.zertifikate) {
     zeilen.push('Es sind immer alle 11 Theorie-Zertifikate aus dem E-Learning nötig. Nennt die Person eine kleinere Zahl, etwa aus einer E-Mail, stelle klar, dass es 11 sind.');
@@ -227,6 +228,12 @@ function mitUniLink(reply, f) {
   return f.uni ? reply.replace(/\[KURSLINK:[^\]]*\]/g, `[KURSLINK: ${UNI_CODE}]`) : reply;
 }
 
+function ergaenzeAnschrift(reply, f) {
+  return f.hallenbad && !/schillerring/i.test(reply)
+    ? reply.replace(/Andernacher Hallenbad|Hallenbad(?: in)?(?: Andernach)?/, `$& (${HALLENBAD_ANSCHRIFT})`)
+    : reply;
+}
+
 function pruefeTreffpunkt(reply, f) {
   return f.hallenbad && (!/hallenbad/i.test(reply) || /lehrsaal|augsbergweg|balthasar/i.test(reply))
     ? `[BITTE PRÜFEN: Treffpunkt ist um 18:30 Uhr das Hallenbad Andernach]\n\n${reply}`
@@ -241,7 +248,7 @@ function nachbearbeiten(reply, f, wissen, quelle = '') {
   const { reply: mitLink, ergaenzt } = ergaenzeLink(glaetteAnrede(mitUniLink(ohneTeamverweis(reply, f), f), f), f);
   const belegt = ersetzeFristdatum(mitLink, f, quelle);
   const richtig = f.frist && f.frist.falsch ? belegt.reply.replace(f.frist.falsch, f.frist.ersatz) : belegt.reply;
-  const fertig = pruefeTreffpunkt(ergaenzeZertifikate(ergaenzeFrist(richtig, f), f), f);
+  const fertig = pruefeTreffpunkt(ergaenzeAnschrift(ergaenzeZertifikate(ergaenzeFrist(richtig, f), f), f), f);
   const hinweise = pruefe(fertig, f, { ergaenzt, wissen });
   if (belegt.ersetzt) hinweise.push('Fristdatum stand weder in der Mail noch im Anmeldestand und wurde ersetzt, bitte prüfen');
   return hinweise.length ? `${hinweise.map((h) => `[INTERN: ${h}]`).join('\n')}\n\n${fertig}` : fertig;
