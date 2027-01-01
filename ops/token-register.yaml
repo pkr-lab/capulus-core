@@ -12,6 +12,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugangsdaten je Alamos-Alarmierungsstation (Digitalfunk-Pager-Bridge)."
+  rotate:
+    block: 4
+    before: Zugangsdaten bei Alamos aendern.
+    values:
+      - id: password
+        ask: Neuer Wert der Alamos-Station 1002011_Fahrzeughalle
+        to:
+          - seal: argocd/apps/tech/alamos-apager/templates/sealedsecret-stations.yaml#spec/encryptedData/1002011_Fahrzeughalle
+            secret: alamos-apager/alamos-apager-stations/1002011_Fahrzeughalle
 
 - id: alamos-relay-token
   service: alamos-relay
@@ -27,6 +36,15 @@
     overlap: true
   owner: peter
   blast_radius: "Kann Alarmierungen ueber alamos-relay ausloesen und lesen."
+  rotate:
+    block: 2
+    after: Aufrufer von alamos-relay auf den neuen Token umstellen (kubectl -n alamos-relay get secret alamos-relay-secrets).
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/alamos-relay/values.yaml#secrets/encryptedToken
+            secret: alamos-relay/alamos-relay-secrets/token
 
 - id: n8n-webhook-alamos-relay
   service: n8n
@@ -42,6 +60,16 @@
     overlap: false
   owner: peter
   blast_radius: "Kann Einsatz-Tickets im Webhook alamos-einsatz ausloesen. Gleicher Wert im n8n-Credential Webhook alamos-einsatz."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/alamos-relay/values.yaml#secrets/encryptedN8nToken
+            secret: alamos-relay/alamos-relay-secrets/n8nToken
+          - n8n: gNea6tgdpCCkqorX#value
+            fmt: Bearer {token}
 
 - id: n8n-webhook-alertmanager
   service: n8n
@@ -57,6 +85,16 @@
     overlap: false
   owner: peter
   blast_radius: "Kann Banana-Pi-Ausfall-Tickets im Webhook banana-pi-down ausloesen. Gleicher Wert im n8n-Credential Webhook banana-pi-down."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/monitoring/values.yaml#n8nWebhookToken/encryptedData
+            secret: monitoring/n8n-webhook-token/token
+          - n8n: QnbMhuZMfMzCreP7#value
+            fmt: Bearer {token}
 
 - id: n8n-webhook-nightly-worker-update
   service: n8n
@@ -72,6 +110,16 @@
     overlap: false
   owner: peter
   blast_radius: "Kann Nightly-Update-Tickets im Webhook nightly-worker-update ausloesen. Gleicher Wert im n8n-Credential Webhook nightly-worker-update (Vault-Variable vault_n8n_nightly_webhook_token)."
+  rotate:
+    block: 2
+    after: Ansible-Playbook der Rolle nightly_worker_wake ausrollen.
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - vault: group_vars/all.yml#vault_n8n_nightly_webhook_token
+          - n8n: UEvc7va6zJbdewvE#value
+            fmt: Bearer {token}
 
 - id: entw-argocd-ingress-cert
   service: argocd
@@ -87,6 +135,11 @@
     overlap: false
   owner: peter
   blast_radius: "TLS-Zertifikat des ENTW-ArgoCD-Ingress (argocd.dev.homeserver). Bei Ablauf blockiert das Gate der ENTW-Stufe in der Promotion-Kette."
+  rotate:
+    block: 6
+    before: Zertifikat neu ausstellen (06004_InternalTls) und argocd_ingress_tls_crt/key in host_vars/entw-vm ersetzen.
+    after: ENTW-Playbook ausrollen.
+    expiry: ask
 
 - id: vereinsheim-wol-agent-cert
   service: banana-pi-wol-agent
@@ -102,6 +155,11 @@
     overlap: false
   owner: peter
   blast_radius: "TLS-Zertifikat und Schlüssel des WoL-Agents (IP-SAN 100.123.214.4). Bei Ablauf lehnt die iOS-App den Agent ab und Aufwecken des Vereinsheim-PCs aus der App fällt aus. Ein abgeflossener Schlüssel erlaubt einen Mitschnitt des WoL-Tokens im Tailnet nur zusammen mit einem Man-in-the-Middle-Platz."
+  rotate:
+    block: 6
+    before: Zertifikat neu ausstellen (06004_InternalTls) und die Vault-Werte ersetzen.
+    after: Kiosk-Playbook ausrollen.
+    expiry: ask
 
 - id: argo-workflows-artifact-creds
   service: argo-workflows
@@ -117,6 +175,9 @@
     overlap: true
   owner: peter
   blast_radius: "Lese-/Schreibzugriff auf den Artefakt-Speicher von Argo Workflows."
+  rotate:
+    block: 2
+    before: Wird zusammen mit garage-s3-keys versiegelt.
 
 - id: argo-workflows-ghcr-push
   service: argo-workflows
@@ -132,6 +193,16 @@
     overlap: true
   owner: peter
   blast_radius: "Kann Images unter ghcr.io im Namen des Repos pushen."
+  rotate:
+    block: 3
+    before: 'Neuen GitHub-Token mit write:packages erzeugen und die dockerconfigjson bauen: kubectl create secret docker-registry x --docker-server=ghcr.io --docker-username=<user> --docker-password=<token> --dry-run=client -o jsonpath="{.data.\.dockerconfigjson}" | base64 -d'
+    expiry: ask
+    values:
+      - id: config
+        ask: dockerconfigjson fuer ghcr.io in einer Zeile
+        to:
+          - seal: argocd/apps/tech/argo-workflows/values.yaml#ghcrSecret/encryptedDockerConfigJson
+            secret: argo-workflows/ghcr-push/.dockerconfigjson
 
 - id: carplay-api-token
   service: carplay-api
@@ -147,6 +218,17 @@
     overlap: true
   owner: peter
   blast_radius: "Zugriff auf die carplay-api, von der iOS-App genutzt."
+  rotate:
+    block: 2
+    after: Neuen Token in der iOS-App eintragen.
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/carplay-api/values.yaml#secrets/apiToken/encryptedData
+            secret: carplay-api/carplay-api-token/token
+          - n8n: qw2XzzCvd5uEKb0e#value
+            fmt: Bearer {token}
 
 - id: carplay-api-ntfy-token
   service: carplay-api
@@ -162,6 +244,15 @@
     overlap: true
   owner: peter
   blast_radius: "Lesezugriff (reader) auf die ntfy-Topics, darunter Alarmtexte aus dem Vereins-/Feuerwehrumfeld."
+  rotate:
+    block: 4
+    before: Neuen Token auf dem ntfy-Server erzeugen (02301_Ntfy), alten erst nach Block-Ende loeschen.
+    values:
+      - id: token
+        ask: ntfy Reader-Token (tk_...)
+        to:
+          - seal: argocd/apps/tech/carplay-api/values.yaml#secrets/ntfyToken/encryptedData
+            secret: carplay-api/carplay-api-ntfy-token/token
 
 - id: ntfy-bridge-ntfy-token
   service: ntfy-bridge
@@ -177,6 +268,15 @@
     overlap: true
   owner: peter
   blast_radius: "Schreibzugriff (publisher) auf die ntfy-Topics: gefaelschte Alarme und Entwarnungen."
+  rotate:
+    block: 4
+    before: Neuen Token auf dem ntfy-Server erzeugen (02301_Ntfy), alten erst nach Block-Ende loeschen.
+    values:
+      - id: token
+        ask: ntfy Publisher-Token (tk_...)
+        to:
+          - seal: argocd/apps/tech/ntfy-bridge/values.yaml#secrets/ntfyToken/encryptedData
+            secret: ntfy-bridge/ntfy-bridge-ntfy-token/token
 
 - id: alamos-apager-ntfy-token
   service: alamos-apager
@@ -192,6 +292,15 @@
     overlap: true
   owner: peter
   blast_radius: "Schreibzugriff (publisher) auf die ntfy-Topics: gefaelschte Alarme und Entwarnungen."
+  rotate:
+    block: 4
+    before: Neuen Token auf dem ntfy-Server erzeugen (02301_Ntfy), alten erst nach Block-Ende loeschen.
+    values:
+      - id: token
+        ask: ntfy Publisher-Token (tk_...)
+        to:
+          - seal: argocd/apps/tech/alamos-apager/values.yaml#secrets/ntfyToken/encryptedData
+            secret: alamos-apager/alamos-apager-ntfy-token/token
 
 - id: ntfy-publisher-host-token
   service: ntfy
@@ -208,6 +317,17 @@
     overlap: true
   owner: peter
   blast_radius: "Schreibzugriff (publisher) auf die ntfy-Topics von Host-Skripten und n8n: gefaelschte Alarme und Entwarnungen. Liegt als Vault-Variable ntfy_publisher_token und im n8n-Credential ntfy-publisher."
+  rotate:
+    block: 4
+    before: Neuen Token auf dem ntfy-Server erzeugen (02301_Ntfy), alten erst nach Block-Ende loeschen.
+    after: Ansible-Playbook der Rolle ntfy_publisher ausrollen.
+    values:
+      - id: token
+        ask: ntfy Publisher-Token (tk_...)
+        to:
+          - vault: group_vars/all.yml#ntfy_publisher_token
+          - n8n: 2YY5v6HVGvCihqij#value
+            fmt: Bearer {token}
 
 - id: alert-caller-token
   service: alert-caller
@@ -225,6 +345,18 @@
     overlap: false
   owner: peter
   blast_radius: "Loest Telefonanrufe der Bereitschaft aus (POST /alert) oder haelt den Totmann-Alarm still (POST /watchdog). Liegt als SealedSecret in alert-caller und monitoring und als Vault-Variable vault_alert_caller_token fuer den Pi."
+  rotate:
+    block: 2
+    after: Ansible-Playbook der Rolle alert_caller auf dem Pi ausrollen.
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/alert-caller/values.yaml#secrets/encryptedData/ALERT_CALLER_TOKEN
+            secret: alert-caller/alert-caller-secrets/ALERT_CALLER_TOKEN
+          - seal: argocd/apps/tech/monitoring/values.yaml#alertCallerToken/encryptedData
+            secret: monitoring/alert-caller-token/token
+          - vault: group_vars/all.yml#vault_alert_caller_token
 
 - id: carplay-api-power-agent-token
   service: carplay-api
@@ -240,6 +372,15 @@
     overlap: true
   owner: peter
   blast_radius: "Kann ueber carplay-api den Power-Agent (Worker-Steuerung) ansprechen."
+  rotate:
+    block: 2
+    after: Denselben Wert dem Power-Agent auf dem Host geben (Rolle power_agent).
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/carplay-api/values.yaml#secrets/powerAgentToken/encryptedData
+            secret: carplay-api/carplay-api-power-agent-token/token
 
 - id: carplay-api-shutdown-code
   service: carplay-api
@@ -255,6 +396,16 @@
     overlap: true
   owner: peter
   blast_radius: "Aktuell deaktiviert (enabled: false). Bestaetigungscode fuer einen Shutdown ueber carplay-api."
+  rotate:
+    block: 6
+    before: Erst argocd-admin-password rotieren.
+    values:
+      - id: password
+        ask: Neuer Shutdown-Code (gleich dem ArgoCD-Admin-Passwort)
+        twice: true
+        to:
+          - seal: argocd/apps/tech/carplay-api/values.yaml#secrets/shutdownConfirmationCode/encryptedData
+            secret: carplay-api/carplay-api-shutdown-code/code
 
 - id: cloudflared-tunnel-tech
   service: cloudflare
@@ -270,6 +421,15 @@
     overlap: true
   owner: peter
   blast_radius: "Kontrolle ueber den Cloudflare-Tunnel homeserver (TECH), damit alle unter *.pkr-lab.de erreichbaren TECH-Dienste."
+  rotate:
+    block: 3
+    before: Neue Tunnel-Credentials erzeugen, siehe 05009_CloudflareDeploy (Credentials rotieren).
+    values:
+      - id: json
+        ask: credentials.json des Tunnels TECH in einer Zeile
+        to:
+          - seal: argocd/apps/tech/cloudflared/values.yaml#tunnel/encryptedCredentialsJson
+            secret: cloudflared/cloudflared-credentials/credentials.json
 
 - id: cloudflared-tunnel-prod
   service: cloudflare
@@ -285,6 +445,15 @@
     overlap: true
   owner: peter
   blast_radius: "Kontrolle ueber den Cloudflare-Tunnel homeserver-prod (PROD)."
+  rotate:
+    block: 3
+    before: Neue Tunnel-Credentials erzeugen, siehe 05009_CloudflareDeploy (Credentials rotieren).
+    values:
+      - id: json
+        ask: credentials.json des Tunnels PROD in einer Zeile
+        to:
+          - seal: argocd/apps/prod/cloudflared/values.yaml#tunnel/encryptedCredentialsJson
+            secret: cloudflared/cloudflared-credentials/credentials.json
 
 - id: github-readonly-pat
   service: github
@@ -301,6 +470,18 @@
     overlap: true
   owner: peter
   blast_radius: "Lesezugriff auf oeffentliche GitHub-Repos, genutzt von github-release-watcher (TECH) und wiki-docs-sync (PROD)."
+  rotate:
+    block: 3
+    before: https://github.com/settings/personal-access-tokens/new (fine-grained, nur oeffentliche Repos, lesend)
+    expiry: ask
+    values:
+      - id: token
+        ask: Neuer GitHub-Lese-Token
+        to:
+          - seal: argocd/apps/tech/github-release-watcher/templates/sealedsecret-github-token.yaml#spec/encryptedData/token
+            secret: github-release-watcher/github-api-token/token
+          - seal: argocd/apps/prod/wiki-docs-sync/templates/sealedsecret-github-token.yaml#spec/encryptedData/token
+            secret: wiki-docs-sync/github-api-token/token
 
 - id: github-release-watcher-zammad-token
   service: zammad
@@ -316,6 +497,15 @@
     overlap: true
   owner: peter
   blast_radius: "Kann Tickets in Zammad (Gruppe Support::Administration) anlegen."
+  rotate:
+    block: 4
+    before: In Zammad unter Profil, Token Access erzeugen.
+    values:
+      - id: token
+        ask: Neuer Zammad-Token release-watcher
+        to:
+          - seal: argocd/apps/tech/github-release-watcher/values.yaml#secrets/encryptedToken
+            secret: github-release-watcher/github-release-watcher-zammad-token/token
 
 - id: lldap-secrets
   service: lldap
@@ -331,6 +521,33 @@
     overlap: true
   owner: peter
   blast_radius: "JWT-Secret, Key-Seed, Root- und Bind-Passwoerter von lldap, inklusive des Bind-Passworts fuer Authentik."
+  rotate:
+    block: 6
+    before: 'key-seed niemals rotieren. 02906_Lldap lesen: Passwoerter muessen auch in lldap selbst geaendert werden.'
+    values:
+      - id: jwt
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/lldap/values.yaml#secrets/encryptedJwtSecret
+            secret: lldap/lldap-secrets/jwt-secret
+      - id: root
+        ask: Neues lldap-Root-Passwort
+        twice: true
+        to:
+          - seal: argocd/apps/tech/lldap/values.yaml#secrets/encryptedRootPassword
+            secret: lldap/lldap-secrets/root-password
+      - id: bind
+        ask: Neues lldap-Bind-Passwort
+        twice: true
+        to:
+          - seal: argocd/apps/tech/lldap/values.yaml#secrets/encryptedBindPassword
+            secret: lldap/lldap-secrets/bind-password
+      - id: authentik
+        ask: Neues lldap-Bind-Passwort fuer Authentik
+        twice: true
+        to:
+          - seal: argocd/apps/tech/lldap/values.yaml#secrets/encryptedAuthentikBindPassword
+            secret: lldap/lldap-secrets/authentik-bind-password
 
 - id: garage-s3-keys
   service: garage
@@ -347,6 +564,29 @@
     overlap: false
   owner: peter
   blast_radius: "RPC-Secret und S3-Key des internen Garage (Artefakt- und Log-Speicher von Argo Workflows)."
+  rotate:
+    block: 2
+    after: Garage muss den neuen Key kennen, siehe 02904_Garage. Argo-Workflow-Artefakte testen.
+    values:
+      - id: access
+        gen: garage-access
+        to:
+          - seal: argocd/apps/tech/garage/values.yaml#secrets/encryptedAccessKey
+            secret: garage/garage-secrets/accessKey
+          - seal: argocd/apps/tech/argo-workflows/values.yaml#artifactSecret/encryptedAccessKey
+            secret: argo-workflows/argo-artifacts-s3/accesskey
+      - id: secret
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/garage/values.yaml#secrets/encryptedSecretKey
+            secret: garage/garage-secrets/secretKey
+          - seal: argocd/apps/tech/argo-workflows/values.yaml#artifactSecret/encryptedSecretKey
+            secret: argo-workflows/argo-artifacts-s3/secretkey
+      - id: rpc
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/garage/values.yaml#secrets/encryptedRpcSecret
+            secret: garage/garage-secrets/rpcSecret
 
 - id: pihole-webpassword
   service: pihole
@@ -362,6 +602,15 @@
     overlap: true
   owner: peter
   blast_radius: "Web-Login von Pi-hole (interne DNS-Aufloesung)."
+  rotate:
+    block: 6
+    values:
+      - id: password
+        ask: Neues Pi-hole-Passwort
+        twice: true
+        to:
+          - seal: argocd/apps/tech/pihole/values.yaml#adminSecret/encryptedPassword
+            secret: pihole/pihole-webpassword/password
 
 - id: vaultwarden-admin-token
   service: vaultwarden
@@ -377,6 +626,16 @@
     overlap: true
   owner: peter
   blast_radius: "Zugriff auf das Vaultwarden-Admin-Panel (/admin), volle Kontrolle ueber alle Nutzer und Tresore."
+  rotate:
+    block: 6
+    before: Token im Passwort-Manager erzeugen (argon2-Hash mit vaultwarden hash ist moeglich).
+    values:
+      - id: token
+        ask: Neues Vaultwarden-Admin-Token
+        twice: true
+        to:
+          - seal: argocd/apps/tech/vaultwarden/values.yaml#adminSecret/encryptedAdminToken
+            secret: vaultwarden/vaultwarden-admin/admin-token
 
 - id: vaultwarden-smtp-password
   service: vaultwarden
@@ -392,6 +651,16 @@
     overlap: true
   owner: peter
   blast_radius: "SMTP-Zugang (Mailkonto info@pkr-service.de bei netcup), den Vaultwarden fuer Einladungs- und Benachrichtigungsmails nutzt. Benutzername und Absender liegen im selben SealedSecret."
+  rotate:
+    block: 4
+    before: Passwort bei Netcup einmal aendern; derselbe Wert gilt fuer vaultwarden, ticket-gate und mattermost.
+    values:
+      - id: password
+        ask: Neues Passwort des Postfachs info@pkr-service.de
+        twice: true
+        to:
+          - seal: argocd/apps/tech/vaultwarden/values.yaml#smtpSecret/encryptedSmtpPassword
+            secret: vaultwarden/vaultwarden-smtp/smtp-password
 
 - id: zammad-internal-passwords
   service: zammad
@@ -407,6 +676,24 @@
     overlap: true
   owner: peter
   blast_radius: "Interner Postgres- und Redis-Zugriff des Zammad-Ticketsystems."
+  rotate:
+    block: 5
+    before: Neues Passwort im Passwort-Manager anlegen (nur Buchstaben und Ziffern). Backup pruefen.
+    after: Direkt nach dem ArgoCD-Sync in der Datenbank \password <zammad-user> mit demselben Wert setzen, dann die Pods neu starten.
+    values:
+      - id: password
+        ask: Neues Zammad-Postgres-Passwort
+        twice: true
+        to:
+          - seal: argocd/apps/tech/zammad/values.yaml#secrets/encryptedPostgresPass
+            secret: zammad/zammad-secrets/postgresql-pass
+          - seal: argocd/apps/tech/zammad/values.yaml#secrets/encryptedPostgresPassword
+            secret: zammad/zammad-secrets/postgresql-password
+      - id: redis
+        gen: password
+        to:
+          - seal: argocd/apps/tech/zammad/values.yaml#secrets/encryptedRedisPassword
+            secret: zammad/zammad-secrets/redis-password
 
 - id: immich-db-password
   service: immich
@@ -422,6 +709,17 @@
     overlap: true
   owner: peter
   blast_radius: "DB-Zugriff der Immich-Instanz (PROD)."
+  rotate:
+    block: 5
+    before: Neues Passwort im Passwort-Manager anlegen (nur Buchstaben und Ziffern). Backup pruefen.
+    after: Direkt nach dem ArgoCD-Sync in der Datenbank \password <immich-user> mit demselben Wert setzen, dann die Pods neu starten.
+    values:
+      - id: password
+        ask: Neues Immich-DB-Passwort
+        twice: true
+        to:
+          - seal: argocd/apps/prod/immich/templates/sealedsecret.yaml#spec/encryptedData/db-password
+            secret: immich/immich-secrets/db-password
 
 - id: nextcloud-credentials
   service: nextcloud
@@ -437,6 +735,17 @@
     overlap: true
   owner: peter
   blast_radius: "Admin- und DB-Passwort von Nextcloud (PROD)."
+  rotate:
+    block: 5
+    before: Neues Passwort im Passwort-Manager anlegen (nur Buchstaben und Ziffern). Backup pruefen.
+    after: Direkt nach dem ArgoCD-Sync in der Datenbank \password <nextcloud-user> mit demselben Wert setzen, dann die Pods neu starten. config.php anpassen; Admin-Passwort per occ user:resetpassword aendern.
+    values:
+      - id: password
+        ask: Neues Nextcloud-DB-Passwort
+        twice: true
+        to:
+          - seal: argocd/apps/prod/nextcloud/templates/sealedsecret.yaml#spec/encryptedData/db-password
+            secret: nextcloud/nextcloud-secrets/db-password
 
 - id: wikijs-db-password
   service: wikijs
@@ -452,6 +761,17 @@
     overlap: true
   owner: peter
   blast_radius: "DB-Zugriff von Wiki.js (PROD)."
+  rotate:
+    block: 5
+    before: Neues Passwort im Passwort-Manager anlegen (nur Buchstaben und Ziffern). Backup pruefen.
+    after: Direkt nach dem ArgoCD-Sync in der Datenbank \password <wikijs-user> mit demselben Wert setzen, dann die Pods neu starten. Das Wiki.js-Admin-Passwort in der Oberflaeche aendern.
+    values:
+      - id: password
+        ask: Neues Wiki.js-DB-Passwort
+        twice: true
+        to:
+          - seal: argocd/apps/prod/wikijs/templates/sealedsecret.yaml#spec/encryptedData/db-password
+            secret: wikijs/wikijs-secrets/db-password
 
 - id: wiki-docs-sync-wikijs-token
   service: wikijs
@@ -467,6 +787,16 @@
     overlap: true
   owner: peter
   blast_radius: "Personal Access Token (Scope pages:write) des Wiki.js-Benutzers wiki-sync; kann Seiten anlegen, ändern und löschen, der Sync arbeitet unter dem Pfad docs/ (und optional unter wikijs.legacyPrefixes). Läuft laut Wiki.js nach höchstens 3 Jahren ab, zur Rotation Laufzeit 1y wählen."
+  rotate:
+    block: 4
+    before: In Wiki.js neuen Token (pages:write, Laufzeit 1 Jahr) fuer wiki-sync erzeugen.
+    expiry: ask
+    values:
+      - id: token
+        ask: Neuer Wiki.js-Token
+        to:
+          - seal: argocd/apps/prod/wiki-docs-sync/templates/sealedsecret.yaml#spec/encryptedData/token
+            secret: wiki-docs-sync/wiki-docs-sync-wikijs-token/token
 
 - id: xibosignage-db-password
   service: xibosignage
@@ -482,6 +812,17 @@
     overlap: true
   owner: peter
   blast_radius: "DB-Zugriff von Xibo Signage (PROD)."
+  rotate:
+    block: 5
+    before: Neues Passwort im Passwort-Manager anlegen (nur Buchstaben und Ziffern). Backup pruefen.
+    after: Direkt nach dem ArgoCD-Sync in der Datenbank \password <xibo-user> mit demselben Wert setzen, dann die Pods neu starten.
+    values:
+      - id: password
+        ask: Neues Xibo-DB-Passwort
+        twice: true
+        to:
+          - seal: argocd/apps/prod/xibosignage/templates/secret.yaml#spec/encryptedData/db-password
+            secret: xibosignage/xibosignage-secrets/db-password
 
 - id: ansible-vault-password
   service: ansible-vault
@@ -497,6 +838,10 @@
     overlap: false
   owner: peter
   blast_radius: "Schluessel zu allen !vault-Werten im Repo (capulus-ansible: group_vars, host_vars) - kompletter Ansible-Fundus."
+  rotate:
+    block: 1
+    after: Neues Passwort im Passwort-Manager und in Semaphore hinterlegen, capulus-ansible per PR mergen.
+    command: python3 scripts/rotate-all.py rekey-vault
 
 - id: tailscale-auth-key
   service: tailscale
@@ -518,6 +863,18 @@
   live_check: tailscale-device
   live_check_ref: controlplane-1
   blast_radius: "Kann neue Geraete dem Tailnet hinzufuegen (Ansible-Rolle tailscale). Live ueberwacht stellvertretend am Knoten controlplane-1 (Anlass: stiller Ablauf 20030). Ziel: Ablösung durch einen getaggten OAuth-Client (siehe Rotation-Regel 1)."
+  rotate:
+    block: 3
+    before: https://login.tailscale.com/admin/settings/keys
+    values:
+      - id: key
+        ask: Neuer Tailscale-Auth-Key
+        to:
+          - vault: group_vars/all.yml#tailscale_auth_key
+          - vault: group_vars/banana_pis.yml#tailscale_auth_key
+          - vault: group_vars/xibo_displays.yml#tailscale_auth_key
+          - vault: host_vars/controlplane-1/vars.yml#tailscale_auth_key
+          - vault: host_vars/worker-1/vars.yml#tailscale_auth_key
 
 - id: tailscale-ci-federated-identity
   service: tailscale
@@ -534,6 +891,9 @@
     overlap: true
   owner: peter
   blast_radius: "Kann kurzlebige Auth-Keys mit Tag tag:ci erzeugen (Beitritt der GitHub-Runner zum Tailnet). Federated Identity ohne dauerhaftes Secret, nur fuer Laeufe von main in pkr-lab/capulus-core."
+  rotate:
+    block: 3
+    after: Federated Identity in der Tailscale-Konsole pruefen (kein dauerhaftes Secret).
 
 - id: argocd-ci-token-hub
   service: argocd
@@ -549,6 +909,9 @@
     overlap: true
   owner: peter
   blast_radius: "Konto 'ci' im Hub-ArgoCD: kann Applications lesen und Sync anstossen (Promotion-Kette)."
+  rotate:
+    block: 3
+    command: scripts/create-argocd-ci-token.sh hub
 
 - id: argocd-ci-token-entw
   service: argocd
@@ -564,6 +927,9 @@
     overlap: true
   owner: peter
   blast_radius: "Konto 'ci' im ENTW-ArgoCD: kann Applications lesen und Sync anstossen (Promotion-Kette)."
+  rotate:
+    block: 3
+    command: scripts/create-argocd-ci-token.sh entw
 
 - id: github-pat-promote
   service: github
@@ -581,6 +947,15 @@
   live_check: github-pat
   live_check_env: PROMOTE_TOKEN
   blast_radius: "Kann PRs und Issues im Repo oeffnen/mergen (build-images, promote-entw, sync-entw, promote-chain)."
+  rotate:
+    block: 3
+    before: 'https://github.com/settings/personal-access-tokens (capulus-core: PRs und Issues)'
+    expiry: ask
+    values:
+      - id: token
+        ask: Neuer PROMOTE_TOKEN
+        to:
+          - github: pkr-lab/capulus-core#PROMOTE_TOKEN
 
 - id: github-pat-renovate
   service: github
@@ -598,6 +973,15 @@
   live_check: github-pat
   live_check_env: RENOVATE_TOKEN
   blast_radius: "Fallback-PAT fuer Renovate und Ersatz fuer PROMOTE_TOKEN. Read/Write auf Contents, PRs, Issues, Workflows."
+  rotate:
+    block: 3
+    before: https://github.com/settings/personal-access-tokens (Contents, PRs, Issues, Workflows)
+    expiry: ask
+    values:
+      - id: token
+        ask: Neuer RENOVATE_TOKEN
+        to:
+          - github: pkr-lab/capulus-core#RENOVATE_TOKEN
 
 - id: github-pat-gitlab-mirror
   service: github
@@ -613,6 +997,26 @@
     overlap: true
   owner: peter
   blast_radius: "Push-Zugriff auf das passive GitLab-Mirror-Repo."
+  rotate:
+    block: 3
+    before: In GitLab unter Access Tokens neu erzeugen (write_repository).
+    expiry: ask
+    values:
+      - id: token
+        ask: Neuer GitLab-Mirror-Token
+        to:
+          - github: pkr-lab/capulus-ansible#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/capulus-core#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/capulus-ios#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/capulus-wiki-sync#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/cubi#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/DocFlowEngine#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/.github#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/platform-foundations#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/Scripts#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/ui-terminal-config#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/website#GITLAB_MIRROR_TOKEN
+          - github: pkr-lab/docs#GITLAB_MIRROR_TOKEN
 
 - id: sealed-secrets-keys
   service: sealed-secrets
@@ -628,6 +1032,8 @@
     overlap: true
   owner: peter
   blast_radius: "Kann alle SealedSecrets des jeweiligen Clusters entschluesseln. Rotiert automatisch per Controller, siehe Runbook."
+  rotate:
+    skip: Rotiert automatisch durch den Controller.
 
 - id: isc-news-bot-isc-login
   service: isc-news-bot
@@ -643,6 +1049,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach: kann dort News anlegen, bearbeiten und veroeffentlichen. Eigener Account mit News-Rechten, nicht der Hauptaccount."
+  rotate:
+    block: 4
+    before: Passwort im ISC aendern und im Passwort-Manager ablegen. Teilen sich Bots ein Konto, nur einmal aendern und ueberall denselben Wert eingeben.
+    values:
+      - id: password
+        ask: Neues ISC-Passwort fuer isc-news-bot
+        to:
+          - seal: argocd/apps/tech/isc-news-bot/values.yaml#secrets/encryptedData/ISC_PASSWORD
+            secret: isc-news-bot/isc-news-bot-secrets/ISC_PASSWORD
 
 - id: isc-news-bot-api-token
   service: isc-news-bot
@@ -658,6 +1073,16 @@
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-news-bot: wer es hat, kann ueber den Dienst News im ISC anlegen und veroeffentlichen. Nur n8n kennt es (Header-Auth-Credential)."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/isc-news-bot/values.yaml#secrets/encryptedData/API_TOKEN
+            secret: isc-news-bot/isc-news-bot-secrets/API_TOKEN
+          - n8n: tHU4GVIuavX6ygJA#value
+            fmt: Bearer {token}
 
 - id: isc-manager-bot-isc-login
   service: isc-manager-bot
@@ -673,6 +1098,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach: kann dort Personen lesen, anlegen und aendern. Eigener Account mit Personenrechten, nicht der Hauptaccount."
+  rotate:
+    block: 4
+    before: Passwort im ISC aendern und im Passwort-Manager ablegen. Teilen sich Bots ein Konto, nur einmal aendern und ueberall denselben Wert eingeben.
+    values:
+      - id: password
+        ask: Neues ISC-Passwort fuer isc-manager-bot
+        to:
+          - seal: argocd/apps/tech/isc-manager-bot/values.yaml#secrets/encryptedData/ISC_PASSWORD
+            secret: isc-manager-bot/isc-manager-bot-secrets/ISC_PASSWORD
 
 - id: isc-manager-bot-sewobe-login
   service: isc-manager-bot
@@ -688,6 +1122,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum SEWOBE-Benutzer fuer mv.dlrg.net (Mitgliederverwaltung, Gliederung 1002011): liest Personendaten. Nur zusammen mit dem TOTP-Secret nutzbar."
+  rotate:
+    block: 4
+    before: Passwort in SEWOBE aendern.
+    values:
+      - id: password
+        ask: Neues SEWOBE-Passwort
+        to:
+          - seal: argocd/apps/tech/isc-manager-bot/values.yaml#secrets/encryptedData/SEWOBE_PASSWORD
+            secret: isc-manager-bot/isc-manager-bot-secrets/SEWOBE_PASSWORD
 
 - id: isc-manager-bot-sewobe-totp-secret
   service: isc-manager-bot
@@ -703,6 +1146,15 @@
     overlap: true
   owner: peter
   blast_radius: "Base32-Secret des zweiten Faktors fuer den SEWOBE-Benutzer: erzeugt gueltige Anmeldecodes. Zusammen mit dem SEWOBE-Passwort voller Zugang zu SEWOBE."
+  rotate:
+    block: 4
+    before: Zweiten Faktor in SEWOBE neu einrichten.
+    values:
+      - id: totp
+        ask: Neues SEWOBE-TOTP-Secret (Base32 ohne Leerzeichen)
+        to:
+          - seal: argocd/apps/tech/isc-manager-bot/values.yaml#secrets/encryptedData/SEWOBE_TOTP_SECRET
+            secret: isc-manager-bot/isc-manager-bot-secrets/SEWOBE_TOTP_SECRET
 
 - id: isc-manager-bot-api-token
   service: isc-manager-bot
@@ -718,6 +1170,16 @@
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-manager-bot: wer es hat, kann ueber den Dienst Personen aus SEWOBE ins ISC uebertragen. Nur n8n kennt es (Header-Auth-Credential)."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/isc-manager-bot/values.yaml#secrets/encryptedData/API_TOKEN
+            secret: isc-manager-bot/isc-manager-bot-secrets/API_TOKEN
+          - n8n: 5C2i4JrLBFb69Xqg#value
+            fmt: Bearer {token}
 
 - id: isc-rechnungs-bot-isc-login
   service: isc-rechnungs-bot
@@ -733,6 +1195,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): kann in der Seminar-App Rechnungen anlegen, Status setzen und Zahlungsziele aendern. Der Bot ist per SEMINAR_IDS auf freigegebene Seminare beschraenkt."
+  rotate:
+    block: 4
+    before: Passwort im ISC aendern und im Passwort-Manager ablegen. Teilen sich Bots ein Konto, nur einmal aendern und ueberall denselben Wert eingeben.
+    values:
+      - id: password
+        ask: Neues ISC-Passwort fuer isc-rechnungs-bot
+        to:
+          - seal: argocd/apps/tech/isc-rechnungs-bot/values.yaml#secrets/encryptedData/ISC_PASSWORD
+            secret: isc-rechnungs-bot/isc-rechnungs-bot-secrets/ISC_PASSWORD
 
 - id: isc-rechnungs-bot-api-token
   service: isc-rechnungs-bot
@@ -748,6 +1219,16 @@
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-rechnungs-bot: wer es hat, kann ueber den Dienst Teilnehmernamen und Rechnungsstand der kommenden Seminare abfragen und im Modus active einen Lauf ausloesen, der Rechnungen anlegt und verschickt. Nur n8n kennt es (Header-Auth-Credential)."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/isc-rechnungs-bot/values.yaml#secrets/encryptedData/API_TOKEN
+            secret: isc-rechnungs-bot/isc-rechnungs-bot-secrets/API_TOKEN
+          - n8n: zAB0agaW6tlUSrDn#value
+            fmt: Bearer {token}
 
 - id: isc-auskunft-bot-isc-login
   service: isc-auskunft-bot
@@ -763,6 +1244,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): derselbe Umfang wie beim Rechnungs-Bot. Der Auskunft-Bot selbst laesst nur eine feste Liste lesender Aufrufe zu."
+  rotate:
+    block: 4
+    before: Passwort im ISC aendern und im Passwort-Manager ablegen. Teilen sich Bots ein Konto, nur einmal aendern und ueberall denselben Wert eingeben.
+    values:
+      - id: password
+        ask: Neues ISC-Passwort fuer isc-auskunft-bot
+        to:
+          - seal: argocd/apps/tech/isc-auskunft-bot/values.yaml#secrets/encryptedData/ISC_PASSWORD
+            secret: isc-auskunft-bot/isc-auskunft-bot-secrets/ISC_PASSWORD
 
 - id: isc-auskunft-bot-api-token
   service: isc-auskunft-bot
@@ -778,6 +1268,16 @@
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-auskunft-bot: wer es hat, kann zu Name und E-Mail-Adresse den Anmeldestand in den Seminaren abfragen. Nur n8n kennt es (Header-Auth-Credential)."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/isc-auskunft-bot/values.yaml#secrets/encryptedData/API_TOKEN
+            secret: isc-auskunft-bot/isc-auskunft-bot-secrets/API_TOKEN
+          - n8n: pOxNsdldH3EK5yUR#value
+            fmt: Bearer {token}
 
 - id: isc-nachweis-bot-isc-login
   service: isc-nachweis-bot
@@ -793,6 +1293,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): derselbe Umfang wie beim Rechnungs-Bot. Der Nachweis-Bot selbst laesst nur lesende Aufrufe und im Modus active das Abhaken von Voraussetzungen ohne Mail zu."
+  rotate:
+    block: 4
+    before: Passwort im ISC aendern und im Passwort-Manager ablegen. Teilen sich Bots ein Konto, nur einmal aendern und ueberall denselben Wert eingeben.
+    values:
+      - id: password
+        ask: Neues ISC-Passwort fuer isc-nachweis-bot
+        to:
+          - seal: argocd/apps/tech/isc-nachweis-bot/values.yaml#secrets/encryptedData/ISC_PASSWORD
+            secret: isc-nachweis-bot/isc-nachweis-bot-secrets/ISC_PASSWORD
 
 - id: isc-nachweis-bot-api-token
   service: isc-nachweis-bot
@@ -808,6 +1317,16 @@
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-nachweis-bot: wer es hat, kann zu einem Namen den Stand der Voraussetzungen abfragen und im Modus active Voraussetzungen abhaken. Nur n8n kennt es (Header-Auth-Credential)."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/isc-nachweis-bot/values.yaml#secrets/encryptedData/API_TOKEN
+            secret: isc-nachweis-bot/isc-nachweis-bot-secrets/API_TOKEN
+          - n8n: zwVSwJbeBy3ip9mO#value
+            fmt: Bearer {token}
 
 - id: isc-duplikate-bot-isc-login
   service: isc-duplikate-bot
@@ -823,6 +1342,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach (RPA-Account): kann in der Personen-App Datensaetze zusammenfuehren und Personen loeschen."
+  rotate:
+    block: 4
+    before: Passwort im ISC aendern und im Passwort-Manager ablegen. Teilen sich Bots ein Konto, nur einmal aendern und ueberall denselben Wert eingeben.
+    values:
+      - id: password
+        ask: Neues ISC-Passwort fuer isc-duplikate-bot
+        to:
+          - seal: argocd/apps/tech/isc-duplikate-bot/values.yaml#secrets/encryptedData/ISC_PASSWORD
+            secret: isc-duplikate-bot/isc-duplikate-bot-secrets/ISC_PASSWORD
 
 - id: isc-duplikate-bot-api-token
   service: isc-duplikate-bot
@@ -838,6 +1366,16 @@
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-duplikate-bot: wer es hat, kann Namen, Geburtsdaten, Anschriften und Kontakte der Duplikate abfragen und Paare zusammenfuehren, wobei ein Datensatz geloescht wird. Nur n8n kennt es (Header-Auth-Credential)."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/isc-duplikate-bot/values.yaml#secrets/encryptedData/API_TOKEN
+            secret: isc-duplikate-bot/isc-duplikate-bot-secrets/API_TOKEN
+          - n8n: SteO6VhBf1xAW2cB#value
+            fmt: Bearer {token}
 
 - id: isc-abzeichen-bot-isc-login
   service: isc-abzeichen-bot
@@ -853,6 +1391,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach: liest Urkunden mit Namen und Geburtsdaten. Konto mit Leserechten fuer die Urkunden-App verwenden."
+  rotate:
+    block: 4
+    before: Passwort im ISC aendern und im Passwort-Manager ablegen. Teilen sich Bots ein Konto, nur einmal aendern und ueberall denselben Wert eingeben.
+    values:
+      - id: password
+        ask: Neues ISC-Passwort fuer isc-abzeichen-bot
+        to:
+          - seal: argocd/apps/tech/isc-abzeichen-bot/values.yaml#secrets/encryptedData/ISC_PASSWORD
+            secret: isc-abzeichen-bot/isc-abzeichen-bot-secrets/ISC_PASSWORD
 
 - id: isc-abzeichen-bot-api-token
   service: isc-abzeichen-bot
@@ -868,6 +1415,16 @@
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-abzeichen-bot: wer es hat, kann ueber den Dienst die Abnahmen eines Tages mit Namen und Geburtsdaten lesen. Nur n8n kennt es (Header-Auth-Credential)."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/isc-abzeichen-bot/values.yaml#secrets/encryptedData/API_TOKEN
+            secret: isc-abzeichen-bot/isc-abzeichen-bot-secrets/API_TOKEN
+          - n8n: FctZzjL0kHx7edI7#value
+            fmt: Bearer {token}
 
 - id: isc-anwesenheit-bot-isc-login
   service: isc-anwesenheit-bot
@@ -883,6 +1440,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum ISC-Account der OG Andernach: liest Teilnehmer und Anwesenheiten der Trainingsgruppen mit Namen und Geburtsdaten. Konto mit Leserechten fuer die Training-App verwenden."
+  rotate:
+    block: 4
+    before: Passwort im ISC aendern und im Passwort-Manager ablegen. Teilen sich Bots ein Konto, nur einmal aendern und ueberall denselben Wert eingeben.
+    values:
+      - id: password
+        ask: Neues ISC-Passwort fuer isc-anwesenheit-bot
+        to:
+          - seal: argocd/apps/tech/isc-anwesenheit-bot/values.yaml#secrets/encryptedData/ISC_PASSWORD
+            secret: isc-anwesenheit-bot/isc-anwesenheit-bot-secrets/ISC_PASSWORD
 
 - id: isc-anwesenheit-bot-api-token
   service: isc-anwesenheit-bot
@@ -898,6 +1464,16 @@
     overlap: true
   owner: peter
   blast_radius: "Bearer-Token der API isc-anwesenheit-bot: wer es hat, kann ueber den Dienst abfragen, wie oft Personen zu bestimmten DLRG-Manager-IDs anwesend waren. Nur n8n kennt es (Header-Auth-Credential)."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/isc-anwesenheit-bot/values.yaml#secrets/encryptedData/API_TOKEN
+            secret: isc-anwesenheit-bot/isc-anwesenheit-bot-secrets/API_TOKEN
+          - n8n: NP7FN8yqMM8vXnZ9#value
+            fmt: Bearer {token}
 
 - id: alert-caller-sip-password
   service: alert-caller
@@ -913,6 +1489,18 @@
     overlap: true
   owner: peter
   blast_radius: "Passwort des Linphone-Kontos capulus-core: wer es hat, kann damit auf sip.linphone.org anrufen und Anrufe als capulus-core ausloesen. Das Konto hat keine weiteren Rechte."
+  rotate:
+    block: 4
+    before: Passwort bei sip.linphone.org aendern.
+    after: Ansible-Playbook der Rolle alert_caller ausrollen.
+    values:
+      - id: password
+        ask: Neues SIP-Passwort (ohne ; Anfuehrungszeichen Leerzeichen)
+        twice: true
+        to:
+          - seal: argocd/apps/tech/alert-caller/values.yaml#secrets/encryptedData/SIP_PASSWORD
+            secret: alert-caller/alert-caller-secrets/SIP_PASSWORD
+          - vault: group_vars/all.yml#vault_alert_caller_sip_password
 
 - id: vm-write-auth
   service: monitoring
@@ -929,6 +1517,17 @@
     overlap: false
   owner: peter
   blast_radius: "Basic-Auth-Zugang vm-writer: Metriken in VictoriaMetrics einspeisen (vmagent aller Hosts). Gleicher Wert als Vault-Variable vault_vm_write_auth_password. Erst nach dem Einschalten von writeAuth.enabled aktiv."
+  rotate:
+    block: 2
+    after: Ansible-Playbooks fuer vmagent und journal-upload ausrollen.
+    values:
+      - id: password
+        gen: hex24
+        to:
+          - seal: argocd/apps/tech/monitoring/values.yaml#writeAuth/encryptedUsers
+            secret: monitoring/vm-write-auth/users
+            htpasswd: vm-writer
+          - vault: group_vars/all.yml#vault_vm_write_auth_password
 
 - id: logs-write-auth
   service: logging
@@ -945,6 +1544,17 @@
     overlap: false
   owner: peter
   blast_radius: "Basic-Auth-Zugang logs-writer: Journal-Zeilen in VictoriaLogs einspeisen (systemd-journal-upload aller Hosts). Gleicher Wert als Vault-Variable vault_logs_write_auth_password; kann bei Upload-Fehlern im Journal stehen."
+  rotate:
+    block: 2
+    after: Ansible-Playbooks fuer vmagent und journal-upload ausrollen.
+    values:
+      - id: password
+        gen: hex24
+        to:
+          - seal: argocd/apps/tech/logging/values.yaml#writeAuth/encryptedUsers
+            secret: logging/logs-write-auth/users
+            htpasswd: logs-writer
+          - vault: group_vars/all.yml#vault_logs_write_auth_password
 
 - id: vaultwarden-restic-password
   service: vaultwarden
@@ -960,6 +1570,17 @@
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten Vaultwarden-Sicherung (restic auf dem NAS-Volume). Wer es und das Volume hat, liest Datenbank, rsa_key und config.json. Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
+  rotate:
+    block: 5
+    before: Passwort im Passwort-Manager anlegen und mit restic key add ins Repository aufnehmen.
+    after: Sicherung laufen lassen und pruefen, dann den alten Schluessel mit restic key remove entfernen.
+    values:
+      - id: password
+        ask: Neues restic-Passwort vaultwarden
+        twice: true
+        to:
+          - seal: argocd/apps/tech/vaultwarden/values.yaml#resticBackup/encryptedPassword
+            secret: vaultwarden/vaultwarden-restic/password
 
 - id: n8n-restic-password
   service: n8n
@@ -975,6 +1596,17 @@
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten n8n-Sicherung (restic auf dem NAS-Volume). Wer es und das Volume hat, liest Datenbank, Credentials-Schluessel (config) und WhatsApp-Session. Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
+  rotate:
+    block: 5
+    before: Passwort im Passwort-Manager anlegen und mit restic key add ins Repository aufnehmen.
+    after: Sicherung laufen lassen und pruefen, dann den alten Schluessel mit restic key remove entfernen.
+    values:
+      - id: password
+        ask: Neues restic-Passwort n8n
+        twice: true
+        to:
+          - seal: argocd/apps/tech/n8n/values.yaml#resticBackup/encryptedPassword
+            secret: n8n/n8n-restic/password
 
 - id: uptime-kuma-restic-password
   service: uptime-kuma
@@ -990,6 +1622,17 @@
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten Uptime-Kuma-Sicherung (restic auf dem NAS-Volume). Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
+  rotate:
+    block: 5
+    before: Passwort im Passwort-Manager anlegen und mit restic key add ins Repository aufnehmen.
+    after: Sicherung laufen lassen und pruefen, dann den alten Schluessel mit restic key remove entfernen.
+    values:
+      - id: password
+        ask: Neues restic-Passwort uptime-kuma
+        twice: true
+        to:
+          - seal: argocd/apps/tech/uptime-kuma/values.yaml#resticBackup/encryptedPassword
+            secret: uptime-kuma/uptime-kuma-restic/password
 
 - id: zammad-restic-password
   service: zammad
@@ -1005,6 +1648,17 @@
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten Zammad-Sicherung (restic auf dem NAS-Volume). Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
+  rotate:
+    block: 5
+    before: Passwort im Passwort-Manager anlegen und mit restic key add ins Repository aufnehmen.
+    after: Sicherung laufen lassen und pruefen, dann den alten Schluessel mit restic key remove entfernen.
+    values:
+      - id: password
+        ask: Neues restic-Passwort zammad
+        twice: true
+        to:
+          - seal: argocd/apps/tech/zammad/values.yaml#resticBackup/encryptedPassword
+            secret: zammad/zammad-restic/password
 
 - id: n8n-github-status-schalter
   service: n8n
@@ -1020,6 +1674,16 @@
     overlap: true
   owner: peter
   blast_radius: "Fine-grained Token mit Actions: Read and write nur auf pkr-lab/website. Kann dort Workflows starten (Status-Hinweis, damit auch das Deployment nach netcup), sonst nichts."
+  rotate:
+    block: 3
+    before: Fine-grained Token nur pkr-lab/website, Actions read and write.
+    expiry: ask
+    values:
+      - id: token
+        ask: Neuer Token Status-Schalter
+        to:
+          - n8n: QZ8UkKhhVOr7IXax#value
+            fmt: Bearer {token}
 
 - id: n8n-github-release-docs
   service: n8n
@@ -1035,6 +1699,15 @@
     overlap: true
   owner: peter
   blast_radius: "Fine-grained Token nur auf pkr-lab/docs mit Contents und Pull requests: Read and write. Kann dort Branches, Dateien und Pull Requests anlegen und aendern."
+  rotate:
+    block: 3
+    before: Fine-grained Token nur pkr-lab/docs, Contents und Pull requests.
+    expiry: ask
+    values:
+      - id: token
+        ask: Neuer Token Release-Docs
+        to:
+          - n8n: 6qL8hcdBXaQ0NwLq#accessToken
 
 - id: n8n-public-api-key
   service: n8n
@@ -1050,6 +1723,16 @@
     overlap: true
   owner: peter
   blast_radius: "Schluessel der n8n Public API (Header X-N8N-API-KEY) ohne Ablaufdatum: voller Lese- und Schreibzugriff auf Workflows, Ausfuehrungen und Credentials der n8n-Instanz. Liegt nur im n8n-Credential n8n API (Watchdog), das der Workflow-Watchdog alle 5 Minuten nutzt; wird der Schluessel in n8n geloescht, scheitert der Watchdog mit 401 und veroeffentlicht abgeschaltete Workflows nicht mehr. Deployments per API nutzen eigene, befristete Schluessel, die nicht gespeichert werden."
+  rotate:
+    block: 6
+    before: In n8n unter Einstellungen, n8n API neuen Schluessel erzeugen.
+    after: Alle anderen API-Schluessel in n8n loeschen.
+    expiry: ask
+    values:
+      - id: key
+        ask: Neuer n8n-Public-API-Key
+        to:
+          - n8n: FU0nzpEgBYH0gyjs#value
 
 - id: ticket-gate-hmac-secret
   service: ticket-gate
@@ -1065,6 +1748,15 @@
     overlap: false
   owner: peter
   blast_radius: "Schluessel fuer Codes, Sessions und Verifikations-Token. Bei Rotation werden offene Sessions und Codes ungueltig."
+  rotate:
+    block: 2
+    after: Offene Sessions und Codes sind ungueltig.
+    values:
+      - id: key
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/ticket-gate/values.yaml#secrets/encryptedHmacSecret
+            secret: ticket-gate/ticket-gate-secrets/HMAC_SECRET
 
 - id: ticket-gate-smtp-password
   service: ticket-gate
@@ -1080,6 +1772,16 @@
     overlap: false
   owner: peter
   blast_radius: "Mailkonto info@pkr-service.de bei netcup (Versand der Bestaetigungscodes). Benutzername und Absender liegen im selben SealedSecret."
+  rotate:
+    block: 4
+    before: Passwort bei Netcup einmal aendern; derselbe Wert gilt fuer vaultwarden, ticket-gate und mattermost.
+    values:
+      - id: password
+        ask: Neues Passwort des Postfachs info@pkr-service.de
+        twice: true
+        to:
+          - seal: argocd/apps/tech/ticket-gate/values.yaml#secrets/encryptedSmtpPassword
+            secret: ticket-gate/ticket-gate-secrets/SMTP_PASSWORD
 
 - id: ticket-gate-zammad-token
   service: ticket-gate
@@ -1095,6 +1797,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zammad-API mit Agent-Rechten: kann Tickets anlegen und lesen."
+  rotate:
+    block: 4
+    before: In Zammad unter Profil, Token Access erzeugen.
+    values:
+      - id: token
+        ask: Neuer Zammad-Token ticket-gate
+        to:
+          - seal: argocd/apps/tech/ticket-gate/values.yaml#secrets/encryptedZammadToken
+            secret: ticket-gate/ticket-gate-secrets/ZAMMAD_TOKEN
 
 - id: mdm-postgres-passwords
   service: mdm
@@ -1111,6 +1822,36 @@
     overlap: false
   owner: peter
   blast_radius: "Datenbank-Passwoerter (Superuser, nanomdm, nanodep, mdmauto) der MDM-Postgres. Der Superuser liest alle Tabellen inklusive Push-Zertifikat-Schluessel, DEP-Token und DEP-Schluessel; mdmauto liest nur Geraete-IDs, Seriennummern und das Push-Zertifikat ohne Schluessel. Ein Wechsel erfordert ALTER ROLE in der Datenbank und neues Versiegeln."
+  rotate:
+    block: 5
+    before: Passwoerter im Passwort-Manager anlegen. Backup pruefen.
+    after: Direkt nach dem Sync je Rolle ALTER ROLE (\password) in der MDM-Postgres ausfuehren.
+    values:
+      - id: postgres
+        ask: Neues MDM-Postgres-Passwort postgres
+        twice: true
+        to:
+          - seal: argocd/apps/tech/mdm/values.yaml#secrets/main/encryptedData/postgres-password
+            secret: mdm/mdm-secrets/postgres-password
+      - id: nanomdm
+        ask: Neues MDM-Postgres-Passwort nanomdm
+        twice: true
+        to:
+          - seal: argocd/apps/tech/mdm/values.yaml#secrets/main/encryptedData/nanomdm-db-password
+            secret: mdm/mdm-secrets/nanomdm-db-password
+      - id: nanodep
+        ask: Neues MDM-Postgres-Passwort nanodep
+        twice: true
+        to:
+          - seal: argocd/apps/tech/mdm/values.yaml#secrets/main/encryptedData/nanodep-db-password
+            secret: mdm/mdm-secrets/nanodep-db-password
+      - id: mdmauto
+        ask: Neues MDM-Postgres-Passwort mdmauto
+        twice: true
+        to:
+          - seal: argocd/apps/tech/mdm/values.yaml#secrets/main/encryptedData/automation-db-password
+            secret: mdm/mdm-secrets/automation-db-password
+          - n8n: 1gknzS8DdNM2ni7s#password
 
 - id: mdm-api-keys
   service: mdm
@@ -1127,6 +1868,21 @@
     overlap: false
   owner: peter
   blast_radius: "Admin-API-Schluessel von NanoMDM und NanoDEP. Wer sie hat, kann alle iPads sperren, loeschen oder umkonfigurieren und das DEP-Konto ueber den Proxy ansprechen. Gleiche Werte in den n8n-Credentials MDM NanoMDM API und MDM NanoDEP API."
+  rotate:
+    block: 2
+    values:
+      - id: mdm
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/mdm/values.yaml#secrets/main/encryptedData/nanomdm-api-key
+            secret: mdm/mdm-secrets/nanomdm-api-key
+          - n8n: 1zaWURkWMSCTORkg#password
+      - id: dep
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/mdm/values.yaml#secrets/main/encryptedData/nanodep-api-key
+            secret: mdm/mdm-secrets/nanodep-api-key
+          - n8n: Bz9JdNQXsMvHMqjn#password
 
 - id: mdm-scep-challenge
   service: mdm
@@ -1143,6 +1899,15 @@
     overlap: false
   owner: peter
   blast_radius: "SCEP-Challenge, steht auch im Enrollment-Profil. Wer sie kennt, kann ein Geraetezertifikat der MDM-CA beziehen und ein fremdes Geraet beim MDM anmelden. Ein Wechsel erfordert ein neues Enrollment-Profil."
+  rotate:
+    block: 6
+    after: Enrollment-Profil neu erzeugen und versiegeln (02801_Mdm).
+    values:
+      - id: challenge
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/mdm/values.yaml#secrets/main/encryptedData/scep-challenge
+            secret: mdm/mdm-secrets/scep-challenge
 
 - id: mdm-webhook-token
   service: mdm
@@ -1159,6 +1924,15 @@
     overlap: false
   owner: peter
   blast_radius: "Geheimer Teil der Webhook-Pfade, mit denen NanoMDM und depsyncer n8n aufrufen. Wer ihn kennt und n8n erreicht, kann Geraete-Events vortaeuschen und damit Profil-Installationen anstossen."
+  rotate:
+    block: 2
+    after: Webhook-Pfade in den n8n-MDM-Workflows und bei NanoMDM auf den neuen Token umstellen (02801_Mdm).
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/tech/mdm/values.yaml#secrets/main/encryptedData/webhook-token
+            secret: mdm/mdm-secrets/webhook-token
 
 - id: mdm-restic-password
   service: mdm
@@ -1175,6 +1949,17 @@
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten MDM-Sicherung (restic auf dem NAS-Volume). Wer es und das Volume hat, liest beide Datenbanken inklusive Push-Zertifikat-Schluessel, DEP-Token und SCEP-CA-Schluessel. Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar. Zusaetzlich im Passwortmanager ablegen."
+  rotate:
+    block: 5
+    before: Passwort im Passwort-Manager anlegen und mit restic key add ins Repository aufnehmen.
+    after: Sicherung laufen lassen und pruefen, dann den alten Schluessel mit restic key remove entfernen.
+    values:
+      - id: password
+        ask: Neues restic-Passwort mdm
+        twice: true
+        to:
+          - seal: argocd/apps/tech/mdm/values.yaml#secrets/main/encryptedData/restic-password
+            secret: mdm/mdm-secrets/restic-password
 
 - id: mdm-scep-ca
   service: mdm
@@ -1191,6 +1976,8 @@
     overlap: false
   owner: peter
   blast_radius: "Schluessel und Zertifikat der SCEP-CA, die die Identitaet aller iPads gegenueber dem MDM ausstellt. Wer den Schluessel hat, kann beliebige Geraetezertifikate ausstellen. Eine neue CA bedeutet Neu-Enrollment aller iPads."
+  rotate:
+    skip: Gueltig bis 2046; ein Tausch erzwingt die Neueinschreibung aller Geraete.
 
 - id: mdm-apns-push-certificate
   service: mdm
@@ -1206,6 +1993,10 @@
     overlap: false
   owner: peter
   blast_radius: "APNs-Push-Zertifikat samt Schluessel fuer den MDM-Push. Wer es hat, kann Push-Benachrichtigungen an alle iPads senden. Laeuft nach einem Jahr ab; Verlaengerung ueber das n8n-Formular MDM Verlaengerung, mit Renew und derselben Apple Account."
+  rotate:
+    block: 6
+    after: Bei Apple erneuern (Renew, gleicher Apple Account) und ueber das n8n-Formular MDM Verlaengerung einspielen.
+    expiry: ask
 
 - id: mdm-dep-token
   service: mdm
@@ -1221,6 +2012,10 @@
     overlap: false
   owner: peter
   blast_radius: "DEP-Token und Schluesselpaar fuer Apple Business. Wer sie hat, kann Geraete des Kontos abfragen und Enrollment-Profile zuweisen. Laeuft nach einem Jahr ab; Verlaengerung ueber das n8n-Formular MDM Verlaengerung."
+  rotate:
+    block: 6
+    after: In Apple Business neuen Token laden und ueber das n8n-Formular MDM Verlaengerung einspielen.
+    expiry: ask
 
 - id: mattermost-db-password
   service: mattermost
@@ -1237,6 +2032,21 @@
     overlap: false
   owner: peter
   blast_radius: "Passwort des Postgres-Nutzers mattermost (eigene DB im mattermost-Namespace). Wer es hat, kann auf alle Mattermost-Nachrichten und -Dateien zugreifen. Gleicher Wert verschluesselt in capulus-ansible und als SealedSecret in diesem Repo."
+  rotate:
+    block: 5
+    before: Neues Passwort im Passwort-Manager anlegen (nur Buchstaben und Ziffern). Backup pruefen.
+    after: Direkt nach dem ArgoCD-Sync in der Datenbank \password mattermost mit demselben Wert setzen, dann die Pods neu starten.
+    values:
+      - id: password
+        ask: Neues Mattermost-DB-Passwort
+        twice: true
+        to:
+          - seal: argocd/apps/tech/mattermost/values.yaml#secrets/encryptedPostgresPassword
+            secret: mattermost/mattermost-secrets/postgresql-password
+          - seal: argocd/apps/tech/mattermost/values.yaml#secrets/encryptedDatasource
+            secret: mattermost/mattermost-secrets/datasource
+            fmt: postgres://mattermost:{password}@mattermost-postgresql:5432/mattermost?sslmode=disable&connect_timeout=10
+          - vault: group_vars/all.yml#mattermost_db_password
 
 - id: mattermost-restic-password
   service: mattermost
@@ -1252,6 +2062,17 @@
     overlap: false
   owner: peter
   blast_radius: "Repository-Passwort der verschluesselten Mattermost-Sicherung (restic auf dem NAS-Volume). Nicht routinemaessig wechseln: ein Wechsel macht alle bisherigen Snapshots unlesbar, ausser sie werden per restic key passwd umgeschluesselt. Zusaetzlich im Passwortmanager ablegen."
+  rotate:
+    block: 5
+    before: Passwort im Passwort-Manager anlegen und mit restic key add ins Repository aufnehmen.
+    after: Sicherung laufen lassen und pruefen, dann den alten Schluessel mit restic key remove entfernen.
+    values:
+      - id: password
+        ask: Neues restic-Passwort mattermost
+        twice: true
+        to:
+          - seal: argocd/apps/tech/mattermost/values.yaml#resticBackup/encryptedPassword
+            secret: mattermost/mattermost-restic/password
 
 - id: mattermost-smtp-password
   service: mattermost
@@ -1267,6 +2088,16 @@
     overlap: false
   owner: peter
   blast_radius: "Passwort des Postfachs info@pkr-service.de bei Netcup (SMTP fuer Mattermost-Benachrichtigungen). Wer es hat, kann ueber dieses Postfach Mails senden und empfangen. Rotation: Passwort bei Netcup aendern, danach scripts/seal-mattermost-smtp.sh ausfuehren."
+  rotate:
+    block: 4
+    before: Passwort bei Netcup einmal aendern; derselbe Wert gilt fuer vaultwarden, ticket-gate und mattermost.
+    values:
+      - id: password
+        ask: Neues Passwort des Postfachs info@pkr-service.de
+        twice: true
+        to:
+          - seal: argocd/apps/tech/mattermost/values.yaml#secrets/encryptedSmtpPassword
+            secret: mattermost/mattermost-secrets/smtp-password
 
 - id: mattermost-bot-token-release-watcher
   service: mattermost
@@ -1282,6 +2113,18 @@
     overlap: false
   owner: peter
   blast_radius: "Access-Token des Mattermost-Bots n8n-bot (gleicher Wert wie im n8n-Credential Mattermost Bot (News) und im GitHub-Repo-Secret MATTERMOST_BOT_TOKEN). Kann in allen Channels posten, in denen der Bot Mitglied ist, und lesen. Rotation: neues Token in Mattermost erzeugen, dann scripts/seal-release-watcher-mattermost-token.sh, das GitHub-Secret und das n8n-Credential aktualisieren."
+  rotate:
+    block: 4
+    before: In Mattermost neuen Token fuer n8n-bot erzeugen.
+    values:
+      - id: token
+        ask: Neuer Mattermost-Bot-Token
+        to:
+          - seal: argocd/apps/tech/github-release-watcher/values.yaml#mattermost/encryptedToken
+            secret: github-release-watcher/github-release-watcher-mattermost-token/token
+          - n8n: fu9GDp3BYYVp4L5i#value
+            fmt: Bearer {token}
+          - github: pkr-lab/capulus-core#MATTERMOST_BOT_TOKEN
 
 - id: plaudi-anthropic-api-key
   service: plaudi
@@ -1297,6 +2140,9 @@
     overlap: true
   owner: peter
   blast_radius: "Anthropic-API-Schluessel von Plaudi: wer ihn hat, verursacht Kosten auf dem Konto. Ausgabenlimit in der Anthropic-Konsole setzen."
+  rotate:
+    block: 4
+    after: 'Plaudi nutzt laut seal-plaudi.sh wahlweise das Claude-Abo. Falls ein API_KEY versiegelt ist: in der Anthropic-Konsole neu erzeugen und mit scripts/seal-plaudi.sh versiegeln, sonst alten Schluessel widerrufen.'
 
 - id: plaudi-mail-relay-token
   service: plaudi
@@ -1313,3 +2159,719 @@
     overlap: false
   owner: peter
   blast_radius: "Bearer-Token fuer POST /v1/mail von ticket-gate (MAIL_WEBHOOK_TOKEN in Plaudi, MAIL_RELAY_TOKEN in ticket-gate): wer es hat, kann ueber das Postfach info@pkr-service.de Mails an beliebige Adressen senden, begrenzt auf 60 pro Stunde und 10 je Empfaenger."
+  rotate:
+    block: 2
+    values:
+      - id: token
+        gen: hex32
+        to:
+          - seal: argocd/apps/prod/plaudi/values.yaml#secrets/encryptedData/MAIL_WEBHOOK_TOKEN
+            secret: plaudi/plaudi-secrets/MAIL_WEBHOOK_TOKEN
+          - seal: argocd/apps/tech/ticket-gate/values.yaml#secrets/encryptedRelayToken
+            secret: ticket-gate/ticket-gate-secrets/MAIL_RELAY_TOKEN
+
+- id: n8n-apple-apps-token
+  service: n8n
+  kind: api-token
+  stored_in:
+    - 'n8n-Credential: Apple Apps Token'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Zugriff auf die Apple-App-Verwaltung.
+  rotate:
+    block: 4
+    before: Token in Apple Business neu erzeugen.
+    expiry: ask
+    values:
+      - id: value
+        ask: Neuer Header-Wert Apple Apps Token (komplett)
+        to:
+          - n8n: mPEvCxKEsi7vlnqg#value
+
+- id: n8n-dlrg-formulare
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: DLRG Formulare'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Basic-Auth der DLRG-Formulare.
+  rotate:
+    block: 4
+    before: Neues Passwort im Passwort-Manager anlegen.
+    values:
+      - id: value
+        ask: Neues Passwort DLRG Formulare
+        to:
+          - n8n: MOQA3OjXFXukpZhB#password
+
+- id: n8n-instagram-token
+  service: n8n
+  kind: api-token
+  stored_in:
+    - 'n8n-Credential: Instagram Graph API (Seiten-Token)'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Kann als Instagram-Seite posten und Nachrichten lesen.
+  rotate:
+    block: 4
+    before: Seiten-Token in der Meta-Konsole neu erzeugen.
+    expiry: ask
+    values:
+      - id: value
+        ask: Neuer Header-Wert Instagram (Bearer ...)
+        to:
+          - n8n: PdhHKwl83xMy7BX8#value
+
+- id: n8n-mdm-formulare
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: MDM Formulare'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Zugang zu den MDM-Formularen.
+  rotate:
+    block: 4
+    before: Neues Passwort im Passwort-Manager anlegen.
+    values:
+      - id: value
+        ask: Neues Passwort MDM Formulare
+        to:
+          - n8n: rfawu3jHTASk44Vc#password
+
+- id: n8n-netcup-imap
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: Netcup Automation'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Liest und sendet ueber das Automations-Postfach.
+  rotate:
+    block: 4
+    before: Passwort bei Netcup aendern.
+    values:
+      - id: value
+        ask: Neues Passwort IMAP Netcup Automation
+        to:
+          - n8n: pWlRjzswA4IeR0IW#password
+
+- id: n8n-netcup-smtp
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: SMTP Netcup Automations'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Versendet ueber das Automations-Postfach.
+  rotate:
+    block: 4
+    before: Passwort bei Netcup aendern (vermutlich dasselbe Postfach wie n8n-netcup-imap).
+    values:
+      - id: value
+        ask: Neues Passwort SMTP Netcup Automations
+        to:
+          - n8n: gQZtSwFzQoNoRn3S#password
+
+- id: n8n-paperless-imap
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: Paperless EDV-Kretzer'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Liest das Paperless-Postfach.
+  rotate:
+    block: 4
+    before: Passwort beim Mailanbieter aendern.
+    values:
+      - id: value
+        ask: Neues Passwort Paperless-Postfach
+        to:
+          - n8n: Tek5djc2wVXRoXtQ#password
+
+- id: n8n-dlrg-rpa-imap
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: IMAP DLRG-RPA'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Liest das RPA-Postfach.
+  rotate:
+    block: 4
+    before: Passwort beim Mailanbieter aendern.
+    values:
+      - id: value
+        ask: Neues Passwort DLRG-RPA-Postfach
+        to:
+          - n8n: dkeLUJtJ69CXQbNK#password
+
+- id: n8n-dlrg-rpa-smtp
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: SMTP DLRG RPA'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Versendet ueber das RPA-Postfach.
+  rotate:
+    block: 4
+    before: Passwort beim Mailanbieter aendern.
+    values:
+      - id: value
+        ask: Neues Passwort DLRG-RPA-Postfach
+        to:
+          - n8n: tyQ1JMq248cwy8nD#password
+
+- id: n8n-ssh-infotafel
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: SSH Infotafel (Herunterfahren)'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: SSH-Zugang zur Infotafel.
+  rotate:
+    block: 6
+    after: Neues Schluesselpaar erzeugen, oeffentlichen Schluessel auf dem Ziel eintragen, privaten im n8n-Credential SSH Infotafel (Herunterfahren) ersetzen, alten Schluessel vom Ziel entfernen.
+
+- id: n8n-ssh-account
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: SSH Private Key account'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: SSH-Zugang zu Hosts aus n8n.
+  rotate:
+    block: 6
+    after: Neues Schluesselpaar erzeugen, oeffentlichen Schluessel auf dem Ziel eintragen, privaten im n8n-Credential SSH Private Key account ersetzen, alten Schluessel vom Ziel entfernen.
+
+- id: n8n-teams-webhook
+  service: n8n
+  kind: api-token
+  stored_in:
+    - 'n8n-Credential: Teams Webhook Chats'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Kann in Teams-Chats posten.
+  rotate:
+    block: 4
+    after: Webhook in Teams neu anlegen, URL im n8n-Credential Teams Webhook Chats ersetzen, alten Webhook loeschen.
+
+- id: n8n-xibo-oauth
+  service: n8n
+  kind: api-token
+  stored_in:
+    - 'n8n-Credential: Xibo CMS (OAuth2 Client Credentials)'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Steuert das Xibo-CMS.
+  rotate:
+    block: 4
+    before: Client-Secret in Xibo neu erzeugen.
+    values:
+      - id: value
+        ask: Neues Xibo-Client-Secret
+        to:
+          - n8n: 9adysjzRypuQCEi8#clientSecret
+
+- id: n8n-zammad-edv-password
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: Zammad EDV-Kretzer'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Zammad-Benutzer mit Agent-Rechten.
+  rotate:
+    block: 4
+    before: Passwort in Zammad aendern.
+    values:
+      - id: value
+        ask: Neues Zammad-Passwort EDV-Kretzer
+        to:
+          - n8n: phUAvB04RmbLalky#password
+
+- id: n8n-zammad-edv-token
+  service: n8n
+  kind: api-token
+  stored_in:
+    - 'n8n-Credential: Zammad EDV-Kretzer API-Token'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Zammad-API EDV-Kretzer.
+  rotate:
+    block: 4
+    before: Token in Zammad erzeugen.
+    values:
+      - id: value
+        ask: Neuer Header-Wert Zammad EDV-Kretzer (komplett)
+        to:
+          - n8n: mk0ELi3gIfKUePqd#value
+
+- id: n8n-zammad-emue-password
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credential: Zammad ticket.emue365'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Zammad-Benutzer ticket.emue365.
+  rotate:
+    block: 4
+    before: Passwort in Zammad aendern.
+    values:
+      - id: value
+        ask: Neues Zammad-Passwort ticket.emue365
+        to:
+          - n8n: 0M2CPfsvNq5Xdzfc#password
+
+- id: n8n-zammad-emue-token
+  service: n8n
+  kind: api-token
+  stored_in:
+    - 'n8n-Credential: Zammad ticket.emue365 API-Token'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Zammad-API ticket.emue365.
+  rotate:
+    block: 4
+    before: Token in Zammad erzeugen.
+    values:
+      - id: value
+        ask: Neuer Header-Wert Zammad ticket.emue365 (komplett)
+        to:
+          - n8n: DYSeqKzcJFVzUL04#value
+
+- id: n8n-zammad-reminder-token
+  service: n8n
+  kind: api-token
+  stored_in:
+    - 'n8n-Credential: Zammad Token Auth (Rotation-Reminder)'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Legt Zammad-Tickets an.
+  rotate:
+    block: 4
+    before: Token in Zammad erzeugen.
+    values:
+      - id: value
+        ask: Neuer Zammad-Token Rotation-Reminder
+        to:
+          - n8n: 23pvh9cviTn1V5QI#accessToken
+
+- id: n8n-webhook-pegel-andernach
+  service: n8n
+  kind: api-token
+  stored_in:
+    - 'n8n-Credential: Webhook pegel-andernach'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Kann den Webhook pegel-andernach ausloesen.
+  rotate:
+    block: 4
+    after: Neuen Token beim Aufrufer und im n8n-Credential Webhook pegel-andernach setzen.
+
+- id: n8n-unused-credentials
+  service: n8n
+  kind: password
+  stored_in:
+    - 'n8n-Credentials: aeltere ISC-API-Tokens ohne (neu), Unnamed credential, Header Auth account, zweite SSH Infotafel'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Unbenutzte Zugangsdaten.
+  rotate:
+    block: 6
+    after: 'In keinem aktiven Workflow benutzt: pruefen und in n8n loeschen.'
+
+- id: tailscale-ci-authkey
+  service: github
+  kind: auth-key
+  stored_in:
+    - 'GitHub Actions Secret: TAILSCALE_AUTHKEY (capulus-core)'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Kann Geraete ins Tailnet aufnehmen.
+  rotate:
+    block: 3
+    after: 'Pruefen, ob noch benutzt (Federated Identity ersetzt ihn). Wenn nicht: GitHub-Secret loeschen und Key widerrufen.'
+
+- id: website-netcup-ssh-key
+  service: website
+  kind: password
+  stored_in:
+    - 'GitHub Actions Secret: NETCUP_SSH_KEY (website)'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Deployment-Zugang zum Webspace.
+  rotate:
+    block: 3
+    after: Neues Schluesselpaar erzeugen, oeffentlichen Teil bei Netcup eintragen, gh secret set NETCUP_SSH_KEY -R pkr-lab/website, alten entfernen.
+
+- id: argocd-admin-password
+  service: argocd
+  kind: password
+  stored_in:
+    - 'Cluster: argocd/argocd-secret'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Volle Kontrolle ueber den Hub.
+  rotate:
+    block: 6
+    after: argocd account update-password, danach carplay-api-shutdown-code. ENTW-ArgoCD ebenso.
+
+- id: argocd-repo-credential
+  service: argocd
+  kind: api-token
+  stored_in:
+    - 'Cluster: argocd/repo-1924765079'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Repo-Zugang von ArgoCD.
+  rotate:
+    block: 3
+    after: Token neu erzeugen und in ArgoCD unter Repositories ersetzen.
+
+- id: argocd-cluster-prod-token
+  service: argocd
+  kind: api-token
+  stored_in:
+    - 'Cluster: argocd/cluster-prod'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Cluster-Admin in PROD.
+  rotate:
+    block: 6
+    after: ServiceAccount-Token neu ausstellen, siehe 0400a_BootstrapProd.
+
+- id: argocd-notifications-secret
+  service: argocd
+  kind: api-token
+  stored_in:
+    - 'Cluster: argocd/argocd-notifications-secret'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Benachrichtigungen von ArgoCD.
+  rotate:
+    block: 3
+    after: Inhalt pruefen; enthaltene Tokens neu erzeugen.
+
+- id: ghcr-pull-token
+  service: ghcr
+  kind: api-token
+  stored_in:
+    - 'Cluster: capulus-operator/ghcr-pull, carplay-api/ghcr-pull'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Liest private Images.
+  rotate:
+    block: 3
+    after: Neuen Token (read:packages) erzeugen und beide ghcr-pull-Secrets neu anlegen.
+
+- id: headlamp-oidc
+  service: headlamp
+  kind: password
+  stored_in:
+    - 'Cluster: headlamp/oidc'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: OIDC-Client von Headlamp.
+  rotate:
+    block: 6
+    after: Client-Secret beim Identity-Provider neu erzeugen und Secret ersetzen.
+
+- id: semaphore-bootstrap
+  service: semaphore
+  kind: password
+  stored_in:
+    - 'Cluster: semaphore/semaphore-bootstrap'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Semaphore-Admin und Schluessel.
+  rotate:
+    block: 6
+    after: Admin-Passwort in Semaphore aendern, Secret nachziehen (02103_Semaphore).
+
+- id: grafana-admin
+  service: monitoring
+  kind: password
+  stored_in:
+    - 'Cluster: monitoring/grafana-admin'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Grafana-Admin.
+  rotate:
+    block: 6
+    after: scripts/regenerate-grafana-admin.sh
+
+- id: paperless-secret-key
+  service: paperless-ngx
+  kind: encryption-key
+  stored_in:
+    - argocd/apps/prod/paperless-ngx/values.yaml
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Signiert Sitzungen. Steht derzeit woertlich im oeffentlichen Repo.
+  rotate:
+    block: 6
+    after: Als SealedSecret anlegen (Chart anpassen), neuen Wert erzeugen.
+
+- id: scanner-smb-password
+  service: capulus-ansible
+  kind: password
+  stored_in:
+    - capulus-ansible:group_vars/all.yml
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: SMB-Zugang des Scanners.
+  rotate:
+    block: 6
+    after: Passwort am Ziel aendern und scanner_smb_password mit ansible-vault encrypt_string ersetzen.
+
+- id: sudo-password-controlplane
+  service: capulus-ansible
+  kind: password
+  stored_in:
+    - capulus-ansible:host_vars/controlplane-1/vault.yml
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: sudo auf der Control-Plane.
+  rotate:
+    block: 6
+    after: passwd auf dem Host, vault_worker_0_become_password ersetzen. Zweite Sitzung offen halten.
+
+- id: sudo-password-worker-1
+  service: capulus-ansible
+  kind: password
+  stored_in:
+    - capulus-ansible:host_vars/worker-1/vault.yml
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: sudo auf worker-1.
+  rotate:
+    block: 6
+    after: passwd auf dem Host, vault_worker_1_become_password ersetzen.
+
+- id: homeserver-root-ca
+  service: cert-manager
+  kind: certificate
+  stored_in:
+    - 'Cluster: cert-manager/homeserver-ca-keypair'
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/06000_Sicherheit/06005_SecretsRotation.md
+    overlap: true
+  owner: peter
+  blast_radius: Stellt alle internen Zertifikate aus.
+  rotate:
+    skip: Nur neu ausstellen, wenn alle Geraete die neue CA bekommen; Entscheidung offen.
