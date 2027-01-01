@@ -236,3 +236,29 @@ test('Meldung erreicht Teams: Publish sendet dorthin nur bei eingeschaltetem mai
   assert.equal(werte.teamsChat, 'seminare');
   assert.equal(werte.mail, 'true');
 });
+
+test('alle drei AV309-Varianten zählen als dasselbe Modul, aus Text und aus Bild', async () => {
+  const [aufteilung] = await aufteilen([mail('Nachweis | 2027-CK01 | Erika Muster', 'peter.kretzer@dlrg.org', 'a.pdf')]);
+  const cfg = aufteilung.json.cfg;
+  const varianten = [
+    'Basismaßnahmen Erste Hilfe für Junior Retter (AV309 Modul 1)',
+    'Basismaßnahmen Erste Hilfe für DRSA Bronze (AV309 Modul 1 und 2)',
+    'Basismaßnahmen Erste Hilfe\nAV309 – DRSA Silber & Gold',
+    'AV309 – DRSA Bronze',
+  ];
+  const erkennen = async (text, bilder, titel, art) => {
+    const aktuell = { json: { cfg, art: bilder.length ? 'bild' : 'pdf', datei: 'Erika_Muster_Zertifikat.pdf', seminar: '2027-CK01' } };
+    const [anfrage] = await run('Anfrage bauen', { refs: { 'Aktuelle Datei': [aktuell], 'Bilder vorbereiten': [{ json: { bilder } }] }, input: [{ json: { text } }] });
+    const antwort = { message: { content: JSON.stringify({ art, titel, vorname: 'Erika', nachname: 'Muster', ausgestellt_am: '2026-12-15' }) } };
+    const [ergebnis] = await run('Auswerten', { refs: { 'Aktuelle Datei': [aktuell], 'Anfrage bauen': [anfrage] }, input: [{ json: antwort }] });
+    return [ergebnis.json.typ, ergebnis.json.modul];
+  };
+  const erwartet = ['dlrg_elearning', 'Basismaßnahmen Erste Hilfe'];
+  for (const titel of varianten) {
+    assert.deepEqual(await erkennen('Erika Muster hat am E-Learning-Kurs\n' + titel + '\nteilgenommen.', [], 'Theorie', 'erste_hilfe'), erwartet, titel);
+    for (const art of ['erste_hilfe', 'dlrg_elearning', 'sonstiges']) {
+      assert.deepEqual(await erkennen('', ['Ymls'], titel, art), erwartet, titel + ' als ' + art);
+    }
+  }
+  assert.deepEqual(await erkennen('', ['Ymls'], 'Erste-Hilfe-Ausbildung', 'erste_hilfe'), ['erste_hilfe', '']);
+});
