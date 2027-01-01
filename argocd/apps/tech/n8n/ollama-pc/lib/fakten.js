@@ -49,6 +49,10 @@ const ZERTIFIKATSATZ = 'Für die Teilnahme sind alle 11 Theorie-Zertifikate aus 
 const HALB_SIEBEN = /\b18[:.]30\b/;
 const TREFFPUNKTFRAGE = /treffpunkt|nachhol|nachzuholen|\bwo (genau|ist|sind|treffen|soll|muss|findet)/i;
 const HALLENBAD_ANSCHRIFT = 'Schillerring 9, 56626 Andernach';
+const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g;
+const BIC = /\b(BIC:? )([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/g;
+const MITGLIEDSBEITRAG = /mitgliedsbeitr|mitgliedschaft|mitglied(er)? werden|zahlungsbedingung|jahresbeitrag/i;
+const SUMME = /(gesamt|insgesamt|zusammen|summe)[^\n]*?\d+ ?(€|euro)/i;
 const TEAMADRESSE = 'ausbildung@andernach.dlrg.de';
 const TRAINING_WARTELISTE = /andernach\.warteliste@|kurse-und-sicherheit\/warteliste/i;
 
@@ -102,6 +106,7 @@ function ermittle(input) {
   return {
     uni,
     ausbilder: AUSBILDER.test(text),
+    beitrag: Boolean(input && input.profile === 'ausbildung') && MITGLIEDSBEITRAG.test(text) && !/kurs|lehrgang|seminar/i.test(text),
     hallenbad: Boolean(input && input.profile === 'ausbildung') && !training && HALB_SIEBEN.test(text) && TREFFPUNKTFRAGE.test(text),
     zertifikate: Boolean(input && input.profile === 'ausbildung') && ZERTIFIKATFRAGE.test(text) && (uni || ZERTIFIKATKURS.test(kurs)),
     wiedergegeben: WIEDERGEGEBEN.test(text),
@@ -146,6 +151,9 @@ function faktenBlock(f) {
   }
   if (f.hallenbad) {
     zeilen.push(`Der Treffpunkt um 18:30 Uhr ist am Hallenbad Andernach, ${HALLENBAD_ANSCHRIFT}. Nenne das Hallenbad mit dieser Anschrift und keinen anderen Ort.`);
+  }
+  if (f.beitrag) {
+    zeilen.push('Es geht um die Mitgliedschaft. Auch Zahlungsfragen dazu beantwortet die Seite https://andernach.dlrg.de/ortsgruppe/mitglied-werden/. Verlinke keine Teilnahmebedingungen, sie gelten nur für Kurse. Nenne Einzelbeträge, rechne nichts zusammen und nenne keine Summe. Der Verein zieht die Beiträge per Lastschrift ein: Nenne keine Bankverbindung und keine Überweisung.');
   }
   if (f.zertifikate) {
     zeilen.push('Es sind immer alle 11 Theorie-Zertifikate aus dem E-Learning nötig. Nennt die Person eine kleinere Zahl, etwa aus einer E-Mail, stelle klar, dass es 11 sind.');
@@ -255,12 +263,37 @@ function ergaenzeZertifikate(reply, f) {
   return f.zertifikate && !/\b(11|elf)\b/i.test(reply) ? `${reply.trimEnd()}\n\n${ZERTIFIKATSATZ}` : reply;
 }
 
+function ohneErfundenesKonto(reply, bekannt) {
+  const vorrat = bekannt.replace(/\s/g, '');
+  const ersetzt = reply
+    .replace(IBAN, (iban) => (vorrat.includes(iban.replace(/\s/g, '')) ? iban : '[BITTE PRÜFEN: IBAN]'))
+    .replace(BIC, (treffer, vorne, bic) => (vorrat.includes(bic) ? treffer : `${vorne}[BITTE PRÜFEN: BIC]`));
+  return { reply: ersetzt, geaendert: ersetzt !== reply };
+}
+
+function ohneSummen(reply, f) {
+  if (!f.beitrag) return reply;
+  return reply
+    .split('\n')
+    .map((zeile) =>
+      zeile
+        .replace(/ ?(x ?\d+ )?= ?\d+ ?(€|Euro)/gi, '')
+        .split(/(?<=[.!?:])\s+(?=[A-ZÄÖÜ])/)
+        .filter((satz) => !SUMME.test(satz))
+        .join(' '),
+    )
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
 function nachbearbeiten(reply, f, wissen, quelle = '') {
   const { reply: mitLink, ergaenzt } = ergaenzeLink(glaetteAnrede(mitUniLink(ohneTeamverweis(reply, f), f), f), f);
-  const belegt = ersetzeFristdatum(mitLink, f, quelle);
+  const konto = ohneErfundenesKonto(ohneSummen(mitLink, f), `${wissen || ''}\n${quelle}`);
+  const belegt = ersetzeFristdatum(konto.reply, f, quelle);
   const richtig = f.frist && f.frist.falsch ? belegt.reply.replace(f.frist.falsch, f.frist.ersatz) : belegt.reply;
   const fertig = pruefeTreffpunkt(ergaenzeAnschrift(ergaenzeZertifikate(ergaenzeFrist(richtig, f), f), f), f);
   const hinweise = pruefe(fertig, f, { ergaenzt, wissen });
+  if (konto.geaendert) hinweise.push('Bankverbindung stand nicht im Wissen und wurde entfernt, bitte prüfen');
   if (belegt.ersetzt) hinweise.push('Fristdatum stand weder in der Mail noch im Anmeldestand und wurde ersetzt, bitte prüfen');
   return hinweise.length ? `${hinweise.map((h) => `[INTERN: ${h}]`).join('\n')}\n\n${fertig}` : fertig;
 }
