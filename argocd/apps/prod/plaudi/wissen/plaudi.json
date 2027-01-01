@@ -1,0 +1,8 @@
+{
+  "profil": "dlrg",
+  "allgemein": "dlrg|andernach|ortsgruppe|verein|vorstand|ansprechpartner|hallenbad|wasserrettung|wachdienst|jugend|einsatz-team|\\bjet\\b",
+  "ausschliessen": ["alle/00_hinweise_fuer_die_ki.md"],
+  "themen": {
+    "psg/10_praevention_psg.md": "prävention|praevention|\\bpsg\\b|missbrauch|sexualisiert|gewalt|grenzverletz|mobbing|belästig|selbstverletz|suizid"
+  }
+}
