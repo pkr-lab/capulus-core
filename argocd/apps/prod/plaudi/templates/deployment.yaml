@@ -16,6 +16,7 @@ spec:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/wissen: {{ include (print $.Template.BasePath "/configmap-wissen.yaml") . | sha256sum }}
         checksum/secret: {{ toYaml .Values.secrets.encryptedData | sha256sum }}
       labels:
         {{- include "plaudi.selectorLabels" . | nindent 8 }}
@@ -68,6 +69,9 @@ spec:
               mountPath: /data
             - name: tmp
               mountPath: /tmp
+            - name: wissen
+              mountPath: /wissen
+              readOnly: true
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -75,6 +79,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: {{ .Values.tmpSizeLimit }}
+        - name: wissen
+          configMap:
+            name: {{ include "plaudi.fullname" . }}-wissen
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

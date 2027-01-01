@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/plaudi
-  tag: "sha-ca6f572"
+  tag: "sha-0a0845b"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
@@ -87,6 +87,7 @@ config:
   MAIL_TRANSPORT: webhook
   MAIL_WEBHOOK_URL: https://ticket-gate-tech.pkr-lab.de/v1/mail
   MAIL_FROM: Plaudi <info@pkr-service.de>
+  KNOWLEDGE_DIR: /wissen
   OLLAMA_URL: http://192.168.178.66:11435
   OLLAMA_MODEL: gemma3:27b-it-q8_0
   OLLAMA_NUM_CTX: "16384"
