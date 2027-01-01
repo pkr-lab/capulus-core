@@ -1,5 +1,4 @@
 import datetime
-import hashlib
 import json
 import os
 import re
@@ -28,10 +27,6 @@ def render(template, values):
         return values[match.group(1)]
 
     return FIELD.sub(pick, template)
-
-
-def digest(value):
-    return hashlib.sha256(value.encode()).hexdigest()
 
 
 def find_yaml_leaf(lines, path):

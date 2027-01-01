@@ -178,7 +178,7 @@ def prepare_entry(entry, dry_run):
     needs_all = {field for _, t in targets_of(entry, ("seal", "vault")) for field in lib.FIELD.findall(t.get("fmt", ""))}
     values = collect(entry, lambda v: has_repo_target(v) or v["id"] in needs_all)
     files = {}
-    hashes = {}
+    sources = {}
     for value, target in targets_of(entry, ("seal", "vault")):
         plain = lib.render(target.get("fmt", "{%s}" % value["id"]), values)
         if "htpasswd" in target:
@@ -187,9 +187,10 @@ def prepare_entry(entry, dry_run):
             file, _, path = target["seal"].partition("#")
             source = CORE / file
             text = files.get(source) or source.read_text(encoding="utf-8")
-            files[source] = lib.set_yaml_value(text, path, kubeseal(plain, file, target["secret"]))
+            sealed = kubeseal(plain, file, target["secret"])
+            files[source] = lib.set_yaml_value(text, path, sealed)
             if value.get("gen") and "fmt" not in target and "htpasswd" not in target:
-                hashes[value["id"]] = {"secret": target["secret"], "sha256": lib.digest(plain)}
+                sources[value["id"]] = {"secret": target["secret"], "cipher": sealed}
         else:
             file, _, name = target["vault"].partition("#")
             source = ANSIBLE / file
@@ -197,11 +198,11 @@ def prepare_entry(entry, dry_run):
             encrypted = vault_checked().encrypt(plain).decode()
             files[source] = lib.set_vault_value(text, name, encrypted)
             if value.get("gen"):
-                hashes.setdefault(value["id"], {"vault": target["vault"], "sha256": lib.digest(plain)})
+                sources.setdefault(value["id"], {"vault": target["vault"], "cipher": lib.get_vault_value(files[source], name)})
     for path, text in files.items():
         lib.write_atomic(path, text)
         print(f"  geschrieben: {path}")
-    return {"phase": "prepared", "hashes": hashes, "date": datetime.date.today().isoformat()}
+    return {"phase": "prepared", "sources": sources, "date": datetime.date.today().isoformat()}
 
 
 def n8n_token():
@@ -223,15 +224,24 @@ def n8n_update(credential, field, value):
         raise lib.RotationError(f"n8n {credential}: {exc}")
 
 
+def require_synced(secret, cipher):
+    namespace, name, key = secret.split("/")
+    sealed = json.loads(run(["kubectl", "-n", namespace, "get", "sealedsecret", name, "-o", "json"]))
+    conditions = sealed.get("status", {}).get("conditions", [])
+    current = sealed.get("status", {}).get("observedGeneration") == sealed["metadata"].get("generation")
+    synced = any(c.get("type") == "Synced" and c.get("status") == "True" for c in conditions)
+    if sealed["spec"]["encryptedData"].get(key) != cipher or not (current and synced):
+        raise lib.RotationError("im Cluster steht noch der alte Wert: erst PR mergen und ArgoCD-Sync abwarten")
+
+
 def deployed_value(source):
     if "secret" in source:
-        plain = cluster_value(source["secret"])
-    else:
-        file, _, name = source["vault"].partition("#")
-        plain = vault_checked().decrypt(lib.get_vault_value((ANSIBLE / file).read_text(), name)).decode()
-    if lib.digest(plain) != source["sha256"]:
-        raise lib.RotationError("im Ziel steht noch der alte Wert: erst PR mergen und ArgoCD-Sync abwarten")
-    return plain
+        require_synced(source["secret"], source["cipher"])
+        return cluster_value(source["secret"])
+    file, _, name = source["vault"].partition("#")
+    if lib.get_vault_value((ANSIBLE / file).read_text(), name) != source["cipher"]:
+        raise lib.RotationError(f"{name} in {file} ist nicht mehr der Wert aus 'prepare'")
+    return vault_checked().decrypt(source["cipher"]).decode()
 
 
 def activate_entry(entry, record, dry_run):
@@ -256,7 +266,7 @@ def activate_entry(entry, record, dry_run):
             return None
     values = {}
     for value in spec.get("values") or []:
-        source = (record or {}).get("hashes", {}).get(value["id"])
+        source = (record or {}).get("sources", {}).get(value["id"])
         used = [t for v, t in live if v["id"] == value["id"]]
         if not used:
             continue
