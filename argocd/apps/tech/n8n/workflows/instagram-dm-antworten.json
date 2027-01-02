@@ -389,7 +389,7 @@
     },
     {
       "parameters": {
-        "command": "=printf %s '{{ $('LLM-Eingabe bauen').item.json.payloadB64 }}' | base64 -d | node /opt/ollama-pc/cli.js chat"
+        "command": "=printf %s '{{ $('LLM-Eingabe bauen').item.json.payloadB64 }}' | base64 -d | OLLAMA_TASK=instagram-dm-antworten node /opt/ollama-pc/cli.js chat"
       },
       "id": "9807cd52-dea0-57ef-814c-50c0215b66e6",
       "name": "Ollama-Antwort erzeugen",

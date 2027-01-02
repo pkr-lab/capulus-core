@@ -252,7 +252,7 @@
         1136
       ],
       "parameters": {
-        "command": "=printf %s '{{ $('ISC-Stand einsetzen').item.json.payloadB64 }}' | base64 -d | OLLAMA_MANDANT=dlrg node /opt/ollama-pc/cli.js chat"
+        "command": "=printf %s '{{ $('ISC-Stand einsetzen').item.json.payloadB64 }}' | base64 -d | OLLAMA_TASK=zammad-tickets-verarbeiten OLLAMA_MANDANT=dlrg node /opt/ollama-pc/cli.js chat"
       }
     },
     {

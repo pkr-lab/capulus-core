@@ -814,7 +814,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://192.168.178.66:11434/api/chat",
+        "url": "http://192.168.178.66:11434/api/chat?task=releases-mail-mit-pr-texten",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ model: 'gemma3:27b-it-q8_0', stream: false, keep_alive: '5m', options: { num_ctx: 16384, temperature: 0.2 }, messages: $json.nachrichten }) }}",
@@ -856,7 +856,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://192.168.178.66:11434/api/chat",
+        "url": "http://192.168.178.66:11434/api/chat?task=releases-mail-mit-pr-texten",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ model: 'gemma3:27b-it-q8_0', stream: false, keep_alive: '5m', options: { num_ctx: 16384, temperature: 0.2 }, messages: $json.nachrichten }) }}",
