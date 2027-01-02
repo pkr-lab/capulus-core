@@ -66,11 +66,15 @@ function loadKnowledge(dir, profile, { exclude = [] } = {}) {
   return resolveProfiles(dir, profile).flatMap((name) => loadProfileDir(dir, name, exclude));
 }
 
+// eigenesThema: lädt nur bei Treffer und grenzt dann wie ein normales Thema ein, damit das Wissen nicht zusätzlich wächst.
 function selectByTopic(files, themen, text) {
-  if (!themen || !text) return files;
-  const nurBeiTreffer = (name) => Boolean(themen[name] && themen[name].nurBeiTreffer);
+  if (!themen) return files;
+  const eigenesThema = (name) => Boolean(themen[name] && themen[name].eigenesThema);
+  if (!text) return files.filter((file) => !eigenesThema(file.name));
+  const nurBeiTreffer = (name) => eigenesThema(name) || Boolean(themen[name] && themen[name].nurBeiTreffer);
   const matches = (name) => new RegExp(themen[name].muster || themen[name], 'i').test(text);
-  const eingegrenzt = files.some((file) => themen[file.name] && !nurBeiTreffer(file.name) && matches(file.name));
+  const grenztEin = (name) => eigenesThema(name) || !nurBeiTreffer(name);
+  const eingegrenzt = files.some((file) => themen[file.name] && grenztEin(file.name) && matches(file.name));
   return files.filter((file) => {
     if (!themen[file.name]) return true;
     if (nurBeiTreffer(file.name)) return matches(file.name);

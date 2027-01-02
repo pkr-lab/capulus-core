@@ -1,5 +1,13 @@
 {
   "dlrg": {
+    "alle/17_wasserrettung_mitmachen.md": {
+      "eigenesThema": true,
+      "muster": "wasserrett|wachdienst|einsatzdienst|einsatzkr[aä]ft|einsatzgrupp|einsatz-team|\\bjet\\b|einsatztauch|rettungstauch|tauchausbildung|tauchgruppe|str[öo]mungsrett|bootsf[üu]hrer|sanit[äa]tsausbildung"
+    },
+    "alle/18_anfragen_an_den_einsatzbereich.md": {
+      "eigenesThema": true,
+      "muster": "sanit[äa]tsdienst|sanit[äa]tswache|absicher(n|ung)|unfalldarstell|notfalldarstell|eisdicke|eisfl[äa]che|eisrett|eingebrochen"
+    },
     "ausbildung/02_schwimmausbildung_trainingszeiten.md": "training|hallenbad|uhrzeit|freischwimm|seepferdchen|mitglied|beitrag|schwimmkurs|mein (sohn|kind)|meine tochter",
     "ausbildung/03_crashkurs_rettungsschwimmen.md": "crash|rettungsschwimm|drsa|\\d{2}-ck\\d",
     "ausbildung/04_pruefungsinhalte_bronze_silber.md": "bronze|silber|prüfung|pruefung|drsa|rettungsschwimm|abzeichen|voraussetzung",

@@ -62,7 +62,12 @@ function loadPromptFiles(config, { profile, channel = 'email', input } = {}) {
   }
 
   const allFiles = loadKnowledge(config.knowledgeDir, profile, { exclude: instagram ? EMAIL_ONLY_KNOWLEDGE : [] });
-  const knowledgeFiles = instagram || !input ? allFiles : selectByTopic(allFiles, loadTopics(config), topicText(input));
+  const themen = loadTopics(config);
+  // Instagram und Aufrufe ohne Eingabe grenzen nicht ein, eigene Themen kommen aber auch dort nur bei Treffer dazu.
+  const ausgewaehlt = selectByTopic(allFiles, themen, input ? topicText(input) : '');
+  const eigene = new Set(ausgewaehlt.filter((file) => themen?.[file.name]?.eigenesThema).map((file) => file.name));
+  const knowledgeFiles =
+    instagram || !input ? allFiles.filter((file) => !themen?.[file.name]?.eigenesThema || eigene.has(file.name)) : ausgewaehlt;
   for (const file of knowledgeFiles) {
     if (file.ignoredLines > 0) {
       warnings.push(`Firmenwissen ${file.name}: ${file.ignoredLines} Zeile(n) mit ${PLACEHOLDER_MARKER}…] ignoriert`);

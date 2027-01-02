@@ -275,5 +275,7 @@ test('Themenauswahl: Dateien mit nurBeiTreffer nur bei passendem Thema, nie im R
 test('Themenauswahl: jede Themendatei steht in themen.json', () => {
   const themen = require('../knowledge-refs/themen.json').dlrg;
   const dateien = require('node:fs').readdirSync(require('node:path').join(__dirname, '..', 'knowledge', 'dlrg', 'ausbildung'));
-  assert.deepEqual(Object.keys(themen).sort(), dateien.map((d) => `ausbildung/${d}`).sort());
+  const eigene = Object.keys(themen).filter((name) => themen[name].eigenesThema);
+  assert.deepEqual(Object.keys(themen).filter((name) => !eigene.includes(name)).sort(), dateien.map((d) => `ausbildung/${d}`).sort());
+  for (const name of eigene) assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '..', 'knowledge', 'dlrg', name)), name);
 });
