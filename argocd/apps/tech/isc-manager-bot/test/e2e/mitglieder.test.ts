@@ -9,7 +9,8 @@ const persons = [
   sewobePerson(),
   sewobePerson({ id: 2, vorname: "Max", nachname: "Ausgetreten", nr: "1002011000002", active: false }),
 ];
-const liste: [string, string][] = [["Musterfrau", "Erika"], ["Ausgetreten", "Max"], ["Unbekannt", "Udo"]];
+persons.push(sewobePerson({ id: 3, vorname: "Erik Jan", nachname: "Beispiel", nr: "1002011000003" }));
+const liste: [string, string][] = [["Beispiel", "Erik"], ["Musterfrau", "Erika"], ["Ausgetreten", "Max"], ["Unbekannt", "Udo"]];
 
 let chromiumReady = true;
 before(async () => {
@@ -23,7 +24,8 @@ test("teilt die HiOrg-Liste in Mitglied, nicht mehr Mitglied und nicht gefunden"
     await withMocks({}, { persons }, { hiorgBaseUrl: hiorg.baseUrl, hiorgUsername: HIORG_USER, hiorgPassword: HIORG_PASS }, async ({ runner, sewobe }) => {
       const result = await runner.checkMembers();
       assert.equal(result.ok, true);
-      assert.equal(result.gesamt, 3);
+      assert.equal(result.gesamt, 4);
+      assert.deepEqual(result.abweichend, [{ nachname: "Beispiel", vorname: "Erik", sewobe: "Beispiel, Erik Jan", aktiv: true }]);
       assert.equal(result.mitglied, 1);
       assert.deepEqual(result.nichtMehr, [{ nachname: "Ausgetreten", vorname: "Max" }]);
       assert.deepEqual(result.nichtGefunden, [{ nachname: "Unbekannt", vorname: "Udo" }]);
