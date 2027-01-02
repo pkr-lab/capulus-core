@@ -3,10 +3,13 @@
 Abzeichen: Deutsches Rettungsschwimmabzeichen **Bronze (ab 12 Jahren)** und **Silber (ab 14 Jahren)**, an einem Wochenende. Wird u. a. für Lehrkräfte, Erzieher*innen, Polizei, Sportstudium und Bäderberufe verlangt. Bei einer Auffrischung müssen alle Prüfungsinhalte erneut abgelegt bzw. nachgewiesen werden.
 
 ## Voraussetzungen (werden zu Kursbeginn geprüft, nicht im Kurs lernbar)
+- **Mindestalter:** Bronze 12 Jahre, Silber 14 Jahre
 - Sicheres Schwimmen in Brust- und Rückenlage ohne Armtätigkeit (nötig zum Abschleppen), Kraul nur für Silber
 - Tieftauchen ohne Brille: 2–3 m (Bronze) bzw. 3–5 m (Silber)
 - Streckentauchen: 15 m (Bronze) bzw. 25 m (Silber)
 - Körperliche Fitness
+- **Prüfung Bronze:** 200 m Schwimmen in 10 min, 100 m Kleiderschwimmen in 4 min, Sprünge aus ca. 1 m
+- **Prüfung Silber:** 400 m Schwimmen in 15 min, 300 m Kleiderschwimmen in 12 min, Sprung aus 3 m
 
 ## Pflichtnachweise
 Alle spätestens **7 Tage vor Kursbeginn (Samstag bis 12 Uhr)** über den persönlichen Upload-Link hochladen (`06_uploads_und_nachweise.md`), sonst keine Teilnahme. Der Link kommt etwa 3 Wochen vor dem Kurs per E-Mail.
