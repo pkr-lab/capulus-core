@@ -18,6 +18,9 @@ done
 
 sealed="$(kubectl create secret generic plaudi-wissen-intern --namespace plaudi "${files[@]}" --dry-run=client -o yaml |
   kubeseal --cert "$prod_cert" --format yaml)"
+
+# Plaudi liest das Wissen nur beim Start: ArgoCD muss das Secret entschlüsselt haben, bevor der Pod neu startet.
+sealed="$(sed '0,/^metadata:$/s//metadata:\n  annotations:\n    argocd.argoproj.io\/sync-wave: "-1"/' <<<"$sealed")"
 printf '%s\n' "$sealed" > "$target"
 
 echo "versiegelt: ${#files[@]} Dateien in ${target#"$repo_root"/}"
