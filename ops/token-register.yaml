@@ -704,6 +704,21 @@
   owner: peter
   blast_radius: "Base32-Secret des zweiten Faktors fuer den SEWOBE-Benutzer: erzeugt gueltige Anmeldecodes. Zusammen mit dem SEWOBE-Passwort voller Zugang zu SEWOBE."
 
+- id: isc-manager-bot-hiorg-login
+  service: isc-manager-bot
+  kind: password
+  stored_in:
+    - argocd/apps/tech/isc-manager-bot/values.yaml
+  issued: "2027-01-02"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/02000_Tech/02100_Isc/02103_IscManagerBot/index.md#secrets-anlegen-und-versiegeln
+    overlap: true
+  owner: peter
+  blast_radius: "Zugang zum HiOrg-Server-Benutzer der Organisation pela: liest Personendaten der Mitgliederliste."
+
 - id: isc-manager-bot-api-token
   service: isc-manager-bot
   kind: api-token

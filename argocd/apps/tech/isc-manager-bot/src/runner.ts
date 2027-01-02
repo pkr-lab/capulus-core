@@ -20,6 +20,7 @@ import { scrubMessage } from "./text.js";
 import { TotpSource } from "./totp.js";
 import type { ParsedNewMembers, ParsedNewPersons, ParsedSync } from "./validation.js";
 import { sewobeLogin, sewobeLogoutQuietly } from "./sewobe/session.js";
+import { hiorgLogin, hiorgLogoutQuietly, hiorgMitglieder, type HiorgPerson } from "./hiorg/liste.js";
 import { readPerson } from "./sewobe/person.js";
 import { searchHits, searchTerm, sameName, selectByNumber, selectHit, type Hit } from "./sewobe/search.js";
 import { iscEnsureGliederung, iscLogin, iscLogoutQuietly } from "./isc/session.js";
@@ -120,13 +121,29 @@ export type NewPersonsResult = {
   durationMs: number;
 };
 
+export type MemberCheckResult = {
+  ok: boolean;
+  gesamt: number;
+  mitglied: number;
+  nichtMehr: HiorgPerson[];
+  nichtGefunden: HiorgPerson[];
+  nichtGeprueft: HiorgPerson[];
+  errorCode?: ErrorCode;
+  step?: string;
+  error?: string;
+  details?: string[];
+  durationMs: number;
+};
+
 export type SyncApi = {
+  checkMembers(): Promise<MemberCheckResult>;
   sync(request: ParsedSync): Promise<SyncResult>;
   newMembers(request: ParsedNewMembers): Promise<NewMembersResult>;
   newPersons(request: ParsedNewPersons): Promise<NewPersonsResult>;
 };
 
 const MAX_PROBES = 40;
+const MAX_FEHLER_IN_FOLGE = 3;
 const CLOSE_TIMEOUT_MS = 10_000;
 
 type Sessions = {
@@ -218,6 +235,66 @@ export class SyncRunner {
       probes: members.probes,
       durationMs,
     };
+  }
+
+  async checkMembers(): Promise<MemberCheckResult> {
+    const started = Date.now();
+    const state = { step: "start" };
+    const found: Omit<MemberCheckResult, "ok" | "durationMs"> = { gesamt: 0, mitglied: 0, nichtMehr: [], nichtGefunden: [], nichtGeprueft: [] };
+    const lauf = await imBrowser(
+      {
+        ...this.optionen(this.cfg.pruefungTimeoutMs),
+        abmelden: async ({ page }) => {
+          await withDeadline(hiorgLogoutQuietly(page, this.cfg.hiorgBaseUrl), 15_000).catch(() => undefined);
+          await this.abmelden(undefined, page);
+        },
+      },
+      (sitzung) => this.pruefeMitglieder(sitzung.page, state, found),
+    );
+    const durationMs = Date.now() - started;
+    if (!lauf.ok) {
+      const info = this.describeError(lauf.fehler, state.step);
+      this.log.error("Mitgliederprüfung fehlgeschlagen", { errorCode: info.code, step: info.step, durationMs });
+      return { ok: false, ...found, errorCode: info.code, step: info.step, error: info.message, ...(info.details.length > 0 ? { details: info.details } : {}), durationMs };
+    }
+    this.log.info("Mitglieder geprüft", {
+      count: found.gesamt,
+      memberCount: found.mitglied,
+      leftCount: found.nichtMehr.length,
+      unknownCount: found.nichtGefunden.length,
+      failedCount: found.nichtGeprueft.length,
+      durationMs,
+    });
+    return { ok: true, ...found, durationMs };
+  }
+
+  private async pruefeMitglieder(page: Page, state: { step: string }, found: Omit<MemberCheckResult, "ok" | "durationMs">): Promise<void> {
+    const cfg = this.cfg;
+    state.step = "hiorg-login";
+    await hiorgLogin(page, cfg);
+    state.step = "hiorg-liste";
+    const persons = await hiorgMitglieder(page, cfg);
+    found.gesamt = persons.length;
+    await withDeadline(hiorgLogoutQuietly(page, cfg.hiorgBaseUrl), 15_000).catch(() => undefined);
+    state.step = "sewobe-login";
+    await sewobeLogin(page, cfg, this.totp);
+    state.step = "sewobe-search";
+    let fehlerInFolge = 0;
+    for (const person of persons) {
+      const { vorname, nachname } = person;
+      try {
+        const hits = await searchTerm(page, cfg, `${vorname} ${nachname}`.replace(/\s+/g, " "), cfg.searchSettleMs, `${nachname}, ${vorname}`);
+        const exact = hits.filter((hit) => sameName(hit, vorname, nachname));
+        if (exact.length === 0) found.nichtGefunden.push(person);
+        else if (exact.some((hit) => hit.active)) found.mitglied += 1;
+        else found.nichtMehr.push(person);
+        fehlerInFolge = 0;
+      } catch (error) {
+        found.nichtGeprueft.push(person);
+        fehlerInFolge += 1;
+        if (fehlerInFolge >= MAX_FEHLER_IN_FOLGE) throw error;
+      }
+    }
   }
 
   async newPersons(request: ParsedNewPersons): Promise<NewPersonsResult> {

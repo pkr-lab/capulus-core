@@ -21,6 +21,7 @@ export function createServer({ cfg, runner, logger = defaultLogger, browserReady
     browserReady,
     routes: {
       ...pruefRoute(pruefung),
+      "POST /mitglieder/pruefen": async () => runner.checkMembers(),
       "POST /sync": async ({ body }) => runner.sync(validateSyncRequest(body)),
       "POST /members/new": async ({ body }) => runner.newMembers(validateNewMembersRequest(body)),
       "POST /personen/anlegen": async ({ body }) => runner.newPersons(validateNewPersonsRequest(body)),

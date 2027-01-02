@@ -26,6 +26,11 @@ export type Config = {
   numberFrom: number;
   numberTo: number;
   screenshotBeiFehler?: boolean;
+  hiorgBaseUrl: string;
+  hiorgOv: string;
+  hiorgUsername?: string | undefined;
+  hiorgPassword?: string | undefined;
+  pruefungTimeoutMs: number;
 };
 
 const DEFAULTS = {
@@ -33,6 +38,9 @@ const DEFAULTS = {
   iscBaseUrl: "https://dlrg.net",
   sewobeBaseUrl: "https://mv.dlrg.net",
   gliederungEdv: "1002011",
+  hiorgBaseUrl: "https://www.hiorg-server.de",
+  hiorgOv: "pela",
+  pruefungTimeoutMs: 3_600_000,
   mitgliedschaftGliederung: "Ortsgruppe Andernach e.V.",
   mitgliedschaftSuchbegriff: "Andernach",
   stepTimeoutMs: 30_000,
@@ -98,5 +106,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     numberFrom: intFromEnv(env, "NUMBER_FROM", DEFAULTS.numberFrom, 1),
     numberTo: intFromEnv(env, "NUMBER_TO", DEFAULTS.numberTo, 1),
     screenshotBeiFehler: boolFromEnv(env, "SCREENSHOT_BEI_FEHLER", false),
+    hiorgBaseUrl: baseUrl(env, "HIORG_BASE_URL", DEFAULTS.hiorgBaseUrl, "ALLOW_HTTP_HIORG"),
+    hiorgOv: env.HIORG_OV?.trim() || DEFAULTS.hiorgOv,
+    hiorgUsername: env.HIORG_USERNAME || undefined,
+    hiorgPassword: env.HIORG_PASSWORD || undefined,
+    pruefungTimeoutMs: intFromEnv(env, "PRUEFUNG_TIMEOUT_MS", DEFAULTS.pruefungTimeoutMs, 10_000),
   };
 }
