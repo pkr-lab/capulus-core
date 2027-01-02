@@ -961,6 +961,30 @@
         to:
           - github: pkr-lab/capulus-core#PROMOTE_TOKEN
 
+- id: github-pat-plaudi-rollout
+  service: github
+  kind: api-token
+  stored_in:
+    - "GitHub Actions Secret: PROMOTE_TOKEN"
+  issued: null
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: manual
+    runbook: pkr-lab-docs:capulus/capulus-core/01000_Prod/01300_Assistenz/01301_Plaudi/index.md
+    overlap: true
+  owner: peter
+  blast_radius: "Secret im Repo pkr-lab/chatbot. Kann in capulus-core Branches pushen und PRs mergen, ein Merge rollt auf TECH und PROD aus."
+  rotate:
+    block: 3
+    before: 'https://github.com/settings/personal-access-tokens (capulus-core: Contents, PRs, Actions lesen)'
+    expiry: ask
+    values:
+      - id: token
+        ask: Neuer PROMOTE_TOKEN fuer pkr-lab/chatbot
+        to:
+          - github: pkr-lab/chatbot#PROMOTE_TOKEN
+
 - id: github-pat-renovate
   service: github
   kind: api-token
