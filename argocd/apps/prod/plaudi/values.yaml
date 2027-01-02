@@ -88,6 +88,7 @@ config:
   MAIL_WEBHOOK_URL: https://ticket-gate-tech.pkr-lab.de/v1/mail
   MAIL_FROM: Plaudi <info@pkr-service.de>
   KNOWLEDGE_DIR: /wissen
+  DOCS_ARCHIVE_URL: https://codeload.github.com/pkr-lab/docs/tar.gz/refs/heads/main
   OLLAMA_URL: http://192.168.178.66:11435
   OLLAMA_MODEL: gemma3:12b-it-qat
   OLLAMA_NUM_CTX: "16384"
