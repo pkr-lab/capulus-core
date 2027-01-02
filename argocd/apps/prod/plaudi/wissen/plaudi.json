@@ -1,6 +1,11 @@
 {
   "profil": "dlrg",
   "allgemein": "dlrg|andernach|ortsgruppe|verein|vorstand|ansprechpartner|hallenbad|wasserrettung|wachdienst|jugend|einsatz-team|einsatz(dienst|kr[aä]ft)|\\bjet\\b",
+  "befehle": {
+    "dlrg": ["alle/", "ausbildung/", "psg/"],
+    "ausbildung": ["ausbildung/"],
+    "einsatz": ["intern/", "einsatz/"]
+  },
   "ausschliessen": [
     "alle/00_hinweise_fuer_die_ki.md",
     "alle/17_wasserrettung_mitmachen.md",
