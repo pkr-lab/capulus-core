@@ -89,7 +89,7 @@ config:
   MAIL_FROM: Plaudi <info@pkr-service.de>
   KNOWLEDGE_DIR: /wissen
   OLLAMA_URL: http://192.168.178.66:11435
-  OLLAMA_MODEL: gemma3:27b-it-q8_0
+  OLLAMA_MODEL: gemma3:12b-it-qat
   OLLAMA_NUM_CTX: "16384"
   OLLAMA_KEEP_ALIVE: 4m
   OLLAMA_WAKE_URL: http://192.168.178.94:9103/wake
