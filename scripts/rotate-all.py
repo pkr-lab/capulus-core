@@ -28,8 +28,11 @@ CA = CORE / "pki" / "homeserver-root-ca.pem"
 CACHE = {}
 
 
-def run(args, stdin=None, pass_fds=()):
-    result = subprocess.run(args, input=stdin, capture_output=True, text=True, pass_fds=pass_fds)
+def run(args, stdin=None):
+    try:
+        result = subprocess.run(args, input=stdin, capture_output=True, text=True)
+    except OSError as exc:
+        raise lib.RotationError(f"{args[0]}: {exc.strerror}")
     if result.returncode != 0:
         raise lib.RotationError(f"{' '.join(args[:3])}: {result.stderr.strip()}")
     return result.stdout
@@ -39,15 +42,17 @@ def confirm(question):
     return input(f"{question} [j/N] ").strip().lower() == "j"
 
 
-def hidden(prompt, twice=False):
-    if prompt in CACHE:
-        return CACHE[prompt]
+def hidden(prompt, twice=False, key=None):
+    key = key or prompt
+    if key in CACHE:
+        print(f"  {prompt}: Eingabe von vorhin uebernommen")
+        return CACHE[key]
     value = getpass.getpass(f"{prompt}: ")
     if not value:
         raise lib.RotationError("leere Eingabe")
     if twice and getpass.getpass(f"{prompt} (wiederholen): ") != value:
         raise lib.RotationError("Eingaben stimmen nicht ueberein")
-    CACHE[prompt] = value
+    CACHE[key] = value
     return value
 
 
@@ -66,8 +71,11 @@ def save_state(state):
 
 
 def vault_lib(password):
-    from ansible.constants import DEFAULT_VAULT_ID_MATCH
-    from ansible.parsing.vault import VaultLib, VaultSecret
+    try:
+        from ansible.constants import DEFAULT_VAULT_ID_MATCH
+        from ansible.parsing.vault import VaultLib, VaultSecret
+    except ImportError:
+        raise lib.RotationError("Python-Modul ansible nicht gefunden")
 
     return VaultLib([(DEFAULT_VAULT_ID_MATCH, VaultSecret(password.encode()))])
 
@@ -135,6 +143,8 @@ def preflight(entries, phase):
                 repos.add(ANSIBLE)
             if kind == "github":
                 needed.add("gh")
+        if phase == "activate" and lib.reads_cluster(entry):
+            needed.add("kubectl")
     for tool in needed:
         if not shutil.which(tool):
             raise lib.RotationError(f"{tool} nicht gefunden")
@@ -152,7 +162,8 @@ def collect(entry, wanted):
         if value.get("gen"):
             values[value["id"]] = lib.GENERATORS[value["gen"]]()
         else:
-            values[value["id"]] = hidden(value["ask"], value.get("twice", False))
+            key = value.get("shared") or f"{entry['id']}.{value['id']}"
+            values[value["id"]] = hidden(value["ask"], value.get("twice", False), key)
     return values
 
 
@@ -275,7 +286,7 @@ def activate_entry(entry, record, dry_run):
         else:
             if has_repo_target(value):
                 print(f"  {value['id']}: denselben Wert wie bei 'prepare' eingeben")
-            values.update(collect({"rotate": {"values": [value]}}, lambda _: True))
+            values.update(collect({"id": entry["id"], "rotate": {"values": [value]}}, lambda _: True))
     for value, target in live:
         plain = lib.render(target.get("fmt", "{%s}" % value["id"]), values)
         if lib.parse_target(target) == "n8n":

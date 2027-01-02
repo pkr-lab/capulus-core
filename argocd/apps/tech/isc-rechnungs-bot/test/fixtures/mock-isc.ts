@@ -18,6 +18,7 @@ export type MockTeilnehmer = {
   zugeordnet?: string;
   gebuehrVerschwindet?: boolean;
   statusFehler?: boolean;
+  ohneFormular?: boolean;
 };
 
 export type MockSeminar = {
@@ -197,7 +198,7 @@ ${fuellen ? `setTimeout(function () { document.getElementById('tn-body').innerHT
     if (anmNr) {
       const t = finde(anmNr);
       if (!t) return senden(404, "nicht gefunden");
-      const seite = teilnehmerSeite(t, seminar.gebuehren);
+      const seite = t.ohneFormular ? layout(`<main><div id="tnTabFinanzen"></div></main>`) : teilnehmerSeite(t, seminar.gebuehren);
       if (t.gebuehrVerschwindet) t.ohneGebuehr = true;
       return senden(200, seite);
     }

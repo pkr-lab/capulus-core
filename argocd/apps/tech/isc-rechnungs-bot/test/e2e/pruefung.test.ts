@@ -33,3 +33,21 @@ test("Prüfung: liest alle Seminarseiten und schreibt nichts", { timeout: RUN_TI
     await mock.close();
   }
 });
+
+test("Prüfung: Finanzseite nur bei einem Teilnehmer ohne Rechnung", { timeout: RUN_TIMEOUT }, async (t) => {
+  if (!chromiumReady) return t.skip("Chromium nicht verfügbar");
+  const bezahlt = { vorname: "Fertig", rechnung: true, verwalter: true, bezahlt: true, ohneFormular: true };
+  const mock = await startMockIsc([
+    { id: "1", start: `${JAHR + 1}-03-01`, teilnehmer: [bezahlt] },
+    { id: "2", start: `${JAHR + 1}-04-01`, teilnehmer: [bezahlt, { vorname: "Neu" }] },
+  ]);
+  try {
+    const cfg = testConfig(mock.baseUrl);
+    const ergebnis = await iscPruefung(cfg, launchChromium, new RunLock(cfg.lockWaitMs), silent);
+    assert.equal(ergebnis.ok, true, JSON.stringify(ergebnis));
+    assert.equal(ergebnis.schritte.find((schritt) => schritt.name === "teilnehmerfinanzen")?.status, "ok", JSON.stringify(ergebnis));
+    assert.deepEqual(mock.schreibaufrufe, []);
+  } finally {
+    await mock.close();
+  }
+});

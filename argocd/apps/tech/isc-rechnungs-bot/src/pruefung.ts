@@ -8,8 +8,11 @@ import {
   type RunLock,
 } from "./basis.js";
 import type { Config } from "./config.js";
+import { brauchtGebuehr } from "./domain.js";
 import { ladeGebuehren, ladeIscRegeln, ladeSeminarListe, ladeSeminarStand, ladeZahlungsziel } from "./isc/lesen.js";
 import { istLesend } from "./nurlesen.js";
+
+const SEMINARE_MAX = 10;
 
 export function iscPruefung(cfg: Config, launch: BrowserLauncher, lock: RunLock, log: Logger): Promise<PruefErgebnis> {
   let seminare: Array<{ id: string; anmeldungen: number }> = [];
@@ -26,10 +29,14 @@ export function iscPruefung(cfg: Config, launch: BrowserLauncher, lock: RunLock,
     {
       name: "teilnehmerliste",
       pruefe: async (page) => {
-        const seminar = seminare.find((s) => s.anmeldungen > 0);
-        if (!seminar) return { uebersprungen: "kein Seminar mit Anmeldungen" };
-        const stand = await ladeSeminarStand(page, cfg, seminar.id);
-        ziel = { seminarId: seminar.id, anmNr: stand.teilnehmer[0]?.anmNr };
+        const mitAnmeldungen = seminare.filter((s) => s.anmeldungen > 0).slice(0, SEMINARE_MAX);
+        if (mitAnmeldungen.length === 0) return { uebersprungen: "kein Seminar mit Anmeldungen" };
+        for (const seminar of mitAnmeldungen) {
+          const stand = await ladeSeminarStand(page, cfg, seminar.id);
+          const person = stand.kostenfrei ? undefined : stand.teilnehmer.find(brauchtGebuehr);
+          ziel = { seminarId: seminar.id, anmNr: person?.anmNr };
+          if (person) break;
+        }
       },
     },
     {
@@ -49,7 +56,7 @@ export function iscPruefung(cfg: Config, launch: BrowserLauncher, lock: RunLock,
     {
       name: "teilnehmerfinanzen",
       pruefe: async (page) => {
-        if (!ziel?.anmNr) return { uebersprungen: "kein Teilnehmer gefunden" };
+        if (!ziel?.anmNr) return { uebersprungen: "kein Teilnehmer ohne Rechnung gefunden" };
         await ladeGebuehren(page, cfg, ziel.seminarId, ziel.anmNr);
       },
     },

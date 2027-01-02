@@ -28,7 +28,7 @@ Anschrift: DLRG OG Andernach e.V., Balthasar-Neumann-Strasse 5, 56648 Saffig, Te
 | WhatsApp-Kanal | https://whatsapp.com/channel/0029VbDbnqA8F2pCINGsId0N |
 | Instagram | https://www.instagram.com/dlrg_andernach/ |
 
-Zu Stornierung und „Was passiert, wenn ich nicht komme“ bei **Kursen** immer die Teilnahmebedingungen verlinken. Stornofristen und Stornobeträge aus den Rücktrittsbedingungen (`12_absage_krankheit_umbuchung.md`) darfst du nennen, ebenso die Kursgebühren aus der Tabelle unten. Die Teilnahmebedingungen gelten nur für Kurse, nicht für das reguläre Schwimmtraining. Fragen zu Mitgliedschaft und Mitgliedsbeiträgen (auch fürs reguläre Training): nur die Seite „Mitglied werden“ verlinken, nie Beträge nennen. Nächster Termin: nicht erfinden, `[BITTE ERGÄNZEN: nächster Kurstermin]` oder auf die Website verweisen.
+Zu Stornierung und „Was passiert, wenn ich nicht komme“ bei **Kursen** immer die Teilnahmebedingungen verlinken. Stornofristen und Stornobeträge aus den Rücktrittsbedingungen (`12_absage_krankheit_umbuchung.md`) darfst du nennen, ebenso die Kursgebühren aus der Tabelle unten. Die Teilnahmebedingungen gelten nur für Kurse, nicht für das reguläre Schwimmtraining. Fragen zu Mitgliedschaft und Mitgliedsbeiträgen (auch fürs reguläre Training): Seite „Mitglied werden“ verlinken, Beträge nur aus dem Wissen, nie eine Bankverbindung. Nächster Termin: nicht erfinden, `[BITTE ERGÄNZEN: nächster Kurstermin]` oder auf die Website verweisen.
 
 ## Kurstermine, Plätze und Gebühren
 Nur aus dem Block „Aktuelle Kurse laut Website“ nennen. Fehlt er oder die Angabe, auf https://andernach.dlrg.de/kurse-und-sicherheit/anmeldung/ verweisen.

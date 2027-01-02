@@ -7,7 +7,7 @@ const path = require('path');
 const { loadConfig } = require('../lib/config');
 const { passendeVorlagen } = require('../lib/run');
 
-test('Alle Wissensdateien zusammen mit den Prompts lassen Platz für Mail, Kursdaten und Verlauf', () => {
+const freiePlaetze = (mitBeispielen, mitEigenenThemen) => {
   const config = loadConfig({ OLLAMA_URL: 'http://localhost:11434' });
   const dateien = (ordner) =>
     fs.readdirSync(ordner, { withFileTypes: true }).flatMap((e) => {
@@ -15,13 +15,24 @@ test('Alle Wissensdateien zusammen mit den Prompts lassen Platz für Mail, Kursd
       return e.isDirectory() ? dateien(ziel) : [ziel];
     });
   const root = path.join(__dirname, '..');
+  const themen = require('../knowledge-refs/themen.json').dlrg;
+  const wissen = path.join(root, 'knowledge', 'dlrg');
   const texte = [
-    ...dateien(path.join(root, 'knowledge', 'dlrg')),
+    ...dateien(wissen).filter((f) => mitEigenenThemen || !themen[path.relative(wissen, f)]?.eigenesThema),
     path.join(root, 'prompts', 'dlrg', 'email_system.md'),
-    path.join(root, 'prompts', 'dlrg', 'email_examples.md'),
+    ...(mitBeispielen ? [path.join(root, 'prompts', 'dlrg', 'email_examples.md')] : []),
   ];
   const tokens = Math.ceil(texte.reduce((summe, f) => summe + fs.readFileSync(f, 'utf8').length, 0) / config.charsPerToken);
-  const platz = config.numCtx - config.responseReserveTokens - tokens;
+  return config.numCtx - config.responseReserveTokens - tokens;
+};
+
+test('Alle Wissensdateien zusammen mit den Prompts lassen Platz für Mail, Kursdaten und Verlauf', () => {
+  const platz = freiePlaetze(true, false);
+  assert.ok(platz >= 500, `nur noch ${platz} Token frei: Wissen kürzen oder num_ctx erhöhen`);
+});
+
+test('Treffen alle Stichwörter zugleich, reicht der Platz ohne die Beispiel-Antworten', () => {
+  const platz = freiePlaetze(false, true);
   assert.ok(platz >= 500, `nur noch ${platz} Token frei: Wissen kürzen oder num_ctx erhöhen`);
 });
 

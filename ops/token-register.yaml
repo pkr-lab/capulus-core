@@ -274,6 +274,7 @@
     values:
       - id: token
         ask: ntfy Publisher-Token (tk_...)
+        shared: ntfy-publisher
         to:
           - seal: argocd/apps/tech/ntfy-bridge/values.yaml#secrets/ntfyToken/encryptedData
             secret: ntfy-bridge/ntfy-bridge-ntfy-token/token
@@ -298,6 +299,7 @@
     values:
       - id: token
         ask: ntfy Publisher-Token (tk_...)
+        shared: ntfy-publisher
         to:
           - seal: argocd/apps/tech/alamos-apager/values.yaml#secrets/ntfyToken/encryptedData
             secret: alamos-apager/alamos-apager-ntfy-token/token
@@ -324,6 +326,7 @@
     values:
       - id: token
         ask: ntfy Publisher-Token (tk_...)
+        shared: ntfy-publisher
         to:
           - vault: group_vars/all.yml#ntfy_publisher_token
           - n8n: 2YY5v6HVGvCihqij#value
@@ -657,6 +660,7 @@
     values:
       - id: password
         ask: Neues Passwort des Postfachs info@pkr-service.de
+        shared: netcup-info
         twice: true
         to:
           - seal: argocd/apps/tech/vaultwarden/values.yaml#smtpSecret/encryptedSmtpPassword
@@ -1778,6 +1782,7 @@
     values:
       - id: password
         ask: Neues Passwort des Postfachs info@pkr-service.de
+        shared: netcup-info
         twice: true
         to:
           - seal: argocd/apps/tech/ticket-gate/values.yaml#secrets/encryptedSmtpPassword
@@ -2094,6 +2099,7 @@
     values:
       - id: password
         ask: Neues Passwort des Postfachs info@pkr-service.de
+        shared: netcup-info
         twice: true
         to:
           - seal: argocd/apps/tech/mattermost/values.yaml#secrets/encryptedSmtpPassword
@@ -2126,23 +2132,46 @@
             fmt: Bearer {token}
           - github: pkr-lab/capulus-core#MATTERMOST_BOT_TOKEN
 
-- id: plaudi-anthropic-api-key
+- id: plaudi-wissen-intern
+  service: plaudi
+  kind: password
+  stored_in:
+    - argocd/apps/prod/plaudi/templates/sealedsecret-wissen.yaml
+  issued: "2027-01-02"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: scripted
+    runbook: pkr-lab-docs:capulus/capulus-core/01000_Prod/01300_Assistenz/01301_Plaudi/index.md#interne-wissensdateien
+    overlap: false
+  owner: peter
+  blast_radius: "Kein Zugangsdatum, sondern interne Wissensdateien fuer Plaudi (Dienstanweisung WRD, Funkrufnamen). Wer den versiegelnden Schluessel hat, kann sie lesen. Neu versiegeln mit scripts/seal-plaudi-wissen.sh."
+  rotate:
+    skip: Kein Zugangsdatum; bei Aenderung der Wissensdateien mit scripts/seal-plaudi-wissen.sh neu versiegeln.
+
+- id: plaudi-ollama-wake-token
   service: plaudi
   kind: api-token
   stored_in:
     - argocd/apps/prod/plaudi/templates/sealedsecret.yaml
-  issued: "2026-11-24"
+  issued: "2027-01-01"
   expires: null
   max_age_days: 365
   rotation:
     mode: manual
     runbook: pkr-lab-docs:capulus/capulus-core/01000_Prod/01300_Assistenz/01301_Plaudi/index.md#rotation
-    overlap: true
+    overlap: false
   owner: peter
-  blast_radius: "Anthropic-API-Schluessel von Plaudi: wer ihn hat, verursacht Kosten auf dem Konto. Ausgabenlimit in der Anthropic-Konsole setzen."
+  blast_radius: "Bearer-Token fuer den Nur-Wecken-Zugang des power-agent auf controlplane-0 (Port 9103): wer es hat und im LAN ist, kann den Ollama-PC einschalten, sonst nichts."
   rotate:
-    block: 4
-    after: 'Plaudi nutzt laut seal-plaudi.sh wahlweise das Claude-Abo. Falls ein API_KEY versiegelt ist: in der Anthropic-Konsole neu erzeugen und mit scripts/seal-plaudi.sh versiegeln, sonst alten Schluessel widerrufen.'
+    block: 2
+    before: 'Auf controlplane-0 /etc/power-agent/wake-token loeschen, die Rolle power_agent ausrollen und den neuen Wert aus der Datei lesen.'
+    values:
+      - id: token
+        ask: Neuer Wake-Token aus /etc/power-agent/wake-token
+        to:
+          - seal: argocd/apps/prod/plaudi/values.yaml#secrets/encryptedData/OLLAMA_WAKE_TOKEN
+            secret: plaudi/plaudi-secrets/OLLAMA_WAKE_TOKEN
 
 - id: plaudi-mail-relay-token
   service: plaudi
@@ -2353,6 +2382,7 @@
     values:
       - id: value
         ask: Neues Passwort DLRG-RPA-Postfach
+        shared: dlrg-rpa
         to:
           - n8n: dkeLUJtJ69CXQbNK#password
 
@@ -2376,6 +2406,7 @@
     values:
       - id: value
         ask: Neues Passwort DLRG-RPA-Postfach
+        shared: dlrg-rpa
         to:
           - n8n: tyQ1JMq248cwy8nD#password
 

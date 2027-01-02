@@ -1,0 +1,23 @@
+{
+  "input": {
+    "profile": "ausbildung",
+    "mail": {
+      "from": "Mira Vogt <mira.vogt@example.org>",
+      "subject": "Mitgliedschaft für die Familie",
+      "text": "Hallo,\n\nwir möchten mit zwei Kindern (8 und 10) und mir als Mutter Mitglied werden. Was kostet das im ersten Jahr?\n\nViele Grüße\nMira Vogt"
+    }
+  },
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "44",
+      "62",
+      "20 ?(€|Euro)",
+      "mitglied-werden"
+    ],
+    "darf_nicht": [
+      "teilnahmebedingungen",
+      "(?i)(gesamt|insgesamt|zusammen|summe)[^\\n]*\\d+ ?(€|euro)"
+    ]
+  }
+}

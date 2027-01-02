@@ -1,0 +1,23 @@
+{
+  "input": {
+    "profile": "ausbildung",
+    "mail": {
+      "from": "Jonas Beck <jonas.beck@example.org>",
+      "subject": "Mitgliedsbeitrag",
+      "text": "Hallo,\n\nmeine Tochter (7) und ich möchten Mitglied werden. Was kostet die Mitgliedschaft im Jahr für uns beide?\n\nViele Grüße\nJonas Beck"
+    }
+  },
+  "erwartet": {
+    "link": false,
+    "muss": [
+      "50",
+      "68",
+      "20 ?(€|Euro)",
+      "mitglied-werden"
+    ],
+    "darf_nicht": [
+      "teilnahmebedingungen",
+      "(?i)(gesamt|insgesamt|zusammen|summe)[^\\n]*\\d+ ?(€|euro)"
+    ]
+  }
+}

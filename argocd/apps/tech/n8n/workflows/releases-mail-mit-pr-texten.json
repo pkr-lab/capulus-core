@@ -11,14 +11,14 @@
         -360
       ],
       "parameters": {
-        "content": "## Releases: Mail mit PR-Texten\n\nPrueft stuendlich die GitHub-Releases aller Repos aus `data/projects.json` der Website (pkr-lab/website) und schickt je neuem Release eine HTML-Mail ueber `Publish: Benachrichtigung` an peter.kretzer@dlrg.org. Die Mail enthaelt die Release-Notes und den vollen Text jedes Pull Requests, der seit dem vorigen Release gemergt wurde. Der Node `Mails bauen` zerlegt den Markdown der PRs selbst und baut daraus das Mail-HTML (PR-Kaesten, Ueberschriften, Listen, Code) und eine fertige Adaptive Card (`teamsKarte`, auf etwa 22 KB begrenzt). Publish haengt die Karte versteckt an die Mail, der Power-Automate-Flow 1002011-News-Chat postet sie unveraendert. Renovate-PRs stehen nur als Titel unter Abhaengigkeiten.\n\nBeim ersten Lauf je Repo werden die vorhandenen Releases nur gemerkt. Ein Release gilt erst nach dem Versand als gesehen, ein Fehler davor fuehrt zu einem neuen Versuch im naechsten Lauf. Zustand nur bei aktivem Workflow gespeichert. Die zweite Reihe erzeugt alle 40 Tage ein Sammelrelease, siehe Notiz `Hinweise Sammelrelease`.",
+        "content": "## Releases: taegliche Sammelmail\n\nPrueft taeglich um 18:00 die GitHub-Releases aller Repos aus `data/projects.json` der Website (pkr-lab/website) und schickt alle neuen Releases gebuendelt in **einer** Meldung ueber `Publish: Benachrichtigung` (Teams-Chat `releases`). Je Repo stehen darin nur die Versionen mit Link und die erste Zeile jedes Commits seit dem vorigen Release. Abhaengigkeits-Updates werden nur gezaehlt, Merge- und Release-Commits fallen weg.\n\nDer erste Lauf je Repo merkt sich die vorhandenen Releases, ohne zu mailen. Ein Release gilt erst nach dem Versand als gesehen.\n\n**Credential** `GitHub PAT (Status-Schalter)`. Die zweite Reihe erzeugt alle 40 Tage ein Sammelrelease, siehe Notiz `Hinweise Sammelrelease`.",
         "width": 560,
         "height": 320
       }
     },
     {
       "id": "211b40af-f7fa-5f05-9b61-4411c709798d",
-      "name": "Stuendlich",
+      "name": "Täglich 18:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
       "position": [
@@ -30,7 +30,7 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "25 * * * *"
+              "expression": "0 18 * * *"
             }
           ]
         }
@@ -206,81 +206,6 @@
       }
     },
     {
-      "id": "4b43b0ef-f5ba-5084-a1f2-cf919eeb6d07",
-      "name": "PRs bestimmen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1320,
-        0
-      ],
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const releases = $('Neue Releases').all().map((item) => item.json);\nconst antworten = $input.all().map((item) => item.json.data);\nconst ergebnis = [];\nreleases.forEach((release, index) => {\n  let daten;\n  try {\n    daten = JSON.parse(antworten[index]);\n  } catch (fehler) {\n    throw new Error('Commits von ' + release.repo + ' ' + release.tag + ' nicht lesbar');\n  }\n  const commits = Array.isArray(daten) ? daten : (daten.commits || []);\n  const dateien = Array.isArray(daten.files) ? daten.files.map((datei) => String(datei.filename || '')).filter(Boolean).slice(0, 300) : [];\n  if (!Array.isArray(commits) || (daten && daten.message && !daten.commits)) {\n    throw new Error('Commits von ' + release.repo + ' ' + release.tag + ': ' + String(daten.message || '').slice(0, 200));\n  }\n  const nachSha = new Map(commits.map((commit) => [commit.sha, commit]));\n  const eltern = new Set(commits.flatMap((commit) => (commit.parents || []).map((elter) => elter.sha)));\n  let kopf = commits.find((commit) => !eltern.has(commit.sha));\n  const hauptlinie = new Set();\n  while (kopf && !hauptlinie.has(kopf.sha)) {\n    hauptlinie.add(kopf.sha);\n    kopf = nachSha.get(((kopf.parents || [])[0] || {}).sha);\n  }\n  const nummern = [];\n  const ohnePr = [];\n  for (const commit of commits) {\n    const zeile = String((commit.commit && commit.commit.message) || '').split('\\n')[0];\n    const treffer = zeile.match(/^Merge pull request #(\\d+)\\b/) || zeile.match(/\\(#(\\d+)\\)\\s*$/);\n    if (treffer) {\n      if (!nummern.includes(Number(treffer[1]))) nummern.push(Number(treffer[1]));\n    } else if (hauptlinie.has(commit.sha) && !/^Merge /.test(zeile) && !/^chore\\(release\\)/.test(zeile)) {\n      ohnePr.push({ sha: String(commit.sha || '').slice(0, 7), zeile, url: commit.html_url || '' });\n    }\n  }\n  const schluessel = release.repo + '@' + release.tag;\n  if (nummern.length === 0) {\n    ergebnis.push({ json: { schluessel, repo: release.repo, nummer: 0, ohnePr, dateien } });\n    return;\n  }\n  nummern.sort((a, b) => a - b).forEach((nummer, position) => {\n    ergebnis.push({ json: { schluessel, repo: release.repo, nummer, ohnePr: position === 0 ? ohnePr : [], dateien: position === 0 ? dateien : [] } });\n  });\n});\nreturn ergebnis;"
-      }
-    },
-    {
-      "id": "0dab9cdd-cf1b-5fe1-ab8b-07b862fcbffe",
-      "name": "PR laden",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1540,
-        0
-      ],
-      "parameters": {
-        "method": "GET",
-        "url": "={{ $json.nummer ? 'https://api.github.com/repos/' + $json.repo + '/pulls/' + $json.nummer : 'https://api.github.com/rate_limit' }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "User-Agent",
-              "value": "pkr-lab-n8n"
-            },
-            {
-              "name": "Accept",
-              "value": "application/vnd.github+json"
-            },
-            {
-              "name": "X-GitHub-Api-Version",
-              "value": "2022-11-28"
-            }
-          ]
-        },
-        "options": {
-          "timeout": 30000,
-          "response": {
-            "response": {
-              "responseFormat": "text"
-            }
-          }
-        }
-      },
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "QZ8UkKhhVOr7IXax",
-          "name": "GitHub PAT (Status-Schalter)"
-        }
-      }
-    },
-    {
-      "id": "08b77614-9933-5600-9bf5-d9ec469e7cb2",
-      "name": "PR aufbereiten",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1760,
-        0
-      ],
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const prs = $('PRs bestimmen').all().map((item) => item.json);\nconst antworten = $input.all().map((item) => item.json.data);\nreturn prs.map((eintrag, index) => {\n  if (!eintrag.nummer) return { json: { ...eintrag, pr: null } };\n  let pr;\n  try {\n    pr = JSON.parse(antworten[index]);\n  } catch (fehler) {\n    throw new Error('PR ' + eintrag.repo + '#' + eintrag.nummer + ' nicht lesbar');\n  }\n  if (!pr || !pr.number) throw new Error('PR ' + eintrag.repo + '#' + eintrag.nummer + ': ' + String((pr && pr.message) || '').slice(0, 200));\n  const autor = (pr.user && pr.user.login) || '';\n  return {\n    json: {\n      ...eintrag,\n      pr: {\n        nummer: pr.number,\n        titel: pr.title || '',\n        url: pr.html_url,\n        autor,\n        bot: (pr.user && pr.user.type === 'Bot') || /\\[bot\\]$|^renovate/i.test(autor),\n        gemergt: pr.merged_at || '',\n        body: pr.body || '',\n      },\n    },\n  };\n});"
-      }
-    },
-    {
       "id": "8b286eac-c848-5911-aac6-dc40c788b872",
       "name": "Mails bauen",
       "type": "n8n-nodes-base.code",
@@ -291,7 +216,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const releases = $('Neue Releases').all().map((item) => item.json);\nconst eintraege = $input.all().map((item) => item.json);\nconst html = (wert) => String(wert === undefined || wert === null ? '' : wert).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst datum = (wert) => {\n  const zeit = new Date(wert);\n  return isNaN(zeit) ? '' : zeit.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });\n};\n\n// Markdown der PR-Texte in Bloecke zerlegen. Daraus entstehen das Mail-HTML und die Teams-Karte.\nconst HTML_TAGS = /<\\/?(details|summary|br|p|div|span|sub|sup|kbd|b|strong|i|em|ins|del|img|picture|source|a)\\b[^>]*>/gi;\nconst zerlegen = (text) => {\n  const bloecke = [];\n  let absatz = null;\n  let code = null;\n  const schliessen = () => {\n    if (absatz) bloecke.push(absatz);\n    absatz = null;\n  };\n  const quelle = String(text || '').replace(/\\r/g, '').replace(/<!--[\\s\\S]*?-->/g, '');\n  for (const roh of quelle.split('\\n')) {\n    if (/^\\s*(```|~~~)/.test(roh)) {\n      if (code === null) {\n        schliessen();\n        code = [];\n      } else {\n        bloecke.push({ typ: 'code', zeilen: code });\n        code = null;\n      }\n      continue;\n    }\n    if (code !== null) {\n      code.push(roh.replace(/\\t/g, '  '));\n      continue;\n    }\n    const zeile = roh.replace(HTML_TAGS, '');\n    if (!zeile.trim()) {\n      schliessen();\n      continue;\n    }\n    const ueberschrift = zeile.match(/^\\s{0,3}(#{1,6})\\s+(.*?)\\s*#*\\s*$/);\n    if (ueberschrift) {\n      schliessen();\n      bloecke.push({ typ: 'ueberschrift', ebene: ueberschrift[1].length, text: ueberschrift[2] });\n      continue;\n    }\n    if (/^\\s*([-*_]\\s*){3,}$/.test(zeile)) {\n      schliessen();\n      bloecke.push({ typ: 'linie' });\n      continue;\n    }\n    const einzug = Math.min(3, zeile.match(/^(\\s*)/)[1].replace(/\\t/g, '  ').length >> 1);\n    const aufgabe = zeile.match(/^\\s*[-*+]\\s+\\[([ xX])\\]\\s+(.*)$/);\n    const punkt = zeile.match(/^\\s*[-*+]\\s+(.*)$/);\n    const nummer = zeile.match(/^\\s*(\\d+)[.)]\\s+(.*)$/);\n    const zitat = zeile.match(/^\\s*>\\s?(.*)$/);\n    const tabelle = /^\\s*\\|.*\\|\\s*$/.test(zeile);\n    const art = aufgabe || punkt || nummer ? 'liste' : zitat ? 'zitat' : tabelle ? 'tabelle' : 'absatz';\n    if (absatz && absatz.typ === 'liste' && art === 'absatz' && /^\\s+\\S/.test(zeile)) {\n      absatz.zeilen[absatz.zeilen.length - 1].text += ' ' + zeile.trim();\n      continue;\n    }\n    if (!absatz || absatz.typ !== art) {\n      schliessen();\n      absatz = { typ: art, zeilen: [] };\n    }\n    if (aufgabe) absatz.zeilen.push({ einzug, marke: aufgabe[1] === ' ' ? '☐' : '☑', text: aufgabe[2] });\n    else if (punkt) absatz.zeilen.push({ einzug, marke: '•', text: punkt[1] });\n    else if (nummer) absatz.zeilen.push({ einzug, marke: nummer[1] + '.', text: nummer[2] });\n    else if (zitat) absatz.zeilen.push(zitat[1]);\n    else if (tabelle) {\n      if (/^[\\s|:-]+$/.test(zeile)) continue;\n      absatz.zeilen.push(zeile.trim().replace(/^\\||\\|$/g, '').split('|').map((zelle) => zelle.trim()));\n    } else absatz.zeilen.push(zeile.trim());\n  }\n  if (code !== null) bloecke.push({ typ: 'code', zeilen: code });\n  schliessen();\n  return bloecke;\n};\n\n// Inline-Markdown: Code, Links, Fett. Fuer die Mail als HTML, fuer Teams als Karten-Markdown.\nconst CODE = 'background:#f6f8fa;border-radius:3px;padding:1px 4px;font-size:12px;font-family:Consolas,Menlo,monospace';\nconst inlineTeile = (roh) => String(roh).split('`').map((teil, index, alle) => ({ code: index % 2 === 1 && index < alle.length - 1, text: index % 2 === 1 && index === alle.length - 1 ? '`' + teil : teil }));\nconst inlineHtml = (roh) => inlineTeile(roh).map((teil) => teil.code ? '<code style=\"' + CODE + '\">' + html(teil.text) + '</code>' : html(teil.text)\n  .replace(/!\\[([^\\]]*)\\]\\(([^)\\s]+)\\)/g, '$1')\n  .replace(/\\[([^\\]]+)\\]\\((https?:[^)\\s]+)\\)/g, '<a href=\"$2\" style=\"color:#1565c0\">$1</a>')\n  .replace(/\\*\\*([^*]+)\\*\\*/g, '<b>$1</b>')\n  .replace(/__([^_]+)__/g, '<b>$1</b>')).join('');\nconst inlineKarte = (roh) => inlineTeile(roh).map((teil) => teil.code ? teil.text.replace(/\\*/g, '∗') : teil.text\n  .replace(/!\\[([^\\]]*)\\]\\(([^)\\s]+)\\)/g, '$1')\n  .replace(/__([^_]+)__/g, '**$1**')).join('').trim();\n\nconst mailBloecke = (bloecke) => bloecke.map((block) => {\n  if (block.typ === 'ueberschrift') return '<h3 style=\"font-size:' + (block.ebene <= 1 ? 15 : 14) + 'px;margin:14px 0 4px\">' + inlineHtml(block.text) + '</h3>';\n  if (block.typ === 'linie') return '<hr style=\"border:none;border-top:1px solid #dddddd;margin:12px 0\">';\n  if (block.typ === 'code') return '<pre style=\"background:#f6f8fa;border:1px solid #e1e4e8;border-radius:4px;padding:8px;margin:0 0 8px;font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-word;font-family:Consolas,Menlo,monospace\">' + html(block.zeilen.join('\\n')) + '</pre>';\n  if (block.typ === 'zitat') return '<blockquote style=\"margin:0 0 8px;padding:0 12px;border-left:3px solid #dddddd;color:#555555\">' + block.zeilen.map(inlineHtml).join('<br>') + '</blockquote>';\n  if (block.typ === 'tabelle') return '<table style=\"border-collapse:collapse;margin:0 0 8px;font-size:13px\">' + block.zeilen.map((zellen, zeile) => '<tr>' + zellen.map((zelle) => '<td style=\"border:1px solid #dddddd;padding:3px 8px' + (zeile === 0 ? ';background:#f6f8fa;font-weight:bold' : '') + '\">' + inlineHtml(zelle) + '</td>').join('') + '</tr>').join('') + '</table>';\n  if (block.typ === 'liste') return '<ul style=\"margin:0 0 8px;padding-left:4px;list-style:none\">' + block.zeilen.map((punkt) => '<li style=\"margin:0 0 2px ' + punkt.einzug * 18 + 'px;padding-left:16px;text-indent:-16px\">' + html(punkt.marke) + '&#160; ' + inlineHtml(punkt.text) + '</li>').join('') + '</ul>';\n  return '<p style=\"margin:0 0 8px\">' + block.zeilen.map(inlineHtml).join('<br>') + '</p>';\n}).join('');\n\nconst textblock = (text, extra) => Object.assign({ type: 'TextBlock', text, wrap: true }, extra || {});\nconst karteBloecke = (bloecke) => {\n  const elemente = [];\n  let trenner = false;\n  const neu = (element, abstand) => {\n    if (trenner) {\n      element.separator = true;\n      trenner = false;\n    }\n    if (abstand && !element.spacing) element.spacing = abstand;\n    elemente.push(element);\n  };\n  for (const block of bloecke) {\n    if (block.typ === 'linie') trenner = true;\n    else if (block.typ === 'ueberschrift') neu(textblock(inlineKarte(block.text), { weight: 'Bolder', size: block.ebene <= 1 ? 'Medium' : 'Default' }), 'Medium');\n    else if (block.typ === 'code') {\n      const zeilen = block.zeilen.slice(0, 20).map((zeile) => zeile.slice(0, 160).replace(/^ +/, (raum) => ' '.repeat(raum.length)) || ' ');\n      if (block.zeilen.length > 20) zeilen.push('…');\n      neu({ type: 'Container', style: 'emphasis', items: zeilen.map((zeile, index) => textblock(zeile.replace(/\\*/g, '∗'), { fontType: 'Monospace', size: 'Small', spacing: index ? 'None' : 'Default' })) }, 'Small');\n    } else if (block.typ === 'zitat') neu(textblock(block.zeilen.map(inlineKarte).join(' '), { isSubtle: true, italic: true }), 'Small');\n    else if (block.typ === 'tabelle') {\n      block.zeilen.slice(0, 15).forEach((zellen, zeile) => neu({ type: 'ColumnSet', spacing: zeile ? 'None' : 'Small', columns: zellen.map((zelle) => ({ type: 'Column', width: 'stretch', items: [textblock(inlineKarte(zelle) || ' ', zeile === 0 ? { weight: 'Bolder', size: 'Small' } : { size: 'Small' })] })) }));\n    } else if (block.typ === 'liste') {\n      block.zeilen.forEach((punkt, index) => {\n        const inhalt = punkt.marke === '•' ? '- ' + inlineKarte(punkt.text) : punkt.marke + ' ' + inlineKarte(punkt.text);\n        const element = punkt.einzug === 0 ? textblock(inhalt) : { type: 'ColumnSet', columns: [{ type: 'Column', width: (punkt.einzug * 16) + 'px', items: [] }, { type: 'Column', width: 'stretch', items: [textblock(inhalt)] }] };\n        neu(element, index ? 'None' : 'Small');\n      });\n    } else block.zeilen.forEach((zeile, index) => neu(textblock(inlineKarte(zeile)), index ? 'None' : 'Small'));\n  }\n  return elemente;\n};\nconst groesse = (wert) => JSON.stringify(wert).length;\nconst begrenzt = (elemente, budget, url) => {\n  const ergebnis = [];\n  let summe = 0;\n  for (const element of elemente) {\n    summe += groesse(element);\n    if (summe > budget) {\n      ergebnis.push(textblock('… gekürzt, vollständig in der Mail und [auf GitHub](' + url + ')', { isSubtle: true, spacing: 'Small' }));\n      break;\n    }\n    ergebnis.push(element);\n  }\n  return ergebnis;\n};\n\nconst notizen = (text) => {\n  const punkte = [];\n  let abschnitt = '';\n  for (const zeile of String(text || '').split('\\n')) {\n    const ueberschrift = zeile.match(/^#{2,3}\\s+(.+?)\\s*$/);\n    if (ueberschrift) {\n      abschnitt = { Features: 'Neu', 'Bug Fixes': 'Behoben', 'BREAKING CHANGES': 'Breaking', 'Performance Improvements': 'Performance', Reverts: 'Zurückgenommen' }[ueberschrift[1]] || '';\n      continue;\n    }\n    const punkt = zeile.match(/^\\*\\s+(.*)$/);\n    if (punkt && abschnitt) {\n      const sauber = punkt[1].replace(/\\s*\\(\\[[0-9a-f]{7,}\\]\\([^)]*\\)\\)(,\\s*closes[^\\n]*)?\\s*$/i, '').replace(/\\*\\*([^*]+):\\*\\*\\s*/, '$1: ').trim();\n      if (sauber) punkte.push({ abschnitt, text: sauber });\n    }\n  }\n  return punkte;\n};\n\n\nconst WIKI = 'https://wiki-prod.pkr-lab.de/docs/';\nconst norm = (text) => String(text).toLowerCase().replace(/[^a-z0-9]/g, '');\nconst ohneHex = (text) => String(text).replace(/^[0-9a-f]{5}_/i, '');\nlet seiten = [];\ntry {\n  const baum = await this.helpers.httpRequest({ method: 'GET', url: 'https://api.github.com/repos/pkr-lab/docs/git/trees/main?recursive=1', headers: { 'User-Agent': 'pkr-lab-n8n', Accept: 'application/vnd.github+json' }, json: true, timeout: 20000 });\n  seiten = (baum.tree || [])\n    .filter((eintrag) => eintrag.type === 'blob' && /\\.md$/i.test(eintrag.path) && !/(^|\\/)(0c000_Archiv|0d000_Assets|09000_Hintergruende)\\//i.test(eintrag.path))\n    .map((eintrag) => {\n      const teile = eintrag.path.replace(/\\.md$/i, '').split('/');\n      if (teile[teile.length - 1].toLowerCase() === 'index') teile.pop();\n      const name = ohneHex(teile[teile.length - 1] || '');\n      return { name, norm: norm(name), kern: norm(name).replace(/bot$/, ''), repo: norm(teile[0] === 'capulus' ? teile[1] || '' : teile[0] || ''), tiefe: teile.length, url: WIKI + teile.map((teil) => teil.toLowerCase().replace(/_/g, '-')).join('/') };\n    })\n    .filter((seite) => seite.norm && seite.norm !== 'readme');\n} catch (fehler) {\n  seiten = [];\n}\nconst besteSeite = (token, repo) => {\n  const exakt = seiten.filter((seite) => seite.norm === norm(token)).sort((a, b) => (b.repo === repo) - (a.repo === repo) || a.tiefe - b.tiefe);\n  return exakt[0] || null;\n};\nconst praefixSeite = (stamm, repo) => seiten.filter((seite) => seite.kern.length >= 3 && stamm.startsWith(seite.kern)).sort((a, b) => b.kern.length - a.kern.length || (b.repo === repo) - (a.repo === repo) || a.tiefe - b.tiefe)[0] || null;\nconst dokuLinks = (repoName, dateien) => {\n  const stimmen = new Map();\n  const stimme = (seite) => { if (seite) stimmen.set(seite.url, { seite, anzahl: ((stimmen.get(seite.url) || {}).anzahl || 0) + 1 }); };\n  const repo = norm(repoName);\n  dateien.forEach((pfad) => {\n    const teile = pfad.split('/');\n    const app = teile.indexOf('apps') >= 0 ? teile[teile.indexOf('apps') + 2] : '';\n    const datei = norm(teile[teile.length - 1].replace(/\\.[^.]+$/, ''));\n    if (app && teile.includes('workflows')) stimme(praefixSeite(datei, repo) || besteSeite(app, repo));\n    else if (app) stimme(besteSeite(app, repo));\n    else if (teile[0] === 'roles' && teile[1]) stimme(besteSeite(teile[1], repo));\n  });\n  const treffer = [...stimmen.values()].sort((a, b) => b.anzahl - a.anzahl).slice(0, 3).map((eintrag) => eintrag.seite);\n  if (!treffer.length) {\n    const seite = besteSeite(repoName, repo);\n    if (seite) treffer.push(seite);\n  }\n  return treffer.map((seite) => ({ titel: seite.name, url: seite.url }));\n};\n\nconst proRelease = {};\neintraege.forEach((eintrag) => {\n  const liste = proRelease[eintrag.schluessel] || (proRelease[eintrag.schluessel] = { prs: [], ohnePr: [], dateien: [] });\n  liste.ohnePr.push(...(eintrag.ohnePr || []));\n  liste.dateien.push(...(eintrag.dateien || []));\n  if (eintrag.pr) liste.prs.push(eintrag.pr);\n});\n\n// Teams nimmt Karten bis etwa 28 KB, Publish setzt noch Kopf, Fakten und Buttons dazu.\nconst KARTE_BUDGET = 22000;\nreturn releases.map((release) => {\n  const schluessel = release.repo + '@' + release.tag;\n  const daten = proRelease[schluessel] || { prs: [], ohnePr: [], dateien: [] };\n  const repoName = release.repo.split('/')[1];\n  const wikiLinks = dokuLinks(repoName, [...new Set(daten.dateien || [])]);\n  const inhaltlich = daten.prs.filter((pr) => !pr.bot);\n  const bots = daten.prs.filter((pr) => pr.bot);\n  const punkte = notizen(release.notes);\n  const meta = (pr) => pr.autor + (pr.gemergt ? ' · gemergt ' + datum(pr.gemergt) : '');\n\n  const mailPr = (pr) => '<div style=\"border:1px solid #dddddd;border-radius:6px;margin:0 0 16px\">'\n    + '<div style=\"background:#f6f8fa;padding:8px 12px;border-bottom:1px solid #dddddd;border-radius:6px 6px 0 0\"><a href=\"' + html(pr.url) + '\" style=\"color:#1565c0;text-decoration:none\"><b>#' + pr.nummer + ' ' + html(pr.titel) + '</b></a><div style=\"font-size:12px;color:#666666\">' + html(meta(pr)) + '</div></div>'\n    + '<div style=\"padding:8px 12px;font-size:13px;line-height:1.5\">' + (pr.body.trim() ? mailBloecke(zerlegen(pr.body)) : '<p style=\"margin:0 0 8px\"><i>(keine Beschreibung)</i></p>') + '</div></div>';\n  const mailListe = (titel, zeilen) => '<p style=\"margin:16px 0 4px\"><b>' + titel + '</b></p><ul style=\"margin:0 0 12px;padding-left:20px\">' + zeilen.map((zeile) => '<li>' + zeile + '</li>').join('') + '</ul>';\n  const mailHtml = '<p style=\"margin:0 0 8px\"><a href=\"' + html(release.url) + '\"><b>' + html(repoName + ' ' + release.tag) + '</b></a> · ' + html(datum(release.datum)) + '</p>'\n    + (punkte.length ? '<ul style=\"margin:0 0 12px;padding-left:20px\">' + punkte.map((punkt) => '<li><b>' + html(punkt.abschnitt) + ':</b> ' + html(punkt.text) + '</li>').join('') + '</ul>' : '')\n    + (inhaltlich.length ? '<p style=\"margin:16px 0 8px\"><b>Pull Requests</b></p>' + inhaltlich.map(mailPr).join('') : '')\n    + (bots.length ? mailListe('Abhängigkeiten', bots.map((pr) => '<a href=\"' + html(pr.url) + '\">#' + pr.nummer + '</a> ' + html(pr.titel))) : '')\n    + (daten.ohnePr.length ? mailListe('Commits ohne Pull Request', daten.ohnePr.map((commit) => '<code style=\"' + CODE + '\">' + html(commit.sha) + '</code> ' + html(commit.zeile))) : '')\n    + (wikiLinks.length ? mailListe('Doku im Wiki', wikiLinks.map((link) => '<a href=\"' + html(link.url) + '\">' + html(link.titel) + '</a>')) : '');\n\n  // Teams-Karte: Kopf, Quelle/Zeit und Rahmen setzt Publish, hier nur Inhalt und Buttons.\n  const kopf = [textblock('**[' + repoName + ' ' + release.tag + '](' + release.url + ')** · ' + datum(release.datum))]\n    .concat(punkte.map((punkt, index) => textblock('- **' + punkt.abschnitt + ':** ' + punkt.text, { spacing: index ? 'None' : 'Small' })));\n  const rest = [];\n  if (bots.length) rest.push(textblock('Abhängigkeiten', { weight: 'Bolder', spacing: 'Large' }), ...bots.map((pr, index) => textblock('- [#' + pr.nummer + '](' + pr.url + ') ' + pr.titel, { spacing: index ? 'None' : 'Small' })));\n  if (daten.ohnePr.length) rest.push(textblock('Commits ohne Pull Request', { weight: 'Bolder', spacing: 'Large' }), ...daten.ohnePr.map((commit, index) => textblock('- ' + commit.sha + ' ' + commit.zeile, { spacing: index ? 'None' : 'Small' })));\n  if (wikiLinks.length) rest.push(textblock('Doku im Wiki', { weight: 'Bolder', spacing: 'Large' }), ...wikiLinks.map((link, index) => textblock('- [' + link.titel + '](' + link.url + ')', { spacing: index ? 'None' : 'Small' })));\n  const prBudget = inhaltlich.length ? Math.max(2500, Math.floor((KARTE_BUDGET - groesse(kopf) - groesse(rest)) / inhaltlich.length) - 600) : 0;\n  const karteInhalt = kopf\n    .concat(inhaltlich.length ? [textblock('Pull Requests', { weight: 'Bolder', spacing: 'Large' })] : [])\n    .concat(inhaltlich.map((pr) => ({\n      type: 'Container',\n      spacing: 'Medium',\n      showBorder: true,\n      roundedCorners: true,\n      items: [{\n        type: 'Container',\n        style: 'emphasis',\n        bleed: true,\n        items: [textblock('**[#' + pr.nummer + ' ' + pr.titel + '](' + pr.url + ')**', { color: 'Accent' }), textblock(meta(pr), { size: 'Small', isSubtle: true, spacing: 'None' })],\n      }].concat(pr.body.trim() ? begrenzt(karteBloecke(zerlegen(pr.body)), prBudget, pr.url) : [textblock('_(keine Beschreibung)_', { isSubtle: true })]),\n    })))\n    .concat(rest);\n  const aktionen = [{ type: 'Action.OpenUrl', title: 'Release ' + release.tag, url: release.url }]\n    .concat(inhaltlich.slice(0, 4).map((pr) => ({ type: 'Action.OpenUrl', title: '#' + pr.nummer, url: pr.url })))\n    .concat(wikiLinks.slice(0, 1).map((link) => ({ type: 'Action.OpenUrl', title: 'Doku', url: link.url })));\n\n  const text = repoName + ' ' + release.tag + '\\n' + release.url + '\\n\\n'\n    + daten.prs.map((pr) => '#' + pr.nummer + ' ' + pr.titel + '\\n' + pr.url + (pr.bot ? '' : '\\n\\n' + pr.body)).join('\\n\\n----\\n\\n')\n    + (wikiLinks.length ? '\\n\\nDoku im Wiki:\\n' + wikiLinks.map((link) => link.titel + ' ' + link.url).join('\\n') : '');\n  return {\n    json: {\n      schluessel,\n      quelle: 'GitHub-Release',\n      teamsChat: 'releases',\n      status: 'info',\n      titel: repoName + ' ' + release.tag + ' veröffentlicht',\n      text,\n      mailHtml,\n      teamsKarte: JSON.stringify({ body: karteInhalt, actions: aktionen }),\n      mattermost: false,\n      ntfy: false,\n    },\n  };\n});"
+        "jsCode": "const releases = $('Neue Releases').all().map((item) => item.json);\nconst antworten = $input.all().map((item) => item.json.data);\nconst html = (wert) => String(wert === undefined || wert === null ? '' : wert).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n// Markdown-Zeichen in Commit-Zeilen entschaerfen, damit die Karte sie als Text zeigt.\nconst karteText = (wert) => String(wert).replace(/\\*/g, '∗').replace(/\\[/g, '［').replace(/\\]/g, '］');\n\n// Nur die erste Zeile jedes Commits. Merge- und Release-Commits fallen weg, Abhaengigkeits-Updates werden gezaehlt.\nconst repos = new Map();\nreleases.forEach((release, index) => {\n  let daten;\n  try {\n    daten = JSON.parse(antworten[index]);\n  } catch (fehler) {\n    throw new Error('Commits von ' + release.repo + ' ' + release.tag + ' nicht lesbar');\n  }\n  const commits = Array.isArray(daten) ? daten : daten.commits;\n  if (!Array.isArray(commits)) {\n    throw new Error('Commits von ' + release.repo + ' ' + release.tag + ': ' + String(daten.message || '').slice(0, 200));\n  }\n  const name = release.repo.split('/')[1];\n  const repo = repos.get(name) || { name, versionen: [], commits: new Map(), bots: new Set(), weitere: 0 };\n  repos.set(name, repo);\n  repo.versionen.push({ tag: release.tag, url: release.url });\n  repo.weitere += Math.max(0, (daten.total_commits || commits.length) - commits.length);\n  for (const commit of commits) {\n    const zeile = String((commit.commit && commit.commit.message) || '').split('\\n')[0].trim();\n    if (!zeile || /^Merge /.test(zeile) || /^chore\\(release\\)/.test(zeile)) continue;\n    const autor = (commit.author && commit.author.login) || '';\n    const bot = (commit.author && commit.author.type === 'Bot') || /\\[bot\\]$|^renovate/i.test(autor) || /^(chore|fix|build)\\(deps[^)]*\\)/.test(zeile);\n    if (bot) repo.bots.add(commit.sha);\n    else repo.commits.set(commit.sha, zeile);\n  }\n});\n\nconst liste = [...repos.values()].sort((a, b) => a.name.localeCompare(b.name));\nconst anzahl = releases.length;\nconst titel = anzahl === 1 ? liste[0].name + ' ' + liste[0].versionen[0].tag + ' veröffentlicht' : anzahl + ' neue Releases in ' + liste.length + (liste.length === 1 ? ' Repo' : ' Repos');\nconst zusatz = (repo) => [\n  repo.bots.size ? repo.bots.size + (repo.bots.size === 1 ? ' Abhängigkeits-Update' : ' Abhängigkeits-Updates') : '',\n  repo.weitere ? repo.weitere + ' weitere Commits auf GitHub' : '',\n].filter(Boolean).join(', ');\n\nconst mailHtml = liste.map((repo) => '<p style=\"margin:16px 0 4px\"><b>' + html(repo.name) + '</b> '\n  + repo.versionen.map((version) => '<a href=\"' + html(version.url) + '\" style=\"color:#1565c0\">' + html(version.tag) + '</a>').join(', ') + '</p>'\n  + (repo.commits.size ? '<ul style=\"margin:0;padding-left:20px\">' + [...repo.commits.values()].map((zeile) => '<li>' + html(zeile) + '</li>').join('') + '</ul>' : '')\n  + (zusatz(repo) ? '<p style=\"margin:4px 0 0;font-size:12px;color:#666666\">+ ' + html(zusatz(repo)) + '</p>' : '')).join('');\n\nconst text = liste.map((repo) => repo.name + ' ' + repo.versionen.map((version) => version.tag).join(', ') + '\\n'\n  + [...repo.commits.values()].map((zeile) => '- ' + zeile).join('\\n')\n  + (zusatz(repo) ? '\\n+ ' + zusatz(repo) : '')).join('\\n\\n');\n\n// Teams nimmt Karten bis etwa 28 KB, Publish setzt noch Kopf und Rahmen dazu. Jedes Repo bekommt gleich viel Platz.\nconst KARTE_BUDGET = 20000;\nconst textblock = (inhalt, extra) => Object.assign({ type: 'TextBlock', text: inhalt, wrap: true }, extra || {});\nconst jeRepo = Math.floor(KARTE_BUDGET / liste.length);\nconst body = [];\nfor (const repo of liste) {\n  body.push(textblock('**' + repo.name + '** ' + repo.versionen.map((version) => '[' + version.tag + '](' + version.url + ')').join(', '), { spacing: 'Large' }));\n  const zeilen = [...repo.commits.values()];\n  let belegt = 0;\n  let gezeigt = 0;\n  for (const zeile of zeilen) {\n    const block = textblock('- ' + karteText(zeile), { spacing: gezeigt ? 'None' : 'Small' });\n    belegt += Buffer.byteLength(JSON.stringify(block), 'utf8');\n    if (belegt > jeRepo && gezeigt > 0) break;\n    body.push(block);\n    gezeigt += 1;\n  }\n  const rest = [zeilen.length > gezeigt ? (zeilen.length - gezeigt) + ' weitere in der Mail' : '', zusatz(repo)].filter(Boolean).join(', ');\n  if (rest) body.push(textblock('+ ' + rest, { size: 'Small', isSubtle: true, spacing: 'Small' }));\n}\nconst versionen = releases.length <= 5 ? liste.flatMap((repo) => repo.versionen.map((version) => ({ type: 'Action.OpenUrl', title: repo.name + ' ' + version.tag, url: version.url }))) : [];\n\nreturn [{\n  json: {\n    quelle: 'GitHub-Release',\n    teamsChat: 'releases',\n    status: 'info',\n    titel,\n    text,\n    mailHtml,\n    teamsKarte: JSON.stringify({ body, actions: versionen }),\n    mattermost: false,\n    ntfy: false,\n  },\n}];"
       }
     },
     {
@@ -1191,17 +1116,6 @@
   ],
   "pinData": {},
   "connections": {
-    "Stuendlich": {
-      "main": [
-        [
-          {
-            "node": "Projektliste laden",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Projektliste laden": {
       "main": [
         [
@@ -1247,39 +1161,6 @@
       ]
     },
     "Commits laden": {
-      "main": [
-        [
-          {
-            "node": "PRs bestimmen",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "PRs bestimmen": {
-      "main": [
-        [
-          {
-            "node": "PR laden",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "PR laden": {
-      "main": [
-        [
-          {
-            "node": "PR aufbereiten",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "PR aufbereiten": {
       "main": [
         [
           {
@@ -1588,6 +1469,17 @@
         [
           {
             "node": "Sammel: Repoliste laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Täglich 18:00": {
+      "main": [
+        [
+          {
+            "node": "Projektliste laden",
             "type": "main",
             "index": 0
           }

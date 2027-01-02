@@ -138,3 +138,17 @@ test('Treffpunkt um 18:30 Uhr ist das Hallenbad', () => {
   assert.doesNotMatch(nachbearbeiten('Am Hallenbad Andernach, Schillerring 9. Der Treffpunkt ist nicht im Lehrsaal am Augsbergweg.', f, ''), /BITTE PRÜFEN: Treffpunkt/);
   assert.ok(!ermittle({ profile: 'ausbildung', mail: { text: 'Das Training geht bis 18:30 Uhr?' } }).hallenbad);
 });
+
+test('Erfundene Bankverbindung wird entfernt, eine bekannte bleibt', () => {
+  const f = ermittle({ profile: 'ausbildung', mail: { text: 'Wie bezahle ich den Beitrag?' } });
+  const erfunden = nachbearbeiten('IBAN DE12 3456 7890 1234 5678 90, BIC DRLGDEFFXXX.', f, '');
+  assert.doesNotMatch(erfunden, /DE12|DRLGDEFF/);
+  assert.match(erfunden, /BITTE PRÜFEN: IBAN.*BITTE PRÜFEN: BIC/);
+  assert.match(nachbearbeiten('IBAN DE12345678901234567890', f, '', 'Meine IBAN: DE12 3456 7890 1234 5678 90'), /IBAN DE12345678901234567890/);
+});
+
+test('Beitragsfragen: Summen werden gestrichen, Einzelbeträge bleiben', () => {
+  const f = ermittle({ profile: 'ausbildung', mail: { subject: 'Mitgliedschaft', text: 'Was kostet das für uns?' } });
+  const neu = nachbearbeiten('2 Kinder: 44 € pro Kind = 88 €\nGesamtkosten im ersten Jahr: 238 €.\nDie Beiträge betragen 50 € und 68 €. Zusammen wären das 118 € im Jahr.', f, '');
+  assert.equal(neu, '2 Kinder: 44 € pro Kind\n\nDie Beiträge betragen 50 € und 68 €.');
+});

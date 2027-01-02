@@ -148,6 +148,14 @@ def parse_target(target):
     return kinds[0]
 
 
+def reads_cluster(entry):
+    for value in entry["rotate"].get("values") or []:
+        kinds = {parse_target(target) for target in value.get("to") or []}
+        if value.get("gen") and "seal" in kinds and kinds & {"github", "n8n"}:
+            return True
+    return False
+
+
 def validate_entry(entry, core_root):
     problems = []
     name = entry.get("id")

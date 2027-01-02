@@ -256,7 +256,7 @@ test('Themenauswahl: nur passende Themendateien, Grundwissen immer, ohne Treffer
   assert.ok(!absage.includes('ausbildung/05_e_learning_ilias.md'));
   assert.ok(alle.filter((n) => n.startsWith('alle/')).every((n) => absage.includes(n)));
   assert.ok(namen({ text: 'siehe Datei', attachments: ['scan.pdf'] }).includes('ausbildung/06_uploads_und_nachweise.md'));
-  assert.deepEqual(namen({ text: 'Hallo zusammen' }), alle.filter((n) => !/\/1[56]_/.test(n)));
+  assert.deepEqual(namen({ text: 'Hallo zusammen' }), alle.filter((n) => !/\/1[567]_/.test(n)));
 });
 
 test('Themenauswahl: Dateien mit nurBeiTreffer nur bei passendem Thema, nie im Rückfall', () => {
@@ -275,5 +275,7 @@ test('Themenauswahl: Dateien mit nurBeiTreffer nur bei passendem Thema, nie im R
 test('Themenauswahl: jede Themendatei steht in themen.json', () => {
   const themen = require('../knowledge-refs/themen.json').dlrg;
   const dateien = require('node:fs').readdirSync(require('node:path').join(__dirname, '..', 'knowledge', 'dlrg', 'ausbildung'));
-  assert.deepEqual(Object.keys(themen).sort(), dateien.map((d) => `ausbildung/${d}`).sort());
+  const eigene = Object.keys(themen).filter((name) => themen[name].eigenesThema);
+  assert.deepEqual(Object.keys(themen).filter((name) => !eigene.includes(name)).sort(), dateien.map((d) => `ausbildung/${d}`).sort());
+  for (const name of eigene) assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '..', 'knowledge', 'dlrg', name)), name);
 });

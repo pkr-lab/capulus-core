@@ -1,0 +1,33 @@
+{
+  "profil": "dlrg",
+  "allgemein": "dlrg|andernach|ortsgruppe|verein|vorstand|ansprechpartner|hallenbad|wasserrettung|wachdienst|jugend|einsatz-team|einsatz(dienst|kr[aä]ft)|\\bjet\\b",
+  "befehle": {
+    "dlrg": ["alle/", "ausbildung/", "psg/"],
+    "ausbildung": ["ausbildung/"],
+    "einsatz": ["intern/", "einsatz/"]
+  },
+  "ausschliessen": [
+    "alle/00_hinweise_fuer_die_ki.md",
+    "alle/17_wasserrettung_mitmachen.md",
+    "alle/18_anfragen_an_den_einsatzbereich.md"
+  ],
+  "themen": {
+    "psg/10_praevention_psg.md": "prävention|praevention|\\bpsg\\b|missbrauch|sexualisiert|gewalt|grenzverletz|mobbing|belästig|selbstverletz|suizid",
+    "einsatz/01_wasserrettungsdienst.md": "wasserrett|wasserretter|wachdienst|wachstation|einsatzdienst|einsatzkr[aä]ft|einsatzgrupp|einsatz-team|alarmier|\\bjet\\b|mitmachen",
+    "einsatz/02_tauchen.md": "\\btauch(en|er|g[aä]ng|wart|gruppe|ausbildung)|einsatztauch|rettungstauch|signalmann|leinenf[üu]hrer",
+    "einsatz/03_stroemungsrettung.md": "str[öo]mungsrett|\\bsr[ -]?[12]\\b|\\bsrt\\b|wildwasser|hochwasser",
+    "einsatz/04_bootswesen.md": "\\bboot(e|en|s|sf[üu]hrer\\w*|swesen|sdienst)?\\b|rettungsboot|mehrzweckboot|antunnacum|b[äa]ckerjung|adler horst",
+    "einsatz/05_sanitaetsdienst.md": "sanit[äa]t|\\bsan[ -]?[abc]\\b|\\bseg\\b|\\bmanv\\b|gw[ -]?san|notarzt",
+    "einsatz/06_eisrettung.md": "eisrett|eisregel|eisfl[äa]che|\\beis\\b.{0,20}(einbr|eingebr|d[üu]nn)|ins eis|eingebrochen",
+    "einsatz/07_rund.md": "\\brund[- ](team|gruppe)|unfalldarstell|notfalldarstell|\\bmimen\\b|geschminkt",
+    "einsatz/08_fahrzeuge.md": "fahrzeug|fuhrpark|funkrufname|pelikan|kommandowagen|ger[äa]tewagen|anh[äa]nger",
+    "einsatz/09_einsatztagebuch.md": "eins[äa]tze\\b|einsatztagebuch|einsatzstatistik|wie oft.{0,30}(einsatz|ausger[üu]ckt)|letzte[rn]? einsatz|absicherung|hochwasser",
+    "intern/01_aufgaben_und_kosten.md": "ausbildungsort|wo.{0,30}(lehrg[aä]ng|schulung)|dienstanweisung|ausbildungskosten|(koste[nt]|bezahl|zahl(e|en|t)\\b).{0,40}(lehrgang|ausbildung|bootsf)|(lehrgang|ausbildung|bootsf).{0,40}(koste[nt]|bezahl)|aufwandsentsch|fahrtkosten|eigenanteil|aufgaben.{0,20}(wrd|einsatz|wasserrett)",
+    "intern/02_ausbildung.md": "\\bjet\\b|jugendretter|jugend-einsatz|\\bwrd\\b|ausbildungsabend|montag.{0,40}(ausbildung|einsatz)|(ausbildung|einsatz).{0,40}montag|lehrgang|lehrg[aä]nge|zusatzausbildung|wiederholung|modul(e)? 4",
+    "intern/03_kleidung_und_ausruestung.md": "einsatzkleidung|kleiderordnung|sicherheitsschuh|einsatzschuh|einsatzjacke|einsatzhose|zuschuss|private.{0,20}ausr[üu]stung|eigene.{0,30}(ausr[üu]stung|lampe|kamera|handy|weste|tauch|lungenautomat)|(taschenlampe|helmlampe|kamera).{0,40}(mitnehmen|mitbringen|einsatz|[üu]bung)|\\bpsa\\b",
+    "intern/04_alarmierung_und_infos.md": "alarmier|alarmierung|alamos|\\bmelder|hiorg|info-?sms|(\\bpark(e|en|platz|pl[äa]tze)?\\b).{0,40}halle|halle.{0,40}(\\bpark(e|en|platz|pl[äa]tze)?\\b)|blinklicht",
+    "intern/05_fahrzeugdienst.md": "tankkarte|tankquittung|schl[üu]sselschrank|(fahrzeug|auto|bus|ranger|boot)[- ]?.{0,30}(schl[üu]ssel|tanken|quittung)|(schl[üu]ssel|tanken|quittung).{0,30}(fahrzeug|auto\\b|bus\\b|ranger)|fahrzeugdienst|fahrtenbuch|fahrerkarte|tankf[üu]llung|dienstfahrzeug|einsatzfahrzeug|unfall.{0,30}fahrzeug|fahrzeug.{0,30}(fahren|unfall|schaden)",
+    "intern/06_bootsdienst.md": "bootsdienst|bootstagebuch|bootsf[üu]hrer|bootswart|ruderg[aä]nger|rettungsweste|quickstop|boot.{0,20}(betank|tanken|schaden)",
+    "intern/07_funkrufnamen.md": "funkrufname|rufname|funkname|betriebsfunk|bos[- ]?funk|\\bfunk\\b|\\bhfg\\b|\\bhrt\\b|pelikan|adler mayen|kater mayen|\\b13/\\d{2}"
+  }
+}

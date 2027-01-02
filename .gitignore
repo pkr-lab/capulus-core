@@ -20,3 +20,6 @@ vault-password*
 *.sqlite
 argocd/apps/*/isc-*-bot/charts/
 argocd/apps/*/isc-*-bot/Chart.lock
+
+# Interne Wissensdateien fuer Plaudi (nur versiegelt ins Repo, scripts/seal-plaudi-wissen.sh)
+argocd/apps/prod/plaudi/wissen-intern/

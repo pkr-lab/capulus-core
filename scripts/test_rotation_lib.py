@@ -39,6 +39,27 @@ class Register(unittest.TestCase):
         self.assertEqual(result, self.TEXT.replace("issued: null\n  expires: null\n\n", 'issued: "2027-01-02"\n  expires: "2028-01-02"\n\n'))
 
 
+class Entry(unittest.TestCase):
+    def entry(self, **value):
+        return {"id": "a", "rotate": {"block": 2, "values": [{"id": "token", **value}]}}
+
+    def test_cluster_access_only_for_generated_values_with_live_target(self):
+        seal, live = {"seal": "f#a", "secret": "n/s/k"}, {"n8n": "id#value"}
+        self.assertTrue(lib.reads_cluster(self.entry(gen="hex32", to=[seal, live])))
+        self.assertFalse(lib.reads_cluster(self.entry(ask="x", to=[seal, live])))
+        self.assertFalse(lib.reads_cluster(self.entry(gen="hex32", to=[seal])))
+
+    def test_invalid_specs_are_reported(self):
+        self.assertEqual(lib.validate_entry({"id": "a"}, None), ["a: rotate fehlt"])
+        self.assertTrue(lib.validate_entry(self.entry(gen="hex32", ask="x"), None))
+        self.assertTrue(lib.validate_entry(self.entry(gen="hex32", to=[{"n8n": "id#value"}]), None))
+        with self.assertRaises(lib.RotationError):
+            lib.parse_target({})
+
+    def test_default_expiry(self):
+        self.assertEqual(lib.default_expiry(datetime.date(2027, 1, 1), 90), datetime.date(2027, 4, 1))
+
+
 class Render(unittest.TestCase):
     def test_unknown_placeholder_fails(self):
         with self.assertRaises(lib.RotationError):

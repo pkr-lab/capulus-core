@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "plaudi.fullname" . }}-wissen
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "plaudi.labels" . | nindent 4 }}
+data:
+  {{- range $path, $_ := .Files.Glob "wissen/dlrg/**.md" }}
+  {{ trimPrefix "wissen/dlrg/" $path | replace "/" "__" | quote }}: |
+    {{- $.Files.Get $path | nindent 4 }}
+  {{- end }}
+  {{- range $path, $_ := .Files.Glob "wissen/einsatz/*.md" }}
+  {{ trimPrefix "wissen/" $path | replace "/" "__" | quote }}: |
+    {{- $.Files.Get $path | nindent 4 }}
+  {{- end }}
+  {{- range $path, $_ := .Files.Glob "wissen/*.json" }}
+  {{ base $path | quote }}: |
+    {{- $.Files.Get $path | nindent 4 }}
+  {{- end }}

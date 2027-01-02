@@ -24,23 +24,18 @@ seal_tech() {
   seal_value "$1" ticket-gate ticket-gate-secrets "kubeseal lieferte nichts (TECH)"
 }
 
-api_key="${API_KEY:-}"
-if [[ -z "$api_key" ]]; then
-  read -rsp "API_KEY (leer lassen fuer das Claude-Abo): " api_key
-  echo >&2
-fi
+wake_token="$(ask OLLAMA_WAKE_TOKEN)"
 admin_email="$(ask ADMIN_EMAIL | tr 'A-Z' 'a-z')"
 [[ "$admin_email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]{2,}$ ]] || { echo "Fehler: ADMIN_EMAIL ist keine Adresse" >&2; exit 1; }
 relay_token="${MAIL_RELAY_TOKEN:-$(openssl rand -hex 32)}"
 
-api_key_sealed=""
-[[ -z "$api_key" ]] || api_key_sealed="$(seal_prod "$api_key")"
+wake_token_sealed="$(seal_prod "$wake_token")"
 admin_email_sealed="$(seal_prod "$admin_email")"
 webhook_token_sealed="$(seal_prod "$relay_token")"
 relay_token_sealed="$(seal_tech "$relay_token")"
 
 sed -i -E \
-  -e "s|^(    API_KEY: \")[^\"]*(\")|\1${api_key_sealed}\2|" \
+  -e "s|^(    OLLAMA_WAKE_TOKEN: \")[^\"]*(\")|\1${wake_token_sealed}\2|" \
   -e "s|^(    ADMIN_EMAIL: \")[^\"]*(\")|\1${admin_email_sealed}\2|" \
   -e "s|^(    MAIL_WEBHOOK_TOKEN: \")[^\"]*(\")|\1${webhook_token_sealed}\2|" \
   -e "/^secrets:\$/,/^[a-z]/{s|^(  enabled: ).*|\1true|}" \
