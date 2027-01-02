@@ -1722,7 +1722,7 @@
   max_age_days: 365
   rotation:
     mode: manual
-    runbook: pkr-lab-docs:EDV-Kretzer/01000_Nutzung/01002_Nutzung.md#status-hinweis-wartung-störung
+    runbook: pkr-lab-docs:website/01000_Nutzung/01002_Nutzung.md#status-hinweis-wartung-störung
     overlap: true
   owner: peter
   blast_radius: "Fine-grained Token mit Actions: Read and write nur auf pkr-lab/website. Kann dort Workflows starten (Status-Hinweis, damit auch das Deployment nach netcup), sonst nichts."
