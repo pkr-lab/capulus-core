@@ -567,6 +567,94 @@
           "values": false
         }
       }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Angemeldete Plaudi-Sitzungen",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Gültige Anmeldungen, auch ohne laufende Anfrage. Plaudi meldet sie alle 30 Sekunden an den PC; ist der PC aus, bleibt die Tabelle leer.",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (user) (last_over_time(plaudi_sessions{host=\"ollama-pc\"}[2m]))",
+          "refId": "A",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (user) (last_over_time(plaudi_session_last_seen_seconds{host=\"ollama-pc\"}[2m])) * 1000",
+          "refId": "B",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "user": 0,
+              "Value #A": 1,
+              "Value #B": 2
+            },
+            "renameByName": {
+              "user": "Benutzer",
+              "Value #A": "Sitzungen",
+              "Value #B": "Zuletzt aktiv"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Zuletzt aktiv"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Zuletzt aktiv",
+            "desc": true
+          }
+        ]
+      }
     }
   ],
   "refresh": "30s",
