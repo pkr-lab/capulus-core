@@ -6,8 +6,12 @@ import datetime
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rotation_lib
 
 REGISTER = "ops/token-register.yaml"
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -99,6 +103,7 @@ def main() -> int:
     referenced = set()
     for e in entries:
         check_entry(e, problems)
+        problems.extend(rotation_lib.validate_entry(e, Path(".")))
         id_ = e.get("id")
         if id_ in seen_ids:
             problems.append(f"{id_}: id mehrfach vergeben")
