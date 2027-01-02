@@ -939,7 +939,7 @@
             {
               "id": "cff9a8d2-0a6e-4250-b3d1-d4a83f120d2a",
               "name": "teamsChat",
-              "value": "zammad",
+              "value": "betrieb",
               "type": "string"
             }
           ]
@@ -1113,7 +1113,7 @@
             {
               "id": "a795a418-062c-45df-b673-ae1cded7d2ee",
               "name": "teamsChat",
-              "value": "zammad",
+              "value": "betrieb",
               "type": "string"
             }
           ]
@@ -1206,7 +1206,7 @@
             {
               "id": "aa86e2b0-d3b5-444c-bfb5-66c7b2a61496",
               "name": "teamsChat",
-              "value": "zammad",
+              "value": "betrieb",
               "type": "string"
             }
           ]
