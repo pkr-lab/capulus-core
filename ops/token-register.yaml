@@ -1198,6 +1198,15 @@
     overlap: true
   owner: peter
   blast_radius: "Zugang zum HiOrg-Server-Benutzer der Organisation pela: liest Personendaten der Mitgliederliste."
+  rotate:
+    block: 4
+    before: Passwort in HiOrg-Server aendern.
+    values:
+      - id: password
+        ask: Neues HiOrg-Passwort
+        to:
+          - seal: argocd/apps/tech/isc-manager-bot/values.yaml#secrets/encryptedData/HIORG_PASSWORD
+            secret: isc-manager-bot/isc-manager-bot-secrets/HIORG_PASSWORD
 
 - id: isc-manager-bot-api-token
   service: isc-manager-bot
