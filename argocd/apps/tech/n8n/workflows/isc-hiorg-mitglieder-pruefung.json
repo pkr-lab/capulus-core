@@ -1,0 +1,205 @@
+{
+  "name": "ISC: HiOrg-Mitglieder jaehrlich pruefen",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 2 1 *"
+            }
+          ]
+        }
+      },
+      "id": "8a845a50-a31b-5e8d-8050-93f984507816",
+      "name": "Jährlich 2. Januar 03:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "HiOrg-Mitglieder prüfen",
+        "formDescription": "Liest die Mitgliederliste aus HiOrg und sucht jede Person in SEWOBE. Es wird nichts geändert. Der Lauf dauert etwa 30 Minuten, der Bericht kommt in den Chat Automations.",
+        "options": {
+          "path": "isc-hiorg-mitglieder"
+        }
+      },
+      "id": "b1978b75-0259-55f7-80f4-efb3ebd800b6",
+      "name": "Formular Test",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "7858342a-bf54-5cf8-b74b-ed0dd2f3da2f"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = {\n  managerUrl: 'http://isc-manager-bot.isc-manager-bot.svc.cluster.local:8080',\n  teamsChat: 'news'\n};\nreturn [{ json: cfg }];\n"
+      },
+      "id": "840e89a1-5aeb-57be-9987-c885030833e3",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Konfiguration').first().json.managerUrl }}/mitglieder/pruefen",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 3700000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "c9f06768-ae2d-5b00-a1e0-609eb96d1ff2",
+      "name": "Mitglieder prüfen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ISC_MANAGER_BOT_CREDENTIAL_ID",
+          "name": "ISC-Manager-Bot API-Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Konfiguration').first().json;\nconst r = $input.first().json || {};\nconst name = (p) => `${p.vorname} ${p.nachname}`;\nconst block = (titel, liste) => (liste && liste.length ? ['', `### ${titel} (${liste.length})`, ...liste.map((p) => `- ${name(p)}`)] : []);\nconst jahr = $now.setZone('Europe/Berlin').year;\nconst zeilen = [];\nlet status = 'success';\nlet titel = `Mitgliederprüfung ${jahr}`;\nif (r.ok !== true) {\n  status = 'error';\n  titel = `Mitgliederprüfung ${jahr} fehlgeschlagen`;\n  zeilen.push(`Fehler ${r.errorCode || '-'} im Schritt ${r.step || '-'}: ${r.error?.message || r.error || 'keine Antwort vom ISC-Manager-Bot'}`);\n} else {\n  zeilen.push(`${r.gesamt} Personen aus HiOrg in SEWOBE geprüft, ${r.mitglied} davon Mitglied.`);\n  zeilen.push(...block('Nicht mehr Mitglied', r.nichtMehr));\n  zeilen.push(...block('Nicht gefunden', r.nichtGefunden));\n  zeilen.push(...block('Nicht geprüft (Fehler)', r.nichtGeprueft));\n  if (r.nichtMehr.length || r.nichtGefunden.length || r.nichtGeprueft.length) status = 'warning';\n}\nreturn [{ json: { quelle: 'HiOrg-Mitgliederprüfung', status, titel, text: zeilen.join('\\n'), teamsChat: cfg.teamsChat, mattermost: false, ntfy: false } }];\n"
+      },
+      "id": "3b106ca9-b3a1-5716-8f11-cfea0b4e1fe1",
+      "name": "Bericht bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tfhunJtksLEkj1Id",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tfhunJtksLEkj1Id",
+          "cachedResultName": "Publish: Benachrichtigung"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "ffd9e8ec-f619-5d11-8bc9-6a6d3118766a",
+      "name": "Bericht ueber Publish senden",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Jährlich 2. Januar 03:00": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formular Test": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Mitglieder prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mitglieder prüfen": {
+      "main": [
+        [
+          {
+            "node": "Bericht bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bericht bauen": {
+      "main": [
+        [
+          {
+            "node": "Bericht ueber Publish senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true,
+    "errorWorkflow": "Vqt2w9o5XRVvs9LY"
+  },
+  "versionId": "fa3a0040-d7cc-5024-9a91-0c8f72c1f3e5",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "b7d2e41c9a054f18",
+  "tags": []
+}

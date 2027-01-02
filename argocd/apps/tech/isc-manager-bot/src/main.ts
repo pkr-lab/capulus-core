@@ -19,5 +19,5 @@ starteBot(
       pruefung: () => iscPruefung(cfg, launchChromium, lock, logger),
     });
   },
-  { logger, secrets: (cfg) => [cfg.sewobePassword, cfg.sewobeTotpSecret] },
+  { logger, secrets: (cfg) => [cfg.sewobePassword, cfg.sewobeTotpSecret, ...(cfg.hiorgPassword ? [cfg.hiorgPassword] : [])] },
 );

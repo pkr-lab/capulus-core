@@ -28,6 +28,9 @@ export function testConfig(iscBaseUrl: string, sewobeBaseUrl: string, overrides:
     numberPrefix: "1002011",
     numberFrom: 1,
     numberTo: 20,
+    hiorgBaseUrl: sewobeBaseUrl,
+    hiorgOv: "test",
+    pruefungTimeoutMs: 120_000,
     ...overrides,
   };
 }

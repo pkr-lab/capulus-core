@@ -23,4 +23,7 @@ data:
   NUMBER_PREFIX: {{ .Values.config.numberPrefix | quote }}
   NUMBER_FROM: {{ .Values.config.numberFrom | quote }}
   NUMBER_TO: {{ .Values.config.numberTo | quote }}
+  HIORG_BASE_URL: {{ .Values.config.hiorgBaseUrl | quote }}
+  HIORG_OV: {{ .Values.config.hiorgOv | quote }}
+  PRUEFUNG_TIMEOUT_MS: {{ .Values.config.pruefungTimeoutMs | quote }}
   SCREENSHOT_BEI_FEHLER: {{ .Values.config.screenshotBeiFehler | quote }}
