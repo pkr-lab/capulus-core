@@ -16,6 +16,13 @@
     "einsatz/06_eisrettung.md": "eisrett|eisregel|eisfl[äa]che|\\beis\\b.{0,20}(einbr|eingebr|d[üu]nn)|ins eis|eingebrochen",
     "einsatz/07_rund.md": "\\brund[- ](team|gruppe)|unfalldarstell|notfalldarstell|\\bmimen\\b|geschminkt",
     "einsatz/08_fahrzeuge.md": "fahrzeug|fuhrpark|funkrufname|pelikan|kommandowagen|ger[äa]tewagen|anh[äa]nger",
-    "einsatz/09_einsatztagebuch.md": "eins[äa]tze\\b|einsatztagebuch|einsatzstatistik|wie oft.{0,30}(einsatz|ausger[üu]ckt)|letzte[rn]? einsatz|absicherung|hochwasser"
+    "einsatz/09_einsatztagebuch.md": "eins[äa]tze\\b|einsatztagebuch|einsatzstatistik|wie oft.{0,30}(einsatz|ausger[üu]ckt)|letzte[rn]? einsatz|absicherung|hochwasser",
+    "intern/01_aufgaben_und_kosten.md": "dienstanweisung|ausbildungskosten|kosten.{0,40}(lehrgang|ausbildung|bootsf)|(lehrgang|ausbildung|bootsf).{0,40}(kosten|bezahlt)|aufwandsentsch|fahrtkosten|eigenanteil|aufgaben.{0,20}(wrd|einsatz|wasserrett)",
+    "intern/02_ausbildung.md": "\\bjet\\b|jugendretter|jugend-einsatz|\\bwrd\\b|ausbildungsabend|montag.{0,40}(ausbildung|einsatz)|(ausbildung|einsatz).{0,40}montag|lehrgang|lehrg[aä]nge|zusatzausbildung|wiederholung|modul(e)? 4",
+    "intern/03_kleidung_und_ausruestung.md": "einsatzkleidung|kleiderordnung|sicherheitsschuh|einsatzschuh|einsatzjacke|einsatzhose|zuschuss|private.{0,20}ausr[üu]stung|\\bpsa\\b",
+    "intern/04_alarmierung_und_infos.md": "alarmier|alarmierung|alamos|\\bmelder|hiorg|info-?sms|parkplatz.{0,20}halle|blinklicht",
+    "intern/05_fahrzeugdienst.md": "fahrzeugdienst|fahrtenbuch|fahrerkarte|tankf[üu]llung|dienstfahrzeug|einsatzfahrzeug|unfall.{0,30}fahrzeug|fahrzeug.{0,30}(fahren|unfall|schaden)",
+    "intern/06_bootsdienst.md": "bootsdienst|bootstagebuch|bootsf[üu]hrer|bootswart|ruderg[aä]nger|rettungsweste|quickstop|boot.{0,20}(betank|tanken|schaden)",
+    "intern/07_funkrufnamen.md": "funkrufname|rufname|funkname|betriebsfunk|bos[- ]?funk|\\bfunk\\b|\\bhfg\\b|\\bhrt\\b|pelikan|adler mayen|kater mayen|\\b13/\\d{2}"
   }
 }
