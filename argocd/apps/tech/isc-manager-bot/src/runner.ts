@@ -21,6 +21,7 @@ import { TotpSource } from "./totp.js";
 import type { ParsedNewMembers, ParsedNewPersons, ParsedSync } from "./validation.js";
 import { sewobeLogin, sewobeLogoutQuietly } from "./sewobe/session.js";
 import { hiorgLogin, hiorgLogoutQuietly, hiorgMitglieder, type HiorgPerson } from "./hiorg/liste.js";
+import { beurteile } from "./hiorg/vergleich.js";
 import { readPerson } from "./sewobe/person.js";
 import { searchHits, searchTerm, sameName, selectByNumber, selectHit, type Hit } from "./sewobe/search.js";
 import { iscEnsureGliederung, iscLogin, iscLogoutQuietly } from "./isc/session.js";
@@ -126,6 +127,7 @@ export type MemberCheckResult = {
   gesamt: number;
   mitglied: number;
   nichtMehr: HiorgPerson[];
+  abweichend: (HiorgPerson & { sewobe: string; aktiv: boolean })[];
   nichtGefunden: HiorgPerson[];
   nichtGeprueft: HiorgPerson[];
   errorCode?: ErrorCode;
@@ -240,7 +242,7 @@ export class SyncRunner {
   async checkMembers(): Promise<MemberCheckResult> {
     const started = Date.now();
     const state = { step: "start" };
-    const found: Omit<MemberCheckResult, "ok" | "durationMs"> = { gesamt: 0, mitglied: 0, nichtMehr: [], nichtGefunden: [], nichtGeprueft: [] };
+    const found: Omit<MemberCheckResult, "ok" | "durationMs"> = { gesamt: 0, mitglied: 0, nichtMehr: [], abweichend: [], nichtGefunden: [], nichtGeprueft: [] };
     const lauf = await imBrowser(
       {
         ...this.optionen(this.cfg.pruefungTimeoutMs),
@@ -261,6 +263,7 @@ export class SyncRunner {
       count: found.gesamt,
       memberCount: found.mitglied,
       leftCount: found.nichtMehr.length,
+      differingCount: found.abweichend.length,
       unknownCount: found.nichtGefunden.length,
       failedCount: found.nichtGeprueft.length,
       durationMs,
@@ -283,11 +286,11 @@ export class SyncRunner {
     for (const person of persons) {
       const { vorname, nachname } = person;
       try {
-        const hits = await searchTerm(page, cfg, `${vorname} ${nachname}`.replace(/\s+/g, " "), cfg.searchSettleMs, `${nachname}, ${vorname}`);
-        const exact = hits.filter((hit) => sameName(hit, vorname, nachname));
-        if (exact.length === 0) found.nichtGefunden.push(person);
-        else if (exact.some((hit) => hit.active)) found.mitglied += 1;
-        else found.nichtMehr.push(person);
+        let urteil = beurteile(await searchHits(page, cfg, vorname, nachname), vorname, nachname);
+        if (urteil.art === "nichtGefunden") urteil = beurteile(await searchTerm(page, cfg, nachname, cfg.searchSettleMs), vorname, nachname);
+        if (urteil.art === "mitglied") found.mitglied += 1;
+        else if (urteil.art === "abweichend") found.abweichend.push({ ...person, sewobe: urteil.sewobe, aktiv: urteil.aktiv });
+        else found[urteil.art].push(person);
         fehlerInFolge = 0;
       } catch (error) {
         found.nichtGeprueft.push(person);
