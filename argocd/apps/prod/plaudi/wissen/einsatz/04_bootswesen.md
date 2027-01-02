@@ -11,6 +11,6 @@ Quelle: https://andernach.dlrg.de/mitmachen/bootswesen/
 
 | Boot | Funkrufname Pelikan MYK | Daten | Verwendung |
 |---|---|---|---|
-| Antunnacum II (Buster L) | 13/77-1 | 60 PS, 5,04 m, 6 Personen, Baujahr 1995, Side-Scan-Sonar | alle Einsatzarten |
-| Adler Horst | 13/77-2 | 20 PS, 4,50 m, 5 Personen, seit 2014 | Hochwasser und Taucheinsätze, wenig Tiefgang |
-| Bäckerjung (Mehrzweckboot) | 13/79-1 | 2x 70 PS, 6,70 m, 10 Personen, seit 2018, 3D-Side-Scan-Sonar, Bugklappe | Personen- und Materialtransport |
+| Antunnacum II (Buster L) | 13/77-1 | 60 PS, 5,04 m lang, 368 kg, 6 Personen, Baujahr 1995, Side-Scan-Sonar | alle Einsatzarten |
+| Adler Horst | 13/77-2 | 20 PS, 4,50 m lang, 100 kg, 5 Personen, seit 2014 | Hochwasser und Taucheinsätze, wenig Tiefgang |
+| Bäckerjung (Mehrzweckboot) | 13/79-1 | 2x 70 PS, 6,70 m lang, 1150 kg, 10 Personen, seit 2018, 3D-Side-Scan-Sonar, Bugklappe | Personen- und Materialtransport |
