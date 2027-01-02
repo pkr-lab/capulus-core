@@ -311,7 +311,7 @@
           "custom": {
             "fillOpacity": 40,
             "lineWidth": 1,
-            "showPoints": "never",
+            "showPoints": "auto",
             "stacking": {
               "mode": "normal",
               "group": "A"
@@ -319,7 +319,37 @@
             "spanNulls": false
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Gesamt"
+            },
+            "properties": [
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -369,7 +399,7 @@
           "custom": {
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false
           }
         },
@@ -423,7 +453,7 @@
           "custom": {
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false
           }
         },
