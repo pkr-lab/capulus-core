@@ -10,6 +10,10 @@ data:
   {{ trimPrefix "wissen/dlrg/" $path | replace "/" "__" | quote }}: |
     {{- $.Files.Get $path | nindent 4 }}
   {{- end }}
+  {{- range $path, $_ := .Files.Glob "wissen/einsatz/*.md" }}
+  {{ trimPrefix "wissen/" $path | replace "/" "__" | quote }}: |
+    {{- $.Files.Get $path | nindent 4 }}
+  {{- end }}
   {{- range $path, $_ := .Files.Glob "wissen/*.json" }}
   {{ base $path | quote }}: |
     {{- $.Files.Get $path | nindent 4 }}

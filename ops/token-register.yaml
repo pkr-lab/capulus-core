@@ -1283,6 +1283,21 @@
   owner: peter
   blast_radius: "Access-Token des Mattermost-Bots n8n-bot (gleicher Wert wie im n8n-Credential Mattermost Bot (News) und im GitHub-Repo-Secret MATTERMOST_BOT_TOKEN). Kann in allen Channels posten, in denen der Bot Mitglied ist, und lesen. Rotation: neues Token in Mattermost erzeugen, dann scripts/seal-release-watcher-mattermost-token.sh, das GitHub-Secret und das n8n-Credential aktualisieren."
 
+- id: plaudi-wissen-intern
+  service: plaudi
+  kind: password
+  stored_in:
+    - argocd/apps/prod/plaudi/templates/sealedsecret-wissen.yaml
+  issued: "2027-01-02"
+  expires: null
+  max_age_days: 365
+  rotation:
+    mode: scripted
+    runbook: pkr-lab-docs:capulus/capulus-core/01000_Prod/01300_Assistenz/01301_Plaudi/index.md#interne-wissensdateien
+    overlap: false
+  owner: peter
+  blast_radius: "Kein Zugangsdatum, sondern interne Wissensdateien fuer Plaudi (Dienstanweisung WRD, Funkrufnamen). Wer den versiegelnden Schluessel hat, kann sie lesen. Neu versiegeln mit scripts/seal-plaudi-wissen.sh."
+
 - id: plaudi-ollama-wake-token
   service: plaudi
   kind: api-token
