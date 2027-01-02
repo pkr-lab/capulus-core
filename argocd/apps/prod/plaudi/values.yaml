@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/pkr-lab/plaudi
-  tag: "sha-fe6e0b8"
+  tag: "sha-e9b6418"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
