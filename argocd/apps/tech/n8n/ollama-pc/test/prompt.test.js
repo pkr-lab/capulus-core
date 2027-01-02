@@ -256,7 +256,7 @@ test('Themenauswahl: nur passende Themendateien, Grundwissen immer, ohne Treffer
   assert.ok(!absage.includes('ausbildung/05_e_learning_ilias.md'));
   assert.ok(alle.filter((n) => n.startsWith('alle/')).every((n) => absage.includes(n)));
   assert.ok(namen({ text: 'siehe Datei', attachments: ['scan.pdf'] }).includes('ausbildung/06_uploads_und_nachweise.md'));
-  assert.deepEqual(namen({ text: 'Hallo zusammen' }), alle.filter((n) => !/\/1[56]_/.test(n)));
+  assert.deepEqual(namen({ text: 'Hallo zusammen' }), alle.filter((n) => !/\/1[567]_/.test(n)));
 });
 
 test('Themenauswahl: Dateien mit nurBeiTreffer nur bei passendem Thema, nie im Rückfall', () => {

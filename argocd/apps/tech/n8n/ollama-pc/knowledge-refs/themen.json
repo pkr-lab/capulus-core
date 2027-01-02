@@ -25,6 +25,10 @@
     "ausbildung/16_einstieg_kinderschwimmen.md": {
       "nurBeiTreffer": true,
       "muster": "schnupper|probetraining|seepferdchen|anfänger|wie alt|welchem alter|jahre alt|schwimmen lernen|wassergeld|eintritt|kaution|schwimmbrille|schwimmflügel|warteliste"
+    },
+    "ausbildung/17_crashkurs_uni_koblenz.md": {
+      "nurBeiTreffer": true,
+      "muster": "\\buni\\b|uni[- ]?koblenz|ck-?uni|universit|hochschul|studier|studium"
     }
   }
 }

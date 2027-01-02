@@ -41,3 +41,10 @@ test('Die Signatur der Vereinsmails löst kein Einsatzwissen aus', () => {
   const signatur = /const SIGNATUR = `([\s\S]*?)`;/.exec(code)[1];
   assert.deepEqual(einsatzDateien(laden(signatur)), []);
 });
+
+test('Der Uni-Crashkurs lädt nur bei Bezug zur Uni', () => {
+  const uni = 'ausbildung/17_crashkurs_uni_koblenz.md';
+  assert.ok(!laden('Wann ist der Crashkurs?').files.includes(uni));
+  assert.ok(laden('Wann ist der Crashkurs an der Uni Koblenz?').files.includes(uni));
+  assert.ok(laden('Anmeldung 2027-CK-Uni Koblenz, Crashkurs').files.includes(uni));
+});
