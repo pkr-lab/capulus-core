@@ -1,6 +1,10 @@
 {
   "profil": "dlrg",
   "allgemein": "dlrg|andernach|ortsgruppe|verein|vorstand|ansprechpartner|hallenbad|wasserrettung|wachdienst|jugend|einsatz-team|einsatz(dienst|kr[aä]ft)|\\bjet\\b",
+  "hinweis": {
+    "einsatz": "funkrufname|rufname|pelikan|kommandowagen|ger[äa]tewagen|rettungsboot|mehrzweckboot|\\bboote\\b|bootsf[üu]hrer|bootsdienst|tankkarte|fahrtenbuch|wachdienst|wasserrettung|str[öo]mungsrett|eisrettung|einsatztagebuch|einsatzfahrzeug|einsatzkleidung|einsatzdienst|alamos|hiorg",
+    "dlrg": "dlrg|andernach|ortsgruppe|rettungsschwimm|crashkurs|schwimmkurs|schwimmtraining|schwimmabzeichen|drsa|seepferdchen|mitgliedsbeitrag|jahresbeitrag"
+  },
   "befehle": {
     "dlrg": ["alle/", "ausbildung/", "psg/"],
     "ausbildung": ["ausbildung/"],
