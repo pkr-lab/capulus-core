@@ -895,7 +895,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://192.168.178.66:11434/api/chat",
+        "url": "http://192.168.178.66:11434/api/chat?task=morgenbericht-news",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ model: 'gemma3:27b-it-q8_0', stream: false, keep_alive: '5m', options: { num_ctx: 8192, temperature: 0.2 }, messages: $('Daten aufbereiten').first().json.nachrichtenSicherheit }) }}",
@@ -917,7 +917,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://192.168.178.66:11434/api/chat",
+        "url": "http://192.168.178.66:11434/api/chat?task=morgenbericht-news",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ model: 'gemma3:27b-it-q8_0', stream: false, keep_alive: '5m', options: { num_ctx: 8192, temperature: 0.2 }, messages: $('Daten aufbereiten').first().json.nachrichtenWoche }) }}",

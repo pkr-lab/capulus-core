@@ -65,7 +65,7 @@ function modelOptions(config) {
 
 async function preload(config, model = config.model) {
   try {
-    await request(`${config.url}/api/chat`, {
+    await request(`${config.url}/api/chat?task=${config.task}`, {
       method: 'POST',
       body: { model, messages: [], stream: false, keep_alive: config.keepAlive, options: modelOptions(config) },
       timeoutMs: config.preloadTimeoutMs,
@@ -77,7 +77,7 @@ async function preload(config, model = config.model) {
 
 async function chat(config, messages, model = config.model) {
   try {
-    const { body } = await request(`${config.url}/api/chat`, {
+    const { body } = await request(`${config.url}/api/chat?task=${config.task}`, {
       method: 'POST',
       body: {
         model,
@@ -96,7 +96,7 @@ async function chat(config, messages, model = config.model) {
 
 async function unload(config, model) {
   try {
-    await request(`${config.url}/api/generate`, {
+    await request(`${config.url}/api/generate?task=${config.task}`, {
       method: 'POST',
       body: { model, keep_alive: 0 },
       timeoutMs: config.healthTimeoutMs * 10,

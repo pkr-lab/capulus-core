@@ -38,6 +38,7 @@ function loadConfig(env = process.env) {
 
   return {
     url: url.replace(/\/+$/, ''),
+    task: encodeURIComponent(text(env, 'OLLAMA_TASK', 'cli')),
     model: text(env, 'OLLAMA_MODEL', 'gemma3:27b-it-q8_0'),
     numCtx: number(env, 'OLLAMA_NUM_CTX', 16384),
     temperature: number(env, 'OLLAMA_TEMPERATURE', 0.6),

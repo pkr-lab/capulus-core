@@ -88,7 +88,7 @@ test('generateReply: lädt das Modell vor dem Chat und nutzt stream=false, num_c
   const result = await generateReply(config, { history: [], mail: { text: 'Hallo?' } }, { log: () => {} });
   await server.close();
 
-  const chatCalls = server.calls.filter((c) => c.url === '/api/chat');
+  const chatCalls = server.calls.filter((c) => c.url === '/api/chat?task=cli');
   assert.equal(chatCalls.length, 2);
   assert.deepEqual(chatCalls[0].body.messages, []);
   assert.equal(chatCalls[0].body.keep_alive, '30m');
@@ -135,7 +135,7 @@ test('generateReply: kürzt den Verlauf erneut, wenn der Prompt das Token-Budget
   const result = await generateReply(config, { history, mail: { text: 'Hallo?' } }, { log: () => {} });
   await server.close();
   assert.equal(chats, 2);
-  const [first, second] = server.calls.filter((c) => c.url === '/api/chat' && c.body.messages.length);
+  const [first, second] = server.calls.filter((c) => c.url === '/api/chat?task=cli' && c.body.messages.length);
   assert.ok(second.body.messages[1].content.length < first.body.messages[1].content.length);
   assert.ok(result.history_omitted > 0);
 });
